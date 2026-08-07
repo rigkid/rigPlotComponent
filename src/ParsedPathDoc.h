@@ -1,0 +1,39 @@
+#pragma once
+
+#include <glm/glm.hpp>
+#include <cstdint>
+#include <string>
+#include <vector>
+#include "CPaintLibrary.h"
+#include "CPaths.h"
+
+namespace rigkit {
+namespace plot {
+
+enum class PathImportMode : uint8_t { GroupsAsLayers, ColorsAsLayers, SingleLayer };
+
+/** @brief One imported layer before ECS commit (SvgKit ParsedPathDocument lane). */
+struct PathSourceLayer {
+	std::string name;
+	glm::vec4 layerColor{0.f, 0.f, 0.f, 1.f};
+	ecs::CPaths paths;
+};
+
+/**
+ * @brief Shared vector parse IR for SVG/DXF/G-code → layers of CPaths.
+ * @details Owned as plain data; filled by rigSvg / rigDxf / rigGCode; consumed by rigPlotter.
+ * Gradients collected during SVG import live in `paints` (indices on each bag).
+ */
+struct ParsedPathDoc {
+	std::vector<PathSourceLayer> layers;
+	ecs::CPaintLibrary paints;
+	float minX = 0.f;
+	float minY = 0.f;
+	float contentW = 0.f;
+	float contentH = 0.f;
+
+	bool empty() const { return layers.empty(); }
+};
+
+} // namespace plot
+} // namespace rigkit

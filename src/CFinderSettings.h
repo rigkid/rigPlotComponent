@@ -1,0 +1,232 @@
+#pragma once
+
+#include <vector>
+#include "PlotFinderType.h"
+#include "ecs/PropertyReflection.h"
+
+namespace rigkit {
+namespace ecs {
+
+struct ParallelHatchSettings {
+	float angle = 45.f;
+	float lineSpacing = 2.f;
+	float minBrightness = 0.f;
+};
+
+struct SketchLinesSettings {
+	float lineMinLength = 5.f;
+	float lineMaxLength = 80.f;
+	int angleTests = 18;
+	float lineDensity = 75.f;
+	float eraseMin = 50.f;
+	float eraseMax = 125.f;
+	int squiggleMin = 3;
+	int squiggleMax = 200;
+	bool shouldLiftPen = true;
+	float plotResolution = 0.5f;
+};
+
+struct CrossHatchSettings {
+	float angle1 = 45.f;
+	float angle2 = 135.f;
+	bool useSecondary = true;
+	float lineSpacing = 2.f;
+	float minBrightness = 0.f;
+};
+
+struct GridFinderSettings {
+	float lineSpacing = 5.f;
+	float minBrightness = 0.f;
+	bool drawHorizontal = true;
+	bool drawVertical = true;
+};
+
+struct PotraceSettings {
+	float thresholdMin = 0.f;
+	float thresholdMax = 0.5f;
+	bool invert = false;
+	int turdsize = 2;
+	float alphamax = 1.f;
+	bool opticurve = true;
+	float opttolerance = 0.2f;
+	float curveResolution = 0.5f;
+	bool traceHoles = true;
+	float traceScale = 1.f;
+};
+
+struct ContourSettings {
+	float cannyLow = 50.f;
+	float cannyHigh = 150.f;
+	float minContourLen = 5.f;
+};
+
+struct StipplingSettings {
+	float dotSpacingMin = 0.5f;
+	float dotSpacingMax = 5.f;
+	float dotRadius = 0.2f;
+	int iterations = 50;
+};
+
+struct SketchCurvesSettings {
+	float lineMinLength = 5.f;
+	float lineMaxLength = 80.f;
+	int angleTests = 18;
+	float lineDensity = 75.f;
+	float eraseMin = 50.f;
+	float eraseMax = 125.f;
+	int squiggleMin = 3;
+	int squiggleMax = 200;
+	bool shouldLiftPen = true;
+	float curviness = 0.5f;
+};
+
+struct SketchFlowFieldSettings {
+	float lineDensity = 75.f;
+	float stepSizeMm = 0.5f;
+	float lineMinLength = 5.f;
+	float lineMaxLength = 80.f;
+	bool shouldLiftPen = true;
+	float eraseMin = 30.f;
+	float eraseMax = 100.f;
+	bool followGradient = false;
+};
+
+struct StreamlineHatchSettings {
+	float seedSpacing = 2.f;
+	float stepSizeMm = 0.5f;
+	float lineMinLength = 2.f;
+	float lineMaxLength = 200.f;
+	bool followGradient = false;
+	float minBrightness = 0.f;
+};
+
+struct AdaptiveHatchSettings {
+	float angle = 45.f;
+	float minSpacing = 0.5f;
+	float maxSpacing = 5.f;
+	float brightnessCurve = 1.f;
+	float minBrightness = 0.f;
+};
+
+struct SpiralSettings {
+	float ringSpacing = 3.f;
+	float amplitude = 1.f;
+	float velocity = 5.f;
+	float centreX = 50.f;
+	float centreY = 50.f;
+	float spiralSize = 100.f;
+	bool ignoreWhite = true;
+};
+
+struct ArchimedeanSpiralSettings {
+	float ringSpacing = 3.f;
+	float centreX = 50.f;
+	float centreY = 50.f;
+	float spiralSize = 100.f;
+	float angleStep = 5.f;
+	bool ignoreWhite = true;
+};
+
+struct LogarithmicSpiralSettings {
+	float growthRate = 0.05f;
+	float startRadius = 0.5f;
+	float centreX = 50.f;
+	float centreY = 50.f;
+	float spiralSize = 100.f;
+	float angleStep = 5.f;
+	bool ignoreWhite = true;
+};
+
+struct AdaptiveSpiralSettings {
+	float ringSpacing = 3.f;
+	float centreX = 50.f;
+	float centreY = 50.f;
+	float spiralSize = 100.f;
+	float minAngleStep = 1.f;
+	float maxAngleStep = 10.f;
+	float brightnessCurve = 1.f;
+	bool ignoreWhite = true;
+};
+
+struct SketchSobelEdgesSettings {
+	float cannyLow = 30.f;
+	float cannyHigh = 100.f;
+	float hatchLength = 4.f;
+	float hatchSpacing = 1.5f;
+	int hatchLayers = 1;
+	float minEdgeMm = 2.f;
+};
+
+struct VoronoiStipplingSettings {
+	int maxSites = 2000;
+	int iterations = 20;
+	int workSize = 128;
+	float dotRadius = 0.2f;
+	float minBrightness = 0.05f;
+};
+
+struct MazeFinderSettings {
+	float cellSizeMm = 5.f;
+	float minBrightness = 0.3f;
+	int seed = 42;
+};
+
+struct VoronoiFillSettings {
+	int numSites = 80;
+	float hatchSpacing = 2.f;
+	float hatchAngle = 45.f;
+	float minBrightness = 0.05f;
+	int workSize = 128;
+};
+
+struct CompositeFinderSettings {
+	PlotFinderType darkFinder = PlotFinderType::SketchLines;
+	PlotFinderType midFinder = PlotFinderType::ParallelHatch;
+	PlotFinderType brightFinder = PlotFinderType::Stippling;
+	float darkMaxBrightness = 0.35f;
+	float midMaxBrightness = 0.70f;
+	bool useMidRegion = true;
+	bool useBrightRegion = true;
+};
+
+/**
+ * @brief Per-layer finder selection + settings bag — data only.
+ * @details Holds tuning for the full ofx plotter finder set so switching type
+ * (and future fulfillments) does not lose fields. Algorithms that run today
+ * live in rigPlotFinders; the rest stay POD until ported.
+ */
+struct CFinderSettings {
+	int brushIndex = 0;
+	PlotFinderType plotFinderType = PlotFinderType::ParallelHatch;
+
+	ParallelHatchSettings parallelHatch;
+	SketchLinesSettings sketchLines;
+	CrossHatchSettings crossHatch;
+	GridFinderSettings gridFinder;
+	PotraceSettings potrace;
+	ContourSettings contours;
+	StipplingSettings stippling;
+	SketchCurvesSettings sketchCurves;
+	SketchFlowFieldSettings sketchFlowField;
+	StreamlineHatchSettings streamlineHatch;
+	AdaptiveHatchSettings adaptiveHatch;
+	SpiralSettings spiral;
+	ArchimedeanSpiralSettings archimedeanSpiral;
+	LogarithmicSpiralSettings logarithmicSpiral;
+	AdaptiveSpiralSettings adaptiveSpiral;
+	SketchSobelEdgesSettings sketchSobelEdges;
+	VoronoiStipplingSettings voronoiStippling;
+	MazeFinderSettings mazeFinder;
+	VoronoiFillSettings voronoiFill;
+	CompositeFinderSettings compositeFinder;
+
+	std::vector<sProp> GetProperties() {
+		return {{0, "Brush Index", EPT_INT, &brushIndex},
+				{1, "Hatch Angle", EPT_FLOAT, &parallelHatch.angle},
+				{2, "Hatch Spacing", EPT_FLOAT, &parallelHatch.lineSpacing},
+				{3, "Hatch Min Bright", EPT_FLOAT, &parallelHatch.minBrightness}};
+	}
+};
+
+} // namespace ecs
+} // namespace rigkit

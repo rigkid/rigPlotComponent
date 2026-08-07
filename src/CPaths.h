@@ -1,0 +1,77 @@
+#pragma once
+
+#include <glm/glm.hpp>
+#include <cstdint>
+#include <vector>
+#include "CPaintLibrary.h"
+#include "CPath.h"
+
+namespace rigkit {
+namespace ecs {
+
+/**
+ * @brief Layer stroke bag.
+ * @details Parallel arrays align with `paths`. Empty `pathColors` means use layer colour.
+ * Paint indices: `kPaintSolid` (−1) or index into the doc `CPaintLibrary`.
+ */
+struct CPaths {
+	std::vector<CPath> paths;
+	std::vector<glm::vec4> pathColors;
+	std::vector<uint8_t> pathFilled;
+	std::vector<uint8_t> pathStroked;
+	std::vector<glm::vec4> pathStrokeColors;
+	std::vector<float> pathStrokeWidths;
+	std::vector<int32_t> pathFillPaint;
+	std::vector<int32_t> pathStrokePaint;
+	/// Per-path depth offsets (mm), one value per non-Close command anchor.
+	/// Empty inner = uniform Tool Down Z. Positive lifts toward tool-up; the
+	/// emitter adds these to toolDownZ (and lead-overlap offsets on top).
+	std::vector<std::vector<float>> pathZOffsets;
+	/// 1 = pen-up travel only (injections / reposition); empty = all draw strokes.
+	std::vector<uint8_t> pathTravel;
+	/// 1 = EvenOdd fill of compound subpaths; empty/0 = NonZero (the SVG default).
+	std::vector<uint8_t> pathFillRule;
+
+	bool empty() const { return paths.empty(); }
+	bool isTravel(size_t i) const {
+		return i < pathTravel.size() && pathTravel[i] != 0;
+	}
+	bool isFilled(size_t i) const {
+		return i < pathFilled.size() && pathFilled[i] != 0;
+	}
+	bool isStroked(size_t i) const {
+		if (i < pathStroked.size()) {
+			return pathStroked[i] != 0;
+		}
+		// Legacy bags: stroke when not filled (or always when neither array set).
+		return pathFilled.empty() || !isFilled(i);
+	}
+	float strokeWidth(size_t i, float fallback = 1.f) const {
+		return i < pathStrokeWidths.size() ? pathStrokeWidths[i] : fallback;
+	}
+	int32_t fillPaint(size_t i) const {
+		return i < pathFillPaint.size() ? pathFillPaint[i] : kPaintSolid;
+	}
+	int32_t strokePaint(size_t i) const {
+		return i < pathStrokePaint.size() ? pathStrokePaint[i] : kPaintSolid;
+	}
+	bool isEvenOdd(size_t i) const {
+		return i < pathFillRule.size() && pathFillRule[i] != 0;
+	}
+	void clear() {
+		paths.clear();
+		pathColors.clear();
+		pathFilled.clear();
+		pathStroked.clear();
+		pathStrokeColors.clear();
+		pathStrokeWidths.clear();
+		pathFillPaint.clear();
+		pathStrokePaint.clear();
+		pathZOffsets.clear();
+		pathTravel.clear();
+		pathFillRule.clear();
+	}
+};
+
+} // namespace ecs
+} // namespace rigkit
