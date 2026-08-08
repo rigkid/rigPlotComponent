@@ -537,6 +537,38 @@ inline TravelFillet fitTravelFillet(glm::vec2 corner, glm::vec2 tin, glm::vec2 t
 	return f;
 }
 
+/**
+ * @brief Append a tessellated hop fillet at height @p z (skips duplicate arcStart).
+ * @details Matches the chord count G-code preview uses for Toolpath 3D.
+ */
+inline void appendFilletPoints3D(std::vector<glm::vec3>& out, const TravelFillet& fillet, float z) {
+	if (!fillet.ok) {
+		return;
+	}
+	if (out.empty() || glm::length(glm::vec2(out.back()) - fillet.arcStart) > 1e-4f) {
+		out.emplace_back(fillet.arcStart.x, fillet.arcStart.y, z);
+	}
+	constexpr float kPi = 3.14159265358979323846f;
+	const glm::vec2 r0 = fillet.arcStart - fillet.center;
+	const glm::vec2 r1 = fillet.arcEnd - fillet.center;
+	float delta = std::atan2(r1.y, r1.x) - std::atan2(r0.y, r0.x);
+	if (fillet.clockwise) {
+		if (delta > 0.f) {
+			delta -= 2.f * kPi;
+		}
+	} else if (delta < 0.f) {
+		delta += 2.f * kPi;
+	}
+	const int steps = std::clamp(static_cast<int>(std::ceil(std::abs(delta) / 0.25f)), 2, 24);
+	const float a0 = std::atan2(r0.y, r0.x);
+	for (int i = 1; i < steps; ++i) {
+		const float a = a0 + delta * static_cast<float>(i) / static_cast<float>(steps);
+		out.emplace_back(fillet.center.x + std::cos(a) * fillet.radius,
+						 fillet.center.y + std::sin(a) * fillet.radius, z);
+	}
+	out.emplace_back(fillet.arcEnd.x, fillet.arcEnd.y, z);
+}
+
 // ── XYZ preview paths ────────────────────────────────────────────────────────
 // Machine-mm XYZ polylines matching the phases the emitter produces, so a 3D
 // preview shows exactly what the tool does.
@@ -547,6 +579,39 @@ struct LeadPreview3D {
 	size_t curveFirst = 0; ///< First point index belonging to the tangential curve
 	size_t curveLast = 0;  ///< Last point index belonging to the tangential curve
 };
+
+/**
+ * @brief Safe-Z spur + hop fillet after a square retract (Smooth Leads off).
+ * @details Extends past @p end along @p dir by travelFilletMm so the corner has
+ * trim room, then rounds toward @p nextEntry. Points are machine XYZ at toolUpZ.
+ * First point is @p end; last is the fillet tip (or @p end when nothing applies).
+ */
+inline LeadPreview3D previewSquareHopFillet3D(const ecs::CToolSettings& tool, glm::vec2 end,
+											  glm::vec2 dir, glm::vec2 nextEntry) {
+	LeadPreview3D out;
+	const float safeZ = tool.toolUpZ;
+	out.points.emplace_back(end.x, end.y, safeZ);
+	out.curveFirst = 0;
+	out.curveLast = 0;
+	if (tool.travelFilletMm <= 1e-4f) {
+		return out;
+	}
+	const glm::vec2 d = unitOrFallback(dir);
+	const float spur = tool.travelFilletMm;
+	const glm::vec2 lift = end + d * spur;
+	const float travelOut = glm::length(nextEntry - lift);
+	if (travelOut < 1e-4f) {
+		return out;
+	}
+	const TravelFillet fillet =
+		fitTravelFillet(lift, d, unitOrFallback(nextEntry - lift), tool.travelFilletMm, spur,
+						travelOut * 0.45f);
+	if (!fillet.ok) {
+		return out;
+	}
+	appendFilletPoints3D(out.points, fillet, safeZ);
+	return out;
+}
 
 /**
  * @brief Lead-in as XYZ: hop at toolUpZ → diagonal into hover → curve to touchdown.
@@ -678,27 +743,7 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 	out.curveLast = out.points.size() - 1;
 	// Diagonal (or vertical) climb to safe Z at the fillet start / lift point.
 	out.points.emplace_back(clearAt.x, clearAt.y, safeZ);
-	if (fillet.ok) {
-		constexpr float kPi = 3.14159265358979323846f;
-		const glm::vec2 r0 = fillet.arcStart - fillet.center;
-		const glm::vec2 r1 = fillet.arcEnd - fillet.center;
-		float delta = std::atan2(r1.y, r1.x) - std::atan2(r0.y, r0.x);
-		if (fillet.clockwise) {
-			if (delta > 0.f) {
-				delta -= 2.f * kPi;
-			}
-		} else if (delta < 0.f) {
-			delta += 2.f * kPi;
-		}
-		const int steps = std::clamp(static_cast<int>(std::ceil(std::abs(delta) / 0.25f)), 2, 24);
-		const float a0 = std::atan2(r0.y, r0.x);
-		for (int i = 1; i < steps; ++i) {
-			const float a = a0 + delta * static_cast<float>(i) / static_cast<float>(steps);
-			out.points.emplace_back(fillet.center.x + std::cos(a) * fillet.radius,
-									fillet.center.y + std::sin(a) * fillet.radius, safeZ);
-		}
-		out.points.emplace_back(fillet.arcEnd.x, fillet.arcEnd.y, safeZ);
-	}
+	appendFilletPoints3D(out.points, fillet, safeZ);
 	return out;
 }
 

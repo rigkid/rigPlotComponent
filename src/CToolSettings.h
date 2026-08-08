@@ -62,6 +62,8 @@ struct CToolSettings {
 	float leadCurvePow = 2.f;
 	/// Fillet radius (mm) on hop corners at safe Z between strokes. Zero keeps
 	/// sharp corners. Needs feed-controlled travels (No Rapid) so G2/G3 carry F.
+	/// With Smooth Leads this rounds the lead-out → next-entry corner; without
+	/// leads it adds a short outbound spur past each stroke end then fillets.
 	float travelFilletMm = 0.f;
 
 	/// Emit curved strokes as G2/G3 arcs instead of a run of short chords. The
