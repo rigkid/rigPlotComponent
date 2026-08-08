@@ -60,6 +60,11 @@ struct CToolSettings {
 	/// Curve exponent: 1 = straight ramp, 2 = parabola (tangent "kiss" landing
 	/// with zero vertical velocity at touchdown), > 2 = flatter still.
 	float leadCurvePow = 2.f;
+	/// How hard a hop that doubles back shortens the lead overshoot: 0 keeps the
+	/// full Lead In / Lead Out wherever the neighbouring stroke sits, 1 shrinks
+	/// them toward a quarter of their length when the hop fully reverses. Keeps
+	/// the tool from running past a stroke end only to turn round at safe Z.
+	float leadHopCompensation = 1.f;
 	/// Fillet radius (mm) on hop corners at safe Z between strokes. Zero keeps
 	/// sharp corners. Needs feed-controlled travels (No Rapid) so G2/G3 carry F.
 	/// With Smooth Leads this rounds the lead-out → next-entry corner; without
@@ -108,7 +113,8 @@ struct CToolSettings {
 				{23, "Arc Output", EPT_BOOL, &arcOutput},
 				{24, "Arc Tolerance", EPT_FLOAT, &arcTolMm},
 				{25, "Lead Tolerance", EPT_FLOAT, &leadTolMm},
-				{26, "Travel Fillet", EPT_FLOAT, &travelFilletMm}};
+				{26, "Travel Fillet", EPT_FLOAT, &travelFilletMm},
+				{27, "Lead Hop Comp", EPT_FLOAT, &leadHopCompensation}};
 	}
 };
 

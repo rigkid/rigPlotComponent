@@ -12,12 +12,12 @@ namespace {
 
 std::string resolvePrefsPath(const std::string& jsonPath, bool absolute) {
 	if (jsonPath.empty()) {
-		return AppPaths::getDataDir() + "/" + MachinePrefs::defaultRelativePath();
+		return AppPaths::joinPath(AppPaths::getDataDir(), MachinePrefs::defaultRelativePath());
 	}
 	if (absolute) {
 		return jsonPath;
 	}
-	return AppPaths::getDataDir() + "/" + jsonPath;
+	return AppPaths::joinPath(AppPaths::getDataDir(), jsonPath);
 }
 
 OriginCorner cornerFromInt(int v) {
@@ -49,7 +49,7 @@ std::string sanitizePresetStem(std::string name) {
 } // namespace
 
 std::string MachinePrefs::presetsDirectory() {
-	return AppPaths::getDataDir() + "/settings/machines";
+	return AppPaths::joinPath(AppPaths::getDataDir(), "settings/machines");
 }
 
 bool MachinePrefs::load(const std::string& jsonPath, bool jsonPathIsAbsolute) {
@@ -184,7 +184,7 @@ std::vector<std::string> MachinePrefs::listPresetNames() {
 bool MachinePrefs::savePreset(const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
 	name = stem;
-	const std::string path = presetsDirectory() + "/" + stem + ".json";
+	const std::string path = AppPaths::joinPath(presetsDirectory(), stem + ".json");
 	if (!save(path, true)) {
 		return false;
 	}
@@ -193,7 +193,7 @@ bool MachinePrefs::savePreset(const std::string& presetName) {
 
 bool MachinePrefs::loadPreset(const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
-	const std::string path = presetsDirectory() + "/" + stem + ".json";
+	const std::string path = AppPaths::joinPath(presetsDirectory(), stem + ".json");
 	if (!load(path, true)) {
 		return false;
 	}
@@ -203,7 +203,7 @@ bool MachinePrefs::loadPreset(const std::string& presetName) {
 
 bool MachinePrefs::deletePreset(const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
-	const std::filesystem::path path(presetsDirectory() + "/" + stem + ".json");
+	const std::filesystem::path path(AppPaths::joinPath(presetsDirectory(), stem + ".json"));
 	std::error_code ec;
 	return std::filesystem::remove(path, ec);
 }

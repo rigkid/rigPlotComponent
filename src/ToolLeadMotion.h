@@ -137,9 +137,10 @@ inline float leadHoverHeightMm(const ecs::CToolSettings& tool) {
  * @details Where the delicate part of the landing begins; toolUpZ itself only
  * clears obstacles and the paint reservoir.
  */
-inline float leadHoverZ(const ecs::CToolSettings& tool, float baseZ) {
+inline float leadHoverZ(const ecs::CToolSettings& tool, float baseZ, float scale = 1.f) {
 	const float dirUp = (tool.toolUpZ >= baseZ) ? 1.f : -1.f;
-	const float h = std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - baseZ));
+	const float h = std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - baseZ)) *
+					std::clamp(scale, 0.f, 1.f);
 	return baseZ + dirUp * h;
 }
 
@@ -184,6 +185,41 @@ inline LeadAngleInfo leadAngleInfo(const ecs::CToolSettings& tool) {
 }
 
 // ── Lead overlap ─────────────────────────────────────────────────────────────
+
+/**
+ * @brief Shortest a compensated lead may get, as a fraction of its set length.
+ * @details The Z ramp still needs XY to happen over: at zero the tool would jerk
+ * straight down onto the paper, which is the square plunge Smooth Leads replaces.
+ */
+constexpr float kLeadHopFloor = 0.25f;
+
+/**
+ * @brief Most of a lead-out a hop fillet may trim away.
+ * @details The tangential release is the reason Smooth Leads exists. Letting a
+ * corner-comfort feature spend all of it turns the lift back into the square
+ * retract the lead was there to replace. Matches the cap already applied on the
+ * outgoing hop leg.
+ */
+constexpr float kFilletLeadTrimFrac = 0.45f;
+
+/**
+ * @brief Shrink factor for a lead overshoot that fights the hop to its neighbour.
+ * @param leadDir Stroke direction the lead follows — at the end for a lead-out,
+ * at the start for a lead-in.
+ * @param hopDir Previous stroke end toward next stroke start.
+ * @details Pointing the same way costs nothing. As the hop doubles back the lead
+ * shrinks toward @ref kLeadHopFloor, because overshoot spent in the direction the
+ * tool is about to reverse out of is what leaves a hook above the stroke end.
+ */
+inline float leadHopShrink(const ecs::CToolSettings& tool, glm::vec2 leadDir, glm::vec2 hopDir) {
+	const float c = std::clamp(tool.leadHopCompensation, 0.f, 1.f);
+	if (c <= 1e-4f) {
+		return 1.f;
+	}
+	const float reversal =
+		std::clamp(-glm::dot(unitOrFallback(leadDir), unitOrFallback(hopDir)), 0.f, 1.f);
+	return 1.f - c * reversal * (1.f - kLeadHopFloor);
+}
 
 /** @brief Overlap on the lift-off side, clamped to leadOutMm and half the stroke. */
 inline float leadOverlapOutEffective(const ecs::CToolSettings& tool, float strokeLenMm) {
@@ -474,6 +510,23 @@ inline glm::vec2 leadApproachPoint(glm::vec2 from, glm::vec2 entry, float approa
 	return entry - (delta / travel) * approachMm;
 }
 
+/**
+ * @brief Point where the climb out of hover reaches safe Z, aimed at @p toward.
+ * @details Mirror of @ref leadApproachPoint on the lift side: the last stretch of
+ * the climb already travels toward the next entry. Standing still in XY for that
+ * whole climb leaves a spike at the tip of the overshoot which the hop then has
+ * to double back from. Falls back to @p lift when the hop is shorter than the
+ * budget, so a tight pair of strokes keeps the plain vertical lift.
+ */
+inline glm::vec2 leadDepartPoint(glm::vec2 lift, glm::vec2 toward, float departMm) {
+	const glm::vec2 delta = toward - lift;
+	const float travel = glm::length(delta);
+	if (travel <= departMm + 1e-4f || departMm <= 1e-4f) {
+		return lift;
+	}
+	return lift + (delta / travel) * departMm;
+}
+
 // ── Travel fillet (G17 hop corners) ──────────────────────────────────────────
 
 /**
@@ -521,7 +574,10 @@ inline TravelFillet fitTravelFillet(glm::vec2 corner, glm::vec2 tin, glm::vec2 t
 	float useR = R;
 	if (trim > maxTrim) {
 		useR = maxTrim * std::tan(0.5f * alpha);
-		if (useR < 1e-3f) {
+		// A hop that doubles back needs many times the radius in run before an
+		// arc fits. Shrinking that far is not a rounding any more, so leave the
+		// corner sharp instead of spending the legs on a speck of an arc.
+		if (useR < 0.2f * R) {
 			return f;
 		}
 		trim = maxTrim;
@@ -531,7 +587,11 @@ inline TravelFillet fitTravelFillet(glm::vec2 corner, glm::vec2 tin, glm::vec2 t
 	f.arcEnd = corner + tout * trim;
 	f.radius = useR;
 	f.clockwise = cross < 0.f;
-	const glm::vec2 perp = f.clockwise ? glm::vec2(u.y, -u.x) : glm::vec2(-u.y, u.x);
+	// Centre sits on the inside of the turn, perpendicular to the ARRIVAL leg at
+	// arcStart: left of tin turning CCW, right turning CW. Mirroring it across
+	// that leg leaves arcEnd off the circle, which a controller rejects as a
+	// start/end radius mismatch.
+	const glm::vec2 perp = f.clockwise ? glm::vec2(tin.y, -tin.x) : glm::vec2(-tin.y, tin.x);
 	f.center = f.arcStart + perp * useR;
 	f.ok = true;
 	return f;
@@ -617,25 +677,34 @@ inline LeadPreview3D previewSquareHopFillet3D(const ecs::CToolSettings& tool, gl
  * @brief Lead-in as XYZ: hop at toolUpZ → diagonal into hover → curve to touchdown.
  * @param strokePath Optional stroke polyline so the overlap stretch follows the
  * real curve instead of a straight chord. Touchdown is the LAST point.
+ * @param leadScale Hop compensation from @ref leadHopShrink, applied to the set
+ * lead length. Everything downstream reads the scaled length, so the curve, the
+ * overlap clamp and the entry point stay one consistent shape.
  */
 inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::vec2 from,
 										 glm::vec2 start, glm::vec2 dir,
-										 const std::vector<glm::vec2>* strokePath = nullptr) {
+										 const std::vector<glm::vec2>* strokePath = nullptr,
+										 float leadScale = 1.f) {
 	const float safeZ = tool.toolUpZ;
 	const float downZ = tool.toolDownZ;
-	const float hoverZ = leadHoverZ(tool, downZ);
-	const float L = std::max(0.f, tool.leadInMm);
+	// Hover height rides the same scale as the length, so a shortened lead keeps
+	// the landing angle it was authored with instead of steepening into a drop.
+	const float s = std::clamp(leadScale, 0.f, 1.f);
+	const float hoverZ = leadHoverZ(tool, downZ, s);
+	const float L = std::max(0.f, tool.leadInMm) * s;
 	const float p = std::max(1.f, tool.leadCurvePow);
 	const float tol = leadTolEffective(tool);
 	const int maxSteps = leadMaxSteps(tool);
 	const glm::vec2 d = unitOrFallback(dir);
 	const float pathLen =
 		(strokePath && strokePath->size() >= 2) ? polylineLength(*strokePath) : 1e9f;
-	const float o = leadOverlapInEffective(tool, pathLen);
+	const float o = std::min(leadOverlapInEffective(tool, pathLen), L);
 	const float pre = L - o;
 	const bool usePath = strokePath && strokePath->size() >= 2 && o > 1e-4f;
 	const glm::vec2 touch = usePath ? pointAtArcLength(*strokePath, o) : start + d * o;
 	const glm::vec2 entry = start - d * pre;
+	// The approach budget spans safe Z down to hover, not the lead: it stays put
+	// when the lead shrinks, and it is travel toward the entry either way.
 	const glm::vec2 approach = leadApproachPoint(from, entry, leadApproachMm(tool));
 
 	LeadPreview3D out;
@@ -680,23 +749,28 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
  * @brief Lead-out as XYZ: curve up from the climb start → diagonal climb to toolUpZ.
  * @details Climb start is the FIRST point; it sits leadOverlapMm before @p end.
  * When @p nextEntry is set and travelFilletMm > 0, the path stops short of the
- * geometric lift so a G17 fillet can take the corner at safe Z.
+ * geometric lift so a G17 fillet can take the corner at safe Z; without a fillet
+ * the climb above hover slants toward @p nextEntry instead of going straight up.
+ * @param leadScale Hop compensation from @ref leadHopShrink.
  */
 inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::vec2 end,
 										  glm::vec2 dir,
 										  const std::vector<glm::vec2>* strokePath = nullptr,
-										  const glm::vec2* nextEntry = nullptr) {
+										  const glm::vec2* nextEntry = nullptr,
+										  float leadScale = 1.f) {
 	const float safeZ = tool.toolUpZ;
 	const float downZ = tool.toolDownZ;
-	const float hoverZ = leadHoverZ(tool, downZ);
-	const float L = std::max(0.f, tool.leadOutMm);
+	// Hover height rides the same scale as the length — see previewLeadInPath3D.
+	const float s = std::clamp(leadScale, 0.f, 1.f);
+	const float hoverZ = leadHoverZ(tool, downZ, s);
+	const float L = std::max(0.f, tool.leadOutMm) * s;
 	const float p = std::max(1.f, tool.leadCurvePow);
 	const float tol = leadTolEffective(tool);
 	const int maxSteps = leadMaxSteps(tool);
 	const glm::vec2 d = unitOrFallback(dir);
 	const float pathLen =
 		(strokePath && strokePath->size() >= 2) ? polylineLength(*strokePath) : 1e9f;
-	const float e = leadOverlapOutEffective(tool, pathLen);
+	const float e = std::min(leadOverlapOutEffective(tool, pathLen), L);
 	const float post = L - e;
 	const bool usePath = strokePath && strokePath->size() >= 2 && e > 1e-4f;
 	const glm::vec2 climbStart =
@@ -708,7 +782,8 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 	if (nextEntry && tool.travelFilletMm > 1e-4f) {
 		const glm::vec2 tout = unitOrFallback(*nextEntry - lift);
 		const float travelOut = glm::length(*nextEntry - lift);
-		fillet = fitTravelFillet(lift, d, tout, tool.travelFilletMm, post, travelOut * 0.45f);
+		fillet = fitTravelFillet(lift, d, tout, tool.travelFilletMm, post * kFilletLeadTrimFrac,
+								 travelOut * kFilletLeadTrimFrac);
 		if (fillet.ok) {
 			endTrim = glm::length(lift - fillet.arcStart);
 		}
@@ -741,8 +816,13 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 		}
 	}
 	out.curveLast = out.points.size() - 1;
-	// Diagonal (or vertical) climb to safe Z at the fillet start / lift point.
-	out.points.emplace_back(clearAt.x, clearAt.y, safeZ);
+	// A fillet already takes the corner at safe Z, so climb straight up at its
+	// start; otherwise slant the climb toward the next entry so the lift arches
+	// away instead of spiking over the lift point.
+	const glm::vec2 topAt = (!fillet.ok && nextEntry)
+								? leadDepartPoint(lift, *nextEntry, leadApproachMm(tool))
+								: clearAt;
+	out.points.emplace_back(topAt.x, topAt.y, safeZ);
 	appendFilletPoints3D(out.points, fillet, safeZ);
 	return out;
 }

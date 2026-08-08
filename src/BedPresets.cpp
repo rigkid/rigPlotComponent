@@ -199,7 +199,7 @@ entt::entity ensureBedEntity(MEcs& ecs) {
 } // namespace
 
 std::string BedPresets::presetsDirectory() {
-	return AppPaths::getDataDir() + "/settings/beds";
+	return AppPaths::joinPath(AppPaths::getDataDir(), "settings/beds");
 }
 
 std::vector<std::string> BedPresets::listPresetNames() {
@@ -243,7 +243,7 @@ bool BedPresets::savePreset(MEcs& ecs, const std::string& presetName) {
 	}
 	root["snippets"] = std::move(snippets);
 
-	const std::string path = dir + "/" + stem + ".json";
+	const std::string path = AppPaths::joinPath(dir, stem + ".json");
 	std::ofstream out(path);
 	if (!out) {
 		spdlog::error("[BedPresets] failed to write '{}'", path);
@@ -258,7 +258,7 @@ bool BedPresets::savePreset(MEcs& ecs, const std::string& presetName) {
 
 bool BedPresets::loadPreset(MEcs& ecs, const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
-	const std::string path = presetsDirectory() + "/" + stem + ".json";
+	const std::string path = AppPaths::joinPath(presetsDirectory(), stem + ".json");
 	std::ifstream in(path);
 	if (!in) {
 		spdlog::warn("[BedPresets] missing '{}'", path);
@@ -297,7 +297,7 @@ bool BedPresets::loadPreset(MEcs& ecs, const std::string& presetName) {
 
 bool BedPresets::deletePreset(const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
-	const std::string path = presetsDirectory() + "/" + stem + ".json";
+	const std::string path = AppPaths::joinPath(presetsDirectory(), stem + ".json");
 	std::error_code ec;
 	const bool ok = std::filesystem::remove(path, ec);
 	if (!ok) {

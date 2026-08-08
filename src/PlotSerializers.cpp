@@ -505,6 +505,7 @@ bool serializeTool(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["leadTolMm"] = t.leadTolMm;
 	j["leadHeightMm"] = t.leadHeightMm;
 	j["leadCurvePow"] = t.leadCurvePow;
+	j["leadHopCompensation"] = t.leadHopCompensation;
 	j["travelFilletMm"] = t.travelFilletMm;
 	j["arcOutput"] = t.arcOutput;
 	j["arcTolMm"] = t.arcTolMm;
@@ -551,6 +552,7 @@ void readToolSettings(const ordered_json& j, ecs::CToolSettings& t) {
 	t.leadTolMm = j.value("leadTolMm", t.leadTolMm);
 	t.leadHeightMm = j.value("leadHeightMm", t.leadHeightMm);
 	t.leadCurvePow = j.value("leadCurvePow", t.leadCurvePow);
+	t.leadHopCompensation = j.value("leadHopCompensation", t.leadHopCompensation);
 	t.travelFilletMm = j.value("travelFilletMm", t.travelFilletMm);
 	t.arcOutput = j.value("arcOutput", t.arcOutput);
 	t.arcTolMm = j.value("arcTolMm", t.arcTolMm);
