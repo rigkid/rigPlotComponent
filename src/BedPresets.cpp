@@ -4,6 +4,7 @@
 #include <fstream>
 #include <spdlog/spdlog.h>
 #include "CBed.h"
+#include "CCode.h"
 #include "CMachineZone.h"
 #include "CSnippet.h"
 #include "core/json.h"
@@ -113,7 +114,7 @@ ecs::CMachineZone zoneFromJson(const json& j) {
 	return z;
 }
 
-json snippetToJson(const ecs::CSnippet& s) {
+json snippetToJson(const ecs::CSnippet& s, const ecs::CCode* code) {
 	json j;
 	j["sortOrder"] = s.sortOrder;
 	j["enabled"] = s.enabled;
@@ -127,6 +128,13 @@ json snippetToJson(const ecs::CSnippet& s) {
 	j["countTravel"] = s.countTravel;
 	j["betweenStrokes"] = s.betweenStrokes;
 	j["loopCount"] = s.loopCount;
+	// Match .rig Snippet codec: embed body when unlinked.
+	if (s.path.empty() && code) {
+		j["text"] = code->text;
+		if (!code->language.empty()) {
+			j["language"] = code->language;
+		}
+	}
 	return j;
 }
 
@@ -149,6 +157,21 @@ ecs::CSnippet snippetFromJson(const json& j) {
 	s.betweenStrokes = j.value("betweenStrokes", s.betweenStrokes);
 	s.loopCount = j.value("loopCount", s.loopCount);
 	return s;
+}
+
+void applySnippetCodeFromJson(MEcs& ecs, entt::entity e, const ecs::CSnippet& s, const json& j) {
+	if (!s.path.empty() || !j.contains("text") || !j["text"].is_string()) {
+		return;
+	}
+	ecs::CCode code;
+	code.name = s.name.empty() ? "snippet.gcode" : s.name + ".gcode";
+	code.language = j.value("language", std::string{"gcode"});
+	if (code.language.empty()) {
+		code.language = "gcode";
+	}
+	code.text = j["text"].get<std::string>();
+	code.dirty = false;
+	ecs.addComponent<ecs::CCode>(e, std::move(code));
 }
 
 void clearBedEntities(MEcs& ecs) {
@@ -213,7 +236,10 @@ bool BedPresets::savePreset(MEcs& ecs, const std::string& presetName) {
 	root["zones"] = std::move(zones);
 	json snippets = json::array();
 	for (auto e : ecs.view<ecs::CSnippet>()) {
-		snippets.push_back(snippetToJson(ecs.getComponent<ecs::CSnippet>(e)));
+		const auto& rule = ecs.getComponent<ecs::CSnippet>(e);
+		const ecs::CCode* code =
+			ecs.hasComponent<ecs::CCode>(e) ? &ecs.getComponent<ecs::CCode>(e) : nullptr;
+		snippets.push_back(snippetToJson(rule, code));
 	}
 	root["snippets"] = std::move(snippets);
 
@@ -258,7 +284,9 @@ bool BedPresets::loadPreset(MEcs& ecs, const std::string& presetName) {
 		int i = 0;
 		for (const auto& js : root["snippets"]) {
 			auto e = ecs.createEntity("snippet-" + std::to_string(i++));
-			ecs.addComponent<ecs::CSnippet>(e, snippetFromJson(js));
+			ecs::CSnippet snip = snippetFromJson(js);
+			ecs.addComponent<ecs::CSnippet>(e, snip);
+			applySnippetCodeFromJson(ecs, e, snip, js);
 		}
 	}
 	auto bed = ensureBedEntity(ecs);
