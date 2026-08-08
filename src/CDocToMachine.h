@@ -12,6 +12,8 @@ namespace ecs {
  * sync — no GetProperties on purpose: hand edits would be overwritten.
  */
 struct CDocToMachine {
+	static constexpr bool kNoProperties = true;
+
 	float originX = 0.f;
 	float originY = 0.f;
 	float signX = 1.f;

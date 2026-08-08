@@ -3,6 +3,7 @@
 #include <string>
 #include "CBed.h"
 #include "CBorderSettings.h"
+#include "CCode.h"
 #include "CCropmarkSettings.h"
 #include "CDocToMachine.h"
 #include "CFinderSettings.h"
@@ -128,11 +129,12 @@ ecs::CPath pathFromJson(const ordered_json& cmds) {
 }
 
 template <typename T>
-void addSerializer(ComponentSerializerRegistry& registry, const char* key,
+void addSerializer(ComponentSerializerRegistry& registry, const char* key, const char* schemaId,
 				   bool (*serializeFn)(entt::registry&, entt::entity, ordered_json&),
 				   bool (*deserializeFn)(entt::registry&, entt::entity, const ordered_json&)) {
 	ComponentSerializer ser;
 	ser.name = key;
+	ser.schemaId = schemaId;
 	ser.hasComponent = [](entt::registry& reg, entt::entity e) { return reg.all_of<T>(e); };
 	ser.forEachEntity = [](entt::registry& reg, std::function<void(entt::entity)> fn) {
 		for (auto entity : reg.view<T>()) {
@@ -140,22 +142,6 @@ void addSerializer(ComponentSerializerRegistry& registry, const char* key,
 		}
 	};
 	ser.serialize = serializeFn;
-	ser.deserialize = deserializeFn;
-	registry.registerSerializer(std::move(ser));
-}
-
-/**
- * @brief Register a load-only codec for a retired component key.
- * @details Reports no entities, so save never emits @p key again; load still
- * picks the block up out of older documents.
- */
-void addLegacyReader(ComponentSerializerRegistry& registry, const char* key,
-					 bool (*deserializeFn)(entt::registry&, entt::entity, const ordered_json&)) {
-	ComponentSerializer ser;
-	ser.name = key;
-	ser.hasComponent = [](entt::registry&, entt::entity) { return false; };
-	ser.forEachEntity = [](entt::registry&, std::function<void(entt::entity)>) {};
-	ser.serialize = [](entt::registry&, entt::entity, ordered_json&) { return false; };
 	ser.deserialize = deserializeFn;
 	registry.registerSerializer(std::move(ser));
 }
@@ -584,16 +570,6 @@ bool deserializeTool(entt::registry& reg, entt::entity e, const ordered_json& j)
 /// Read-only codec for `.rig` files written before the pen → tool rename.
 /// A file carrying both blocks keeps the newer one, which the current codec has
 /// already applied by the time this runs.
-bool deserializeLegacyPen(entt::registry& reg, entt::entity e, const ordered_json& j) {
-	if (reg.all_of<ecs::CToolSettings>(e)) {
-		return false;
-	}
-	ecs::CToolSettings t;
-	readToolSettings(j, t);
-	reg.emplace_or_replace<ecs::CToolSettings>(e, t);
-	return true;
-}
-
 bool serializeZone(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CMachineZone>(e)) {
 		return false;
@@ -701,6 +677,14 @@ bool serializeSnippet(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["countTravel"] = r.countTravel;
 	j["betweenStrokes"] = r.betweenStrokes;
 	j["loopCount"] = r.loopCount;
+	// Document-owned body: embed when unlinked. External path is source of truth.
+	if (r.path.empty() && reg.all_of<ecs::CCode>(e)) {
+		const auto& code = reg.get<ecs::CCode>(e);
+		j["text"] = code.text;
+		if (!code.language.empty()) {
+			j["language"] = code.language;
+		}
+	}
 	return true;
 }
 
@@ -722,6 +706,17 @@ bool deserializeSnippet(entt::registry& reg, entt::entity e, const ordered_json&
 	r.betweenStrokes = j.value("betweenStrokes", r.betweenStrokes);
 	r.loopCount = j.value("loopCount", r.loopCount);
 	reg.emplace_or_replace<ecs::CSnippet>(e, r);
+	if (r.path.empty() && j.contains("text") && j["text"].is_string()) {
+		ecs::CCode code;
+		code.name = r.name.empty() ? "snippet.gcode" : r.name + ".gcode";
+		code.language = j.value("language", std::string{"gcode"});
+		if (code.language.empty()) {
+			code.language = "gcode";
+		}
+		code.text = j["text"].get<std::string>();
+		code.dirty = false;
+		reg.emplace_or_replace<ecs::CCode>(e, std::move(code));
+	}
 	return true;
 }
 
@@ -1391,60 +1386,55 @@ bool deserializeToolpath3D(entt::registry& reg, entt::entity e, const ordered_js
 } // namespace
 
 void registerProjectSerializers(project::ComponentSerializerRegistry& registry) {
-	addSerializer<ecs::CPaths>(registry, "Paths", serializePaths, deserializePaths);
-	addSerializer<ecs::CTexts>(registry, "Texts", serializeTexts, deserializeTexts);
-	addSerializer<ecs::CToolPaint>(registry, "ToolPaint", serializeToolPaint, deserializeToolPaint);
-	addSerializer<ecs::CPaintLibrary>(registry, "PaintLibrary", serializePaintLibrary,
-									  deserializePaintLibrary);
-	addSerializer<ecs::CResourceLibrary>(registry, "ResourceLibrary", serializeResourceLibrary,
-										 deserializeResourceLibrary);
-	addSerializer<ecs::CPlotLayer>(registry, "PlotLayer", serializePlotLayer, deserializePlotLayer);
-	addSerializer<ecs::CPlotDoc>(registry, "PlotDoc", serializePlotDoc, deserializePlotDoc);
-	addSerializer<ecs::CPlotDocRef>(registry, "PlotDocRef", serializePlotDocRef,
-									deserializePlotDocRef);
-	addSerializer<ecs::CToolSettings>(registry, "ToolSettings", serializeTool, deserializeTool);
-	addLegacyReader(registry, "PenSettings", deserializeLegacyPen);
-	addSerializer<ecs::CMachineZone>(registry, "MachineZone", serializeZone, deserializeZone);
-	addSerializer<ecs::CSnippet>(registry, "Snippet", serializeSnippet, deserializeSnippet);
-	// Legacy `.rig` key — deserialize only into CSnippet.
-	{
-		ComponentSerializer legacy;
-		legacy.name = "InjectionRule";
-		legacy.hasComponent = [](entt::registry&, entt::entity) { return false; };
-		legacy.forEachEntity = [](entt::registry&, std::function<void(entt::entity)>) {};
-		legacy.serialize = nullptr;
-		legacy.deserialize = deserializeSnippet;
-		registry.registerSerializer(std::move(legacy));
-	}
-	addSerializer<ecs::CDocToMachine>(registry, "DocToMachine", serializeDocToMachine,
-									  deserializeDocToMachine);
-	addSerializer<ecs::CBed>(registry, "Bed", serializeBed, deserializeBed);
-	addSerializer<ecs::CSourcePlacement>(registry, "SourcePlacement", serializePlacement,
-										 deserializePlacement);
-	addSerializer<ecs::CToolpathStats>(registry, "ToolpathStats", serializeStats, deserializeStats);
-	addSerializer<ecs::CFinderSettings>(registry, "FinderSettings", serializeFinder,
-										deserializeFinder);
-	addSerializer<ecs::CWorkingRaster>(registry, "WorkingRaster", serializeRaster,
-									   deserializeRaster);
-	addSerializer<ecs::CPlotPipeline>(registry, "PlotPipeline", serializePipeline,
-									  deserializePipeline);
-	addSerializer<ecs::CCropmarkSettings>(registry, "CropmarkSettings", serializeCropmarks,
-										  deserializeCropmarks);
-	addSerializer<ecs::CBorderSettings>(registry, "BorderSettings", serializeBorder,
-										deserializeBorder);
-	addSerializer<ecs::CToolpath3DPreview>(registry, "Toolpath3DPreview", serializeToolpath3D,
+	// Pull EnttMingwForce.cpp into the link (static libs drop unreferenced TUs).
+	forcePlotEnttViewSymbols();
+
+	// Plotting is a Kit domain: no Contract schema covers a bed or a tool, so
+	// every codec here takes an x.rigkit.* extension id.
+	addSerializer<ecs::CPaths>(registry, "Paths", "x.rigkit.paths", serializePaths,
+							   deserializePaths);
+	addSerializer<ecs::CTexts>(registry, "Texts", "x.rigkit.texts", serializeTexts,
+							   deserializeTexts);
+	addSerializer<ecs::CToolPaint>(registry, "ToolPaint", "x.rigkit.tool_paint", serializeToolPaint,
+								   deserializeToolPaint);
+	addSerializer<ecs::CPaintLibrary>(registry, "PaintLibrary", "x.rigkit.paint_library",
+									  serializePaintLibrary, deserializePaintLibrary);
+	addSerializer<ecs::CResourceLibrary>(registry, "ResourceLibrary", "x.rigkit.resource_library",
+										 serializeResourceLibrary, deserializeResourceLibrary);
+	addSerializer<ecs::CPlotLayer>(registry, "PlotLayer", "x.rigkit.plot_layer", serializePlotLayer,
+								   deserializePlotLayer);
+	addSerializer<ecs::CPlotDoc>(registry, "PlotDoc", "x.rigkit.plot_doc", serializePlotDoc,
+								 deserializePlotDoc);
+	addSerializer<ecs::CPlotDocRef>(registry, "PlotDocRef", "x.rigkit.plot_doc_ref",
+									serializePlotDocRef, deserializePlotDocRef);
+	addSerializer<ecs::CToolSettings>(registry, "ToolSettings", "x.rigkit.tool_settings",
+									  serializeTool, deserializeTool);
+	addSerializer<ecs::CMachineZone>(registry, "MachineZone", "x.rigkit.machine_zone",
+									 serializeZone, deserializeZone);
+	addSerializer<ecs::CSnippet>(registry, "Snippet", "x.rigkit.snippet", serializeSnippet,
+								 deserializeSnippet);
+	addSerializer<ecs::CDocToMachine>(registry, "DocToMachine", "x.rigkit.doc_to_machine",
+									  serializeDocToMachine, deserializeDocToMachine);
+	addSerializer<ecs::CBed>(registry, "Bed", "x.rigkit.bed", serializeBed, deserializeBed);
+	addSerializer<ecs::CSourcePlacement>(registry, "SourcePlacement", "x.rigkit.source_placement",
+										 serializePlacement, deserializePlacement);
+	addSerializer<ecs::CToolpathStats>(registry, "ToolpathStats", "x.rigkit.toolpath_stats",
+									   serializeStats, deserializeStats);
+	addSerializer<ecs::CFinderSettings>(registry, "FinderSettings", "x.rigkit.finder_settings",
+										serializeFinder, deserializeFinder);
+	addSerializer<ecs::CWorkingRaster>(registry, "WorkingRaster", "x.rigkit.working_raster",
+									   serializeRaster, deserializeRaster);
+	addSerializer<ecs::CPlotPipeline>(registry, "PlotPipeline", "x.rigkit.plot_pipeline",
+									  serializePipeline, deserializePipeline);
+	addSerializer<ecs::CCropmarkSettings>(registry, "CropmarkSettings", "x.rigkit.cropmark_settings",
+										  serializeCropmarks, deserializeCropmarks);
+	addSerializer<ecs::CBorderSettings>(registry, "BorderSettings", "x.rigkit.border_settings",
+										serializeBorder, deserializeBorder);
+	addSerializer<ecs::CToolpath3DPreview>(registry, "Toolpath3DPreview",
+										   "x.rigkit.toolpath3d_preview", serializeToolpath3D,
 										   deserializeToolpath3D);
-	// Legacy `.rig` key — deserialize only (hasComponent false so save uses Toolpath3DPreview).
-	{
-		ComponentSerializer legacy;
-		legacy.name = "Toolpath3DView";
-		legacy.hasComponent = [](entt::registry&, entt::entity) { return false; };
-		legacy.forEachEntity = [](entt::registry&, std::function<void(entt::entity)>) {};
-		legacy.serialize = nullptr;
-		legacy.deserialize = deserializeToolpath3D;
-		registry.registerSerializer(std::move(legacy));
-	}
-	addSerializer<ecs::CPathEditSelection>(registry, "PathEditSelection", serializePathEdit,
+	addSerializer<ecs::CPathEditSelection>(registry, "PathEditSelection",
+										   "x.rigkit.path_edit_selection", serializePathEdit,
 										   deserializePathEdit);
 }
 

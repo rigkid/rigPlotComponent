@@ -13,5 +13,10 @@ namespace plot {
  */
 void registerProjectSerializers(project::ComponentSerializerRegistry& registry);
 
+/**
+ * @brief ODR-use EnTT view instantiations needed on MinGW (see EnttMingwForce.cpp).
+ */
+void forcePlotEnttViewSymbols();
+
 } // namespace plot
 } // namespace rigkit
