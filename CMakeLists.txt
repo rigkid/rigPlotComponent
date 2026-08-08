@@ -43,6 +43,7 @@ add_library(${PACK_NAME} STATIC
 	src/PlotterPresets.h
 	src/PlotSerializers.cpp
 	src/PlotSerializers.h
+	src/EnttMingwForce.cpp
 )
 target_link_libraries(${PACK_NAME} PUBLIC rigkit)
 if(TARGET rigComponent)
