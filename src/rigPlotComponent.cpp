@@ -39,9 +39,8 @@
 namespace rigkit {
 
 rigPlotComponent::rigPlotComponent() : IPack("rigPlotComponent") {
-	setDescription("Plotter POD components (CPaths bags, layers, zones, pen)");
-	addDependency("rigComponent");
-	addDependency("rigProject");
+	
+
 }
 
 bool rigPlotComponent::init() {

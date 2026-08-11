@@ -33,6 +33,7 @@
 #include "LengthUnit.h"
 #include "MachineSettingsIo.h"
 #include "ToolSettingsIo.h"
+#include "core/GlmJson.h"
 #include "core/json.h"
 
 namespace rigkit {
@@ -42,28 +43,6 @@ namespace {
 using project::ComponentSerializer;
 using project::ComponentSerializerRegistry;
 using project::ordered_json;
-
-ordered_json vec2ToJson(const glm::vec2& v) {
-	return ordered_json::array({v.x, v.y});
-}
-
-glm::vec2 vec2FromJson(const ordered_json& j, const glm::vec2& fallback = {}) {
-	if (!j.is_array() || j.size() < 2) {
-		return fallback;
-	}
-	return {j[0].get<float>(), j[1].get<float>()};
-}
-
-ordered_json vec4ToJson(const glm::vec4& v) {
-	return ordered_json::array({v.x, v.y, v.z, v.w});
-}
-
-glm::vec4 vec4FromJson(const ordered_json& j, const glm::vec4& fallback = {}) {
-	if (!j.is_array() || j.size() < 4) {
-		return fallback;
-	}
-	return {j[0].get<float>(), j[1].get<float>(), j[2].get<float>(), j[3].get<float>()};
-}
 
 const char* cmdName(ecs::CPath::Cmd c) {
 	switch (c) {
@@ -458,6 +437,16 @@ ecs::LengthUnit lengthUnitFromString(const std::string& s, ecs::LengthUnit fallb
 	return fallback;
 }
 
+void readInsets(const ordered_json& src, ecs::DocEdgeInsets& dst) {
+	if (!src.is_object()) {
+		return;
+	}
+	dst.top = src.value("top", dst.top);
+	dst.right = src.value("right", dst.right);
+	dst.bottom = src.value("bottom", dst.bottom);
+	dst.left = src.value("left", dst.left);
+}
+
 /// Board rect, origin, and chrome. Page boards nest this under `artboard`;
 /// fixture boards write it as their own block.
 void artboardToJson(const ecs::CArtboard& a, ordered_json& j) {
@@ -562,15 +551,6 @@ bool deserializePlotDoc(entt::registry& reg, entt::entity e, const ordered_json&
 	} else if (j.contains("paperSizeMM")) {
 		d.sizeMM = vec2FromJson(j["paperSizeMM"], d.sizeMM);
 	}
-	auto readInsets = [](const ordered_json& src, ecs::DocEdgeInsets& dst) {
-		if (!src.is_object()) {
-			return;
-		}
-		dst.top = src.value("top", dst.top);
-		dst.right = src.value("right", dst.right);
-		dst.bottom = src.value("bottom", dst.bottom);
-		dst.left = src.value("left", dst.left);
-	};
 	if (j.contains("margins")) {
 		readInsets(j["margins"], d.margins);
 	}
