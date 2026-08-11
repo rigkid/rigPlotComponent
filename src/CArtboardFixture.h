@@ -17,9 +17,9 @@ struct ZonePosition {
 
 /**
  * @brief Machine-fixture extras on an artboard (dip / wipe / dish).
- * @details Pair with `CArtboard` on the same entity. `.rig` still uses the
- * type string `"MachineZone"`; the loader fills `CArtboard` + this component,
- * with the former `zoneId` stored as `CArtboard::id`.
+ * @details Pair with `CArtboard` on the same entity. Presence of this component
+ * is what makes a board a fixture rather than a page. A workzone id lives on
+ * `CArtboard::id`.
  */
 struct CArtboardFixture {
 	float height = 0.f; ///< Z extent mm; 0 → Toolpath3D falls back to tool-up Z

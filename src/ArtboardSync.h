@@ -12,9 +12,9 @@ namespace rigkit {
 namespace plot {
 
 /**
- * @brief Write composed artboard components from a monolithic zone POD.
- * @details Also keeps `CMachineZone` on the entity so unmigrated call sites
- * keep working. Call after any zone edit that touched the legacy blob.
+ * @brief Write composed artboard components from a flattened zone POD.
+ * @details Also keeps `CMachineZone` on the entity, which UI call sites read.
+ * Call after any zone edit that touched the flattened struct.
  */
 inline void syncZoneComponents(entt::registry& reg, entt::entity e, const ecs::CMachineZone& z) {
 	reg.emplace_or_replace<ecs::CMachineZone>(e, z);
@@ -22,7 +22,7 @@ inline void syncZoneComponents(entt::registry& reg, entt::entity e, const ecs::C
 	reg.emplace_or_replace<ecs::CArtboardFixture>(e, z.toFixture());
 }
 
-/** @brief Rebuild legacy `CMachineZone` from composed components (if both present). */
+/** @brief Rebuild the flattened `CMachineZone` from composed components (if both present). */
 inline bool syncZoneFromComponents(entt::registry& reg, entt::entity e) {
 	if (!reg.all_of<ecs::CArtboard, ecs::CArtboardFixture>(e)) {
 		return false;
@@ -35,7 +35,8 @@ inline bool syncZoneFromComponents(entt::registry& reg, entt::entity e) {
 
 /**
  * @brief Ensure the doc entity has a page artboard mirroring `CPlotDoc` size/insets.
- * @details Additive migration: old `.rig` files without artboard components get one.
+ * @details A document whose file carried no artboard block gets one built from
+ * the doc's own size and margins.
  */
 inline void ensurePageArtboard(entt::registry& reg, entt::entity docEntity, ecs::CPlotDoc& doc) {
 	ecs::CArtboard board;

@@ -672,51 +672,41 @@ bool deserializeMachineSettings(entt::registry& reg, entt::entity e, const order
 	return true;
 }
 
-/// Read-only codec for `.rig` files written before the pen → tool rename.
-/// A file carrying both blocks keeps the newer one, which the current codec has
-/// already applied by the time this runs.
-bool serializeZone(entt::registry& reg, entt::entity e, ordered_json& j) {
-	// Prefer composed components; fall back to legacy monolithic POD.
-	ecs::CMachineZone z;
-	if (reg.all_of<ecs::CArtboard, ecs::CArtboardFixture>(e)) {
-		z = ecs::CMachineZone::fromComponents(reg.get<ecs::CArtboard>(e),
-											  reg.get<ecs::CArtboardFixture>(e));
-		reg.emplace_or_replace<ecs::CMachineZone>(e, z);
-	} else if (reg.all_of<ecs::CMachineZone>(e)) {
-		z = reg.get<ecs::CMachineZone>(e);
-	} else {
+/// Fixture boards only. A page board rides inside its `PlotDoc` block.
+bool serializeFixtureBoard(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CArtboard, ecs::CArtboardFixture>(e)) {
 		return false;
 	}
-	j["sortOrder"] = z.sortOrder;
-	j["zoneId"] = z.zoneId; // == CArtboard::id
-	j["name"] = z.name;
-	j["x"] = z.x;
-	j["y"] = z.y;
-	j["w"] = z.w;
-	j["h"] = z.h;
-	j["height"] = z.height;
-	j["originCorner"] = z.originCorner;
-	j["machineMm"] = true;
-	j["margins"] = ordered_json{{"left", z.margins.left},
-								{"right", z.margins.right},
-								{"top", z.margins.top},
-								{"bottom", z.margins.bottom}};
-	j["showGrid"] = z.showGrid;
-	j["showMargins"] = z.showMargins;
-	j["gridStepMm"] = z.gridStepMm;
-	j["color"] = vec4ToJson(z.color);
-	j["modelPath"] = z.modelPath;
-	j["modelVisible"] = z.modelVisible;
-	j["modelFitToZone"] = z.modelFitToZone;
-	j["modelScale"] = z.modelScale;
-	j["modelOffsetX"] = z.modelOffsetX;
-	j["modelOffsetY"] = z.modelOffsetY;
-	j["modelOffsetZ"] = z.modelOffsetZ;
-	j["modelRotX"] = z.modelRotX;
-	j["modelRotY"] = z.modelRotY;
-	j["modelRotZ"] = z.modelRotZ;
+	artboardToJson(reg.get<ecs::CArtboard>(e), j);
+	return true;
+}
+
+bool deserializeFixtureBoard(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CArtboard a;
+	artboardFromJson(j, a);
+	reg.emplace_or_replace<ecs::CArtboard>(e, std::move(a));
+	syncZoneFromComponents(reg, e);
+	return true;
+}
+
+bool serializeFixture(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CArtboardFixture>(e)) {
+		return false;
+	}
+	const auto& f = reg.get<ecs::CArtboardFixture>(e);
+	j["height"] = f.height;
+	j["modelPath"] = f.modelPath;
+	j["modelVisible"] = f.modelVisible;
+	j["modelFitToZone"] = f.modelFitToZone;
+	j["modelScale"] = f.modelScale;
+	j["modelOffsetX"] = f.modelOffsetX;
+	j["modelOffsetY"] = f.modelOffsetY;
+	j["modelOffsetZ"] = f.modelOffsetZ;
+	j["modelRotX"] = f.modelRotX;
+	j["modelRotY"] = f.modelRotY;
+	j["modelRotZ"] = f.modelRotZ;
 	ordered_json positions = ordered_json::array();
-	for (const auto& pos : z.positions) {
+	for (const auto& pos : f.positions) {
 		positions.push_back({{"x", pos.x},
 							 {"y", pos.y},
 							 {"positionIndex", pos.positionIndex},
@@ -726,43 +716,19 @@ bool serializeZone(entt::registry& reg, entt::entity e, ordered_json& j) {
 	return true;
 }
 
-bool deserializeZone(entt::registry& reg, entt::entity e, const ordered_json& j) {
-	ecs::CMachineZone z;
-	z.sortOrder = j.value("sortOrder", z.sortOrder);
-	z.zoneId = j.value("zoneId", z.zoneId);
-	if (z.zoneId.empty() && j.contains("id") && j["id"].is_string()) {
-		z.zoneId = j["id"].get<std::string>();
-	}
-	z.name = j.value("name", z.name);
-	z.x = j.value("x", z.x);
-	z.y = j.value("y", z.y);
-	z.w = j.value("w", z.w);
-	z.h = j.value("h", z.h);
-	z.height = j.value("height", z.height);
-	z.originCorner = j.value("originCorner", z.originCorner);
-	if (j.contains("margins") && j["margins"].is_object()) {
-		const auto& m = j["margins"];
-		z.margins.left = m.value("left", z.margins.left);
-		z.margins.right = m.value("right", z.margins.right);
-		z.margins.top = m.value("top", z.margins.top);
-		z.margins.bottom = m.value("bottom", z.margins.bottom);
-	}
-	z.showGrid = j.value("showGrid", z.showGrid);
-	z.showMargins = j.value("showMargins", z.showMargins);
-	z.gridStepMm = j.value("gridStepMm", z.gridStepMm);
-	if (j.contains("color")) {
-		z.color = vec4FromJson(j["color"], z.color);
-	}
-	z.modelPath = j.value("modelPath", z.modelPath);
-	z.modelVisible = j.value("modelVisible", z.modelVisible);
-	z.modelFitToZone = j.value("modelFitToZone", z.modelFitToZone);
-	z.modelScale = j.value("modelScale", z.modelScale);
-	z.modelOffsetX = j.value("modelOffsetX", z.modelOffsetX);
-	z.modelOffsetY = j.value("modelOffsetY", z.modelOffsetY);
-	z.modelOffsetZ = j.value("modelOffsetZ", z.modelOffsetZ);
-	z.modelRotX = j.value("modelRotX", z.modelRotX);
-	z.modelRotY = j.value("modelRotY", z.modelRotY);
-	z.modelRotZ = j.value("modelRotZ", z.modelRotZ);
+bool deserializeFixture(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CArtboardFixture f;
+	f.height = j.value("height", f.height);
+	f.modelPath = j.value("modelPath", f.modelPath);
+	f.modelVisible = j.value("modelVisible", f.modelVisible);
+	f.modelFitToZone = j.value("modelFitToZone", f.modelFitToZone);
+	f.modelScale = j.value("modelScale", f.modelScale);
+	f.modelOffsetX = j.value("modelOffsetX", f.modelOffsetX);
+	f.modelOffsetY = j.value("modelOffsetY", f.modelOffsetY);
+	f.modelOffsetZ = j.value("modelOffsetZ", f.modelOffsetZ);
+	f.modelRotX = j.value("modelRotX", f.modelRotX);
+	f.modelRotY = j.value("modelRotY", f.modelRotY);
+	f.modelRotZ = j.value("modelRotZ", f.modelRotZ);
 	if (j.contains("positions") && j["positions"].is_array()) {
 		for (const auto& jp : j["positions"]) {
 			ecs::ZonePosition pos;
@@ -770,11 +736,11 @@ bool deserializeZone(entt::registry& reg, entt::entity e, const ordered_json& j)
 			pos.y = jp.value("y", 0.f);
 			pos.positionIndex = jp.value("positionIndex", 0);
 			pos.label = jp.value("label", std::string{});
-			z.positions.push_back(std::move(pos));
+			f.positions.push_back(std::move(pos));
 		}
 	}
-	// Fold into composed artboard + fixture; keep MachineZone type string for .rig.
-	syncZoneComponents(reg, e, z);
+	reg.emplace_or_replace<ecs::CArtboardFixture>(e, std::move(f));
+	syncZoneFromComponents(reg, e);
 	return true;
 }
 
@@ -1531,8 +1497,10 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 									  serializeTool, deserializeTool);
 	addSerializer<ecs::CMachineSettings>(registry, "MachineSettings", "x.rigkit.machine_settings",
 										 serializeMachineSettings, deserializeMachineSettings);
-	addSerializer<ecs::CMachineZone>(registry, "MachineZone", "x.rigkit.machine_zone",
-									 serializeZone, deserializeZone);
+	addSerializer<ecs::CArtboard>(registry, "Artboard", "x.rigkit.artboard",
+								  serializeFixtureBoard, deserializeFixtureBoard);
+	addSerializer<ecs::CArtboardFixture>(registry, "ArtboardFixture", "x.rigkit.artboard_fixture",
+										 serializeFixture, deserializeFixture);
 	addSerializer<ecs::CSnippet>(registry, "Snippet", "x.rigkit.snippet", serializeSnippet,
 								 deserializeSnippet);
 	addSerializer<ecs::CDocToMachine>(registry, "DocToMachine", "x.rigkit.doc_to_machine",

@@ -77,8 +77,8 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CArtboard>("Artboard", true);
 	ecs->registerComponent<ecs::CArtboardPage>("ArtboardPage", true);
 	ecs->registerComponent<ecs::CArtboardFixture>("ArtboardFixture", true);
-	// Legacy type string — serializers still emit "MachineZone" for .rig compat.
-	ecs->registerComponent<ecs::CMachineZone>("MachineZone", true);
+	// Flattened view of CArtboard + CArtboardFixture; not written to .rig.
+	ecs->registerComponent<ecs::CMachineZone>("MachineZone", false);
 	ecs->registerComponent<ecs::CSnippet>("Snippet", true);
 	ecs->registerComponent<ecs::CSourcePlacement>("SourcePlacement", true);
 	ecs->registerComponent<ecs::CToolpathStats>("ToolpathStats", true);

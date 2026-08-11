@@ -2,10 +2,10 @@
 
 /**
  * @file CMachineZone.h
- * @brief Compatibility façade — prefer `CArtboard` + `CArtboardFixture`.
- * @details `.rig` still uses the type string `"MachineZone"`. Runtime code
- * should read/write the composed components; this monolithic POD mirrors them
- * for call sites not yet migrated and for bed-preset JSON.
+ * @brief Flattened view of `CArtboard` + `CArtboardFixture`.
+ * @details The composed components are the storage and what `.rig` carries.
+ * This POD is a runtime convenience for workzone UI and bed-preset JSON, which
+ * want every zone field in one struct. `ArtboardSync.h` keeps the two in step.
  */
 
 #include <glm/glm.hpp>
@@ -19,7 +19,7 @@
 namespace rigkit {
 namespace ecs {
 
-/** @brief Legacy LRTB margins; prefer `DocEdgeInsets` (TRBL). */
+/** @brief LRTB margins as bed-preset JSON writes them; `DocEdgeInsets` is TRBL. */
 struct ZoneMarginsMM {
 	float left = 5.f;
 	float right = 5.f;
@@ -36,9 +36,9 @@ struct ZoneMarginsMM {
 };
 
 /**
- * @brief Monolithic workzone POD (legacy).
- * @details New work stores `CArtboard` + `CArtboardFixture` on the entity.
- * Serializers keep this type string and sync both shapes on load/save.
+ * @brief Every workzone field in one struct.
+ * @details Storage is `CArtboard` + `CArtboardFixture` on the same entity;
+ * this mirrors them. Not serialized to `.rig`.
  */
 struct CMachineZone {
 	int sortOrder = 0;
