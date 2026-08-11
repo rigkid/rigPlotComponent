@@ -17,40 +17,31 @@ bool nearEq(float a, float b, float tol = 1e-3f) {
 }
 
 /**
- * @brief A hop fillet must be a real circular arc, not just a pair of points.
- * @details Both tangent points sit at @ref TravelFillet::radius from the centre,
- * the handedness follows the turn, and the sweep takes the short way round. A
- * mirrored centre still produces plausible endpoints, so checking only that a
- * fillet came back lets a near-full-circle loop through — and the controller
- * rejects the G2/G3 for a start/end radius mismatch.
+ * @brief Every sample of a hop corner must sit on its circle, in the vertical plane.
+ * @details The arc turns a vertical move into a level one, so its centre is a
+ * radius below safe Z and a radius along the hop. Checking only the endpoints
+ * would pass a chord run that cut the corner instead of rounding it.
  */
-bool filletIsArc(glm::vec2 corner, glm::vec2 tin, glm::vec2 tout, float radius) {
-	const auto f = rigkit::plot::fitTravelFillet(corner, tin, tout, radius, 1e9f, 1e9f);
-	if (!f.ok) {
+bool onHopCircle(const std::vector<glm::vec3>& pts, glm::vec2 at, glm::vec2 toward, float safeZ,
+				 float radius) {
+	if (pts.size() < 3) {
 		return false;
 	}
-	if (!nearEq(glm::length(f.arcStart - f.center), f.radius, 1e-2f) ||
-		!nearEq(glm::length(f.arcEnd - f.center), f.radius, 1e-2f)) {
-		return false;
-	}
-	const float cross = tin.x * tout.y - tin.y * tout.x;
-	if (f.clockwise != (cross < 0.f)) {
-		return false;
-	}
-	constexpr float kPi = 3.14159265358979323846f;
-	const glm::vec2 r0 = f.arcStart - f.center;
-	const glm::vec2 r1 = f.arcEnd - f.center;
-	float delta = std::atan2(r1.y, r1.x) - std::atan2(r0.y, r0.x);
-	if (f.clockwise) {
-		if (delta > 0.f) {
-			delta -= 2.f * kPi;
+	const glm::vec2 u = rigkit::plot::unitOrFallback(toward - at);
+	const glm::vec2 cxy = at + u * radius;
+	const float cz = safeZ - radius;
+	for (size_t i = 1; i < pts.size(); ++i) {
+		const glm::vec2 pxy{pts[i].x, pts[i].y};
+		const float along = glm::dot(pxy - at, u);
+		if (!nearEq(glm::length(pxy - at - u * along), 0.f, 1e-2f)) {
+			return false; // strayed out of the vertical plane through the hop
 		}
-	} else if (delta < 0.f) {
-		delta += 2.f * kPi;
+		const float dr = std::hypot(glm::dot(pxy - cxy, u), pts[i].z - cz);
+		if (!nearEq(dr, radius, 1e-2f)) {
+			return false;
+		}
 	}
-	// The arc turns by exactly as much as the travel direction does.
-	const float turn = std::acos(std::clamp(glm::dot(tin, tout), -1.f, 1.f));
-	return nearEq(std::abs(delta), turn, 1e-2f);
+	return true;
 }
 
 } // namespace
@@ -121,16 +112,34 @@ int main() {
 	const bool depthParallel = xy.size() == zz.size() && zz.size() >= 3 && nearEq(zz.front(), 0.f) &&
 							   nearEq(zz.back(), 2.f);
 
-	// Hop fillets, both handednesses and a shallow turn.
-	const bool filletOk = filletIsArc({0.f, 0.f}, {1.f, 0.f}, {0.f, 1.f}, 3.f) &&
-						  filletIsArc({0.f, 0.f}, {1.f, 0.f}, {0.f, -1.f}, 3.f) &&
-						  filletIsArc({0.f, 0.f}, {0.f, 1.f}, {-1.f, 0.f}, 3.f) &&
-						  filletIsArc({12.f, -4.f}, {0.866f, 0.5f}, {0.866f, -0.5f}, 2.f);
+	// Travel Fillet rounds the hop corner in the VERTICAL plane: the rise turns
+	// level a radius below safe Z, and the drop mirrors it a radius short of the
+	// entry. A hairpin between parallel strokes is the ordinary case.
+	rigkit::ecs::CToolSettings fil;
+	fil.toolDownZ = 0.f;
+	fil.toolUpZ = 40.f;
+	fil.travelFilletMm = 8.f;
+	const glm::vec2 hopFrom{200.f, 0.f};
+	const glm::vec2 hopTo{0.f, 10.f};
+	const float ftol = rigkit::plot::leadTolEffective(fil);
+	const auto up = rigkit::plot::climbRoundedPoints(fil, hopFrom, 0.f, 40.f, hopTo, ftol);
+	const auto down = rigkit::plot::descendRoundedPoints(fil, hopTo, 0.f, 40.f, hopFrom, ftol);
+	const bool filletOk =
+		onHopCircle(up, hopFrom, hopTo, 40.f, 8.f) && nearEq(up.front().z, 32.f) &&
+		nearEq(up.back().z, 40.f) && nearEq(glm::length(glm::vec2(up.back()) - hopFrom), 8.f) &&
+		onHopCircle(std::vector<glm::vec3>(down.begin(), down.end() - 1), hopTo, hopFrom, 40.f,
+					8.f) &&
+		nearEq(down.front().z, 40.f) && nearEq(glm::length(glm::vec2(down.front()) - hopTo), 8.f) &&
+		nearEq(down.back().x, hopTo.x) && nearEq(down.back().y, hopTo.y) &&
+		nearEq(down.back().z, 0.f);
 
-	// A hop that almost doubles back needs many times the radius in run. Rather
-	// than shrink to a speck it must decline, leaving the lead-out whole.
-	const bool filletDeclines =
-		!rigkit::plot::fitTravelFillet({0.f, 0.f}, {1.f, 0.f}, {-0.98f, 0.196f}, 4.f, 5.f, 20.f).ok;
+	// The radius cannot outrun the rise or claim more than half the hop; it
+	// shrinks to fit rather than overshooting past the entry.
+	fil.travelFilletMm = 100.f;
+	const auto tight = rigkit::plot::climbRoundedPoints(fil, hopFrom, 36.f, 40.f, {198.f, 0.f},
+														rigkit::plot::leadTolEffective(fil));
+	const bool filletShrinks = nearEq(glm::length(glm::vec2(tight.back()) - hopFrom), 1.f) &&
+							   nearEq(tight.front().z, 39.f);
 
 	// Hop compensation: a lead pointing along the hop keeps its length, one that
 	// doubles back shrinks to the floor, and 0 disables the whole thing.
@@ -145,29 +154,82 @@ int main() {
 	const bool offKeepsAll = nearEq(rigkit::plot::leadHopShrink(hop, {1.f, 0.f}, {-1.f, 0.f}), 1.f);
 	const bool hopCompOk = keepsForward && shrinksBack && offKeepsAll;
 
-	// The lift must reach safe Z already heading at the next entry, not straight
-	// up over the tip of the overshoot.
+	// The hop a lead is judged against is the one the tool flies, exit to entry.
+	// Settling must land on a real fixed point: feed the answer's own hop back in
+	// and the same scales must come out, or the result is just wherever the
+	// iteration happened to stop.
+	rigkit::ecs::CToolSettings hopT;
+	hopT.smoothLeads = true;
+	hopT.leadInMm = 6.f;
+	hopT.leadOutMm = 6.f;
+	hopT.leadOverlapMm = 0.f;
+	hopT.leadHopCompensation = 1.f;
+	const glm::vec2 hEnd{200.f, 0.f};
+	const glm::vec2 hStart{195.f, 3.f};
+	const glm::vec2 hDirOut{1.f, 0.f};
+	const glm::vec2 hDirIn{-1.f, 0.f};
+	const auto settled =
+		rigkit::plot::settleHopLeads(hopT, hEnd, hDirOut, 200.f, hStart, hDirIn, 195.f);
+	const glm::vec2 flown = settled.entry - settled.exit;
+	const bool settles =
+		nearEq(rigkit::plot::leadHopShrink(hopT, hDirOut, flown), settled.outScale, 5e-3f) &&
+		nearEq(rigkit::plot::leadHopShrink(hopT, hDirIn, flown), settled.inScale, 5e-3f) &&
+		nearEq(glm::length(settled.exit - hEnd),
+			   rigkit::plot::leadOutStandoffMm(hopT, settled.outScale, 200.f)) &&
+		nearEq(glm::length(settled.entry - hStart),
+			   rigkit::plot::leadInStandoffMm(hopT, settled.inScale, 195.f));
+
+	// A lead-out reaches safe Z already running level at the next entry — the
+	// Travel Fillet rounding survives with Smooth Leads on.
 	hop.toolDownZ = 0.f;
 	hop.toolUpZ = 20.f;
 	hop.leadHeightMm = 8.f;
+	hop.travelFilletMm = 4.f;
 	const std::vector<glm::vec2> lifted{{0.f, 0.f}, {40.f, 0.f}};
 	const glm::vec2 target{0.f, 10.f};
 	const auto lift =
 		rigkit::plot::previewLeadOutPath3D(hop, lifted.back(), {1.f, 0.f}, &lifted, &target, 1.f);
 	const glm::vec2 tip{lift.points.back().x, lift.points.back().y};
-	const bool liftSlants = glm::length(tip - target) < glm::length(lifted.back() - target);
+	const glm::vec2 exit{lift.points[lift.curveLast].x, lift.points[lift.curveLast].y};
+	const bool liftRounds = lift.points.back().z > 20.f - 1e-3f &&
+							nearEq(glm::length(tip - exit), 4.f) &&
+							glm::length(tip - target) < glm::length(exit - target);
+
+	// The two lead curves are shaped independently. A straight ramp needs one
+	// move; a curved one subdivides to hold the tolerance, so raising the
+	// exponent on one lead must leave the other's point count alone.
+	rigkit::ecs::CToolSettings curveT;
+	curveT.smoothLeads = true;
+	curveT.leadInMm = 10.f;
+	curveT.leadOutMm = 10.f;
+	curveT.leadHeightMm = 8.f;
+	curveT.toolDownZ = 0.f;
+	curveT.toolUpZ = 20.f;
+	const glm::vec2 cFrom{-40.f, 0.f};
+	const glm::vec2 cAt{0.f, 0.f};
+	const glm::vec2 cDir{1.f, 0.f};
+	curveT.leadInCurvePow = 1.f;
+	curveT.leadOutCurvePow = 3.f;
+	const size_t inFlat = rigkit::plot::previewLeadInPath3D(curveT, cFrom, cAt, cDir).points.size();
+	const size_t outCurved = rigkit::plot::previewLeadOutPath3D(curveT, cAt, cDir).points.size();
+	curveT.leadInCurvePow = 3.f;
+	curveT.leadOutCurvePow = 1.f;
+	const size_t inCurved =
+		rigkit::plot::previewLeadInPath3D(curveT, cFrom, cAt, cDir).points.size();
+	const size_t outFlat = rigkit::plot::previewLeadOutPath3D(curveT, cAt, cDir).points.size();
+	const bool curvesSplit = inCurved > inFlat && outCurved > outFlat;
 
 	std::printf("paths_smoke samples=%zu off=[%.2f,%.2f] leads=[%.2f,%.2f] overlap=[%.2f,%.2f] "
 				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d depthok=%d "
-				"filletok=%d declines=%d hopcomp=%d slants=%d\n",
+				"filletok=%d shrinks=%d hopcomp=%d settles=%d rounds=%d curves=%d\n",
 				poly.size(), art.minX, art.maxX, leads.minX, leads.maxX, overlapped.minX,
 				overlapped.maxX, offMatchesArt ? 1 : 0, grewBothEnds ? 1 : 0, sameY ? 1 : 0,
 				overlapShrinks ? 1 : 0, zOk ? 1 : 0, zWarn ? 1 : 0, widthOk ? 1 : 0,
-				depthParallel ? 1 : 0, filletOk ? 1 : 0, filletDeclines ? 1 : 0, hopCompOk ? 1 : 0,
-				liftSlants ? 1 : 0);
+				depthParallel ? 1 : 0, filletOk ? 1 : 0, filletShrinks ? 1 : 0, hopCompOk ? 1 : 0,
+				settles ? 1 : 0, liftRounds ? 1 : 0, curvesSplit ? 1 : 0);
 
 	const bool ok = poly.size() >= 3 && offMatchesArt && grewBothEnds && sameY && overlapShrinks &&
-					zOk && zWarn && widthOk && depthParallel && filletOk && filletDeclines &&
-					hopCompOk && liftSlants;
+					zOk && zWarn && widthOk && depthParallel && filletOk && filletShrinks &&
+					hopCompOk && settles && liftRounds && curvesSplit;
 	return ok ? 0 : 1;
 }

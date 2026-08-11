@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 #include "ecs/PropertyReflection.h"
 
@@ -11,8 +12,11 @@ namespace ecs {
  * @details Covers the tool Z heights and feeds, the optional smooth lead
  * in / lead out motion, and a tapered brush width profile driven by plunge
  * depth (thinner at the tip, fatter at deeper penetration).
+ * `presetName` tracks the last loaded/saved tool preset stem.
  */
 struct CToolSettings {
+	std::string presetName;
+
 	float toolDownZ = 0.0f;
 	float toolUpZ = 5.0f;
 	float drawSpeed = 3000.0f;
@@ -57,18 +61,22 @@ struct CToolSettings {
 	/// Low hover height (mm above tool-down) where the landing curve begins.
 	/// Decoupled from toolUpZ, which only clears obstacles / the paint reservoir.
 	float leadHeightMm = 8.f;
-	/// Curve exponent: 1 = straight ramp, 2 = parabola (tangent "kiss" landing
+	/// Landing curve exponent: 1 = straight ramp, 2 = parabola (tangent "kiss"
 	/// with zero vertical velocity at touchdown), > 2 = flatter still.
-	float leadCurvePow = 2.f;
+	float leadInCurvePow = 2.f;
+	/// Release curve exponent, same scale as @ref leadInCurvePow. Separate
+	/// because a tool that must settle gently often wants to leave briskly.
+	float leadOutCurvePow = 2.f;
 	/// How hard a hop that doubles back shortens the lead overshoot: 0 keeps the
 	/// full Lead In / Lead Out wherever the neighbouring stroke sits, 1 shrinks
 	/// them toward a quarter of their length when the hop fully reverses. Keeps
 	/// the tool from running past a stroke end only to turn round at safe Z.
 	float leadHopCompensation = 1.f;
-	/// Fillet radius (mm) on hop corners at safe Z between strokes. Zero keeps
-	/// sharp corners. Needs feed-controlled travels (No Rapid) so G2/G3 carry F.
-	/// With Smooth Leads this rounds the lead-out → next-entry corner; without
-	/// leads it adds a short outbound spur past each stroke end then fillets.
+	/// Fillet radius (mm) where a hop turns between vertical and level: the top
+	/// of the rise off a stroke and the top of the drop into the next. The
+	/// corner lies in the VERTICAL plane through the hop, so it is chorded G1
+	/// rather than a G17 arc, and hops carry a feed rate whenever this is set.
+	/// Shrinks to whatever the rise and the hop can host. Zero climbs square.
 	float travelFilletMm = 0.f;
 
 	/// Emit curved strokes as G2/G3 arcs instead of a run of short chords. The
@@ -87,34 +95,36 @@ struct CToolSettings {
 	float easeMinFeedFrac = 0.25f; ///< Floor as a fraction of cruise feed (0.05–1).
 
 	std::vector<sProp> GetProperties() {
-		return {{0, "Tool Down Z", EPT_FLOAT, &toolDownZ},
-				{1, "Tool Up Z", EPT_FLOAT, &toolUpZ},
-				{2, "Draw Speed", EPT_FLOAT, &drawSpeed},
-				{3, "Travel Speed", EPT_FLOAT, &travelSpeed},
-				{4, "No Rapid", EPT_BOOL, &slowTravels},
-				{5, "Visible Layers Only", EPT_BOOL, &visibleLayersOnly},
-				{6, "Contact Z", EPT_FLOAT, &toolContactZ},
-				{7, "Tip Width", EPT_FLOAT, &toolTipWidthMm},
-				{8, "Max Width", EPT_FLOAT, &toolMaxWidthMm},
-				{9, "Taper Height", EPT_FLOAT, &toolTaperHeightMm},
-				{10, "Taper Curve", EPT_FLOAT, &toolTaperCurvePow},
-				{11, "Taper Bulge", EPT_FLOAT, &toolTaperBulge},
-				{12, "Smooth Leads", EPT_BOOL, &smoothLeads},
-				{13, "Lead In", EPT_FLOAT, &leadInMm},
-				{14, "Lead Out", EPT_FLOAT, &leadOutMm},
-				{15, "Lead Overlap", EPT_FLOAT, &leadOverlapMm},
-				{16, "Lead Steps", EPT_INT, &leadSteps},
-				{17, "Lead Height", EPT_FLOAT, &leadHeightMm},
-				{18, "Lead Curve", EPT_FLOAT, &leadCurvePow},
-				{19, "Feed Easing", EPT_BOOL, &feedEasing},
-				{20, "Ease In", EPT_FLOAT, &easeInMm},
-				{21, "Ease Out", EPT_FLOAT, &easeOutMm},
-				{22, "Ease Min Feed", EPT_FLOAT, &easeMinFeedFrac},
-				{23, "Arc Output", EPT_BOOL, &arcOutput},
-				{24, "Arc Tolerance", EPT_FLOAT, &arcTolMm},
-				{25, "Lead Tolerance", EPT_FLOAT, &leadTolMm},
-				{26, "Travel Fillet", EPT_FLOAT, &travelFilletMm},
-				{27, "Lead Hop Comp", EPT_FLOAT, &leadHopCompensation}};
+		return {{0, "Preset Name", EPT_STRING, &presetName},
+				{1, "Tool Down Z", EPT_FLOAT, &toolDownZ},
+				{2, "Tool Up Z", EPT_FLOAT, &toolUpZ},
+				{3, "Draw Speed", EPT_FLOAT, &drawSpeed},
+				{4, "Travel Speed", EPT_FLOAT, &travelSpeed},
+				{5, "No Rapid", EPT_BOOL, &slowTravels},
+				{6, "Visible Layers Only", EPT_BOOL, &visibleLayersOnly},
+				{7, "Contact Z", EPT_FLOAT, &toolContactZ},
+				{8, "Tip Width", EPT_FLOAT, &toolTipWidthMm},
+				{9, "Max Width", EPT_FLOAT, &toolMaxWidthMm},
+				{10, "Taper Height", EPT_FLOAT, &toolTaperHeightMm},
+				{11, "Taper Curve", EPT_FLOAT, &toolTaperCurvePow},
+				{12, "Taper Bulge", EPT_FLOAT, &toolTaperBulge},
+				{13, "Smooth Leads", EPT_BOOL, &smoothLeads},
+				{14, "Lead In", EPT_FLOAT, &leadInMm},
+				{15, "Lead Out", EPT_FLOAT, &leadOutMm},
+				{16, "Lead Overlap", EPT_FLOAT, &leadOverlapMm},
+				{17, "Lead Steps", EPT_INT, &leadSteps},
+				{18, "Lead Height", EPT_FLOAT, &leadHeightMm},
+				{19, "Lead In Curve", EPT_FLOAT, &leadInCurvePow},
+				{20, "Feed Easing", EPT_BOOL, &feedEasing},
+				{21, "Ease In", EPT_FLOAT, &easeInMm},
+				{22, "Ease Out", EPT_FLOAT, &easeOutMm},
+				{23, "Ease Min Feed", EPT_FLOAT, &easeMinFeedFrac},
+				{24, "Arc Output", EPT_BOOL, &arcOutput},
+				{25, "Arc Tolerance", EPT_FLOAT, &arcTolMm},
+				{26, "Lead Tolerance", EPT_FLOAT, &leadTolMm},
+				{27, "Travel Fillet", EPT_FLOAT, &travelFilletMm},
+				{28, "Lead Hop Comp", EPT_FLOAT, &leadHopCompensation},
+				{29, "Lead Out Curve", EPT_FLOAT, &leadOutCurvePow}};
 	}
 };
 

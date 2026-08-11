@@ -1,12 +1,18 @@
 #include "PlotSerializers.h"
 #include <functional>
 #include <string>
+#include "ArtboardSync.h"
+#include "CArtboard.h"
+#include "CArtboardFixture.h"
+#include "CArtboardPage.h"
 #include "CBed.h"
 #include "CBorderSettings.h"
 #include "CCode.h"
 #include "CCropmarkSettings.h"
 #include "CDocToMachine.h"
 #include "CFinderSettings.h"
+#include "CImportOptions.h"
+#include "CMachineSettings.h"
 #include "CMachineZone.h"
 #include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
@@ -24,6 +30,10 @@
 #include "CToolpathStats.h"
 #include "CWorkingRaster.h"
 #include "ComponentSerializerRegistry.h"
+#include "LengthUnit.h"
+#include "MachineSettingsIo.h"
+#include "ToolSettingsIo.h"
+#include "core/json.h"
 
 namespace rigkit {
 namespace plot {
@@ -246,9 +256,6 @@ ecs::CGradient gradientFromJson(const ordered_json& j) {
 	if (j.contains("kind") && j["kind"].is_string()) {
 		g.kind = j["kind"].get<std::string>() == "radial" ? ecs::CGradient::Kind::Radial
 														  : ecs::CGradient::Kind::Linear;
-	} else if (j.contains("type")) {
-		// Legacy int enum
-		g.kind = static_cast<ecs::CGradient::Kind>(j.value("type", static_cast<int>(g.kind)));
 	}
 	g.interp = static_cast<ecs::CGradient::Interp>(j.value("interp", static_cast<int>(g.interp)));
 	g.spread = static_cast<ecs::CGradient::Spread>(j.value("spread", static_cast<int>(g.spread)));
@@ -363,6 +370,32 @@ bool deserializeResourceLibrary(entt::registry& reg, entt::entity e, const order
 	return true;
 }
 
+int clampPlaceMode(int v) {
+	return v == static_cast<int>(ecs::ImportPlaceMode::Append)
+			   ? static_cast<int>(ecs::ImportPlaceMode::Append)
+			   : static_cast<int>(ecs::ImportPlaceMode::Replace);
+}
+
+bool serializeImportOptions(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CImportOptions>(e)) {
+		return false;
+	}
+	const auto& o = reg.get<ecs::CImportOptions>(e);
+	j["svgPlaceMode"] = clampPlaceMode(o.svgPlaceMode);
+	j["dxfPlaceMode"] = clampPlaceMode(o.dxfPlaceMode);
+	j["gcodePlaceMode"] = clampPlaceMode(o.gcodePlaceMode);
+	return true;
+}
+
+bool deserializeImportOptions(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CImportOptions o;
+	o.svgPlaceMode = clampPlaceMode(j.value("svgPlaceMode", o.svgPlaceMode));
+	o.dxfPlaceMode = clampPlaceMode(j.value("dxfPlaceMode", o.dxfPlaceMode));
+	o.gcodePlaceMode = clampPlaceMode(j.value("gcodePlaceMode", o.gcodePlaceMode));
+	reg.emplace_or_replace<ecs::CImportOptions>(e, o);
+	return true;
+}
+
 bool serializePlotLayer(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CPlotLayer>(e)) {
 		return false;
@@ -395,11 +428,88 @@ bool deserializePlotLayer(entt::registry& reg, entt::entity e, const ordered_jso
 	return true;
 }
 
+const char* lengthUnitToString(ecs::LengthUnit u) {
+	switch (u) {
+	case ecs::LengthUnit::Centimetre:
+		return "cm";
+	case ecs::LengthUnit::Inch:
+		return "in";
+	case ecs::LengthUnit::Point:
+		return "pt";
+	case ecs::LengthUnit::Millimetre:
+	default:
+		return "mm";
+	}
+}
+
+ecs::LengthUnit lengthUnitFromString(const std::string& s, ecs::LengthUnit fallback) {
+	if (s == "cm") {
+		return ecs::LengthUnit::Centimetre;
+	}
+	if (s == "in" || s == "inch") {
+		return ecs::LengthUnit::Inch;
+	}
+	if (s == "pt" || s == "point") {
+		return ecs::LengthUnit::Point;
+	}
+	if (s == "mm") {
+		return ecs::LengthUnit::Millimetre;
+	}
+	return fallback;
+}
+
+/// Board rect, origin, and chrome. Page boards nest this under `artboard`;
+/// fixture boards write it as their own block.
+void artboardToJson(const ecs::CArtboard& a, ordered_json& j) {
+	j["id"] = a.id;
+	j["name"] = a.name;
+	j["sortOrder"] = a.sortOrder;
+	j["pos"] = vec2ToJson(a.pos);
+	j["size"] = vec2ToJson(a.size);
+	j["originCorner"] = a.originCorner;
+	j["margins"] = ordered_json{{"top", a.margins.top},
+								{"right", a.margins.right},
+								{"bottom", a.margins.bottom},
+								{"left", a.margins.left}};
+	j["color"] = vec4ToJson(a.color);
+	j["visible"] = a.visible;
+	j["showGrid"] = a.showGrid;
+	j["showMargins"] = a.showMargins;
+	j["gridStepMm"] = a.gridStepMm;
+}
+
+void artboardFromJson(const ordered_json& j, ecs::CArtboard& a) {
+	a.id = j.value("id", a.id);
+	a.name = j.value("name", a.name);
+	a.sortOrder = j.value("sortOrder", a.sortOrder);
+	if (j.contains("pos")) {
+		a.pos = vec2FromJson(j["pos"], a.pos);
+	}
+	if (j.contains("size")) {
+		a.size = vec2FromJson(j["size"], a.size);
+	}
+	a.originCorner = j.value("originCorner", a.originCorner);
+	if (j.contains("margins")) {
+		readInsets(j["margins"], a.margins);
+	}
+	if (j.contains("color")) {
+		a.color = vec4FromJson(j["color"], a.color);
+	}
+	a.visible = j.value("visible", a.visible);
+	a.showGrid = j.value("showGrid", a.showGrid);
+	a.showMargins = j.value("showMargins", a.showMargins);
+	a.gridStepMm = j.value("gridStepMm", a.gridStepMm);
+}
+
 bool serializePlotDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CPlotDoc>(e)) {
 		return false;
 	}
-	const auto& d = reg.get<ecs::CPlotDoc>(e);
+	auto& d = reg.get<ecs::CPlotDoc>(e);
+	// Keep page artboard mirrors current before write.
+	if (reg.all_of<ecs::CArtboard>(e) && !reg.all_of<ecs::CArtboardFixture>(e)) {
+		mirrorPageArtboardToDoc(reg, e, d);
+	}
 	j["name"] = d.name;
 	j["sizeMM"] = vec2ToJson(d.sizeMM);
 	j["margins"] = ordered_json{{"top", d.margins.top},
@@ -414,6 +524,7 @@ bool serializePlotDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
 							 {"right", d.slug.right},
 							 {"bottom", d.slug.bottom},
 							 {"left", d.slug.left}};
+	j["displayUnit"] = lengthUnitToString(d.displayUnit);
 	j["sourcePath"] = d.sourcePath;
 	j["workingSvgPath"] = d.workingSvgPath;
 	j["docId"] = d.docId;
@@ -423,6 +534,23 @@ bool serializePlotDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["offsetX"] = d.offsetX;
 	j["offsetY"] = d.offsetY;
 	j["offsetZ"] = d.offsetZ;
+	if (reg.all_of<ecs::CArtboard>(e) && !reg.all_of<ecs::CArtboardFixture>(e)) {
+		const auto& a = reg.get<ecs::CArtboard>(e);
+		ordered_json aj;
+		artboardToJson(a, aj);
+		if (reg.all_of<ecs::CArtboardPage>(e)) {
+			const auto& p = reg.get<ecs::CArtboardPage>(e);
+			aj["bleed"] = ordered_json{{"top", p.bleed.top},
+									   {"right", p.bleed.right},
+									   {"bottom", p.bleed.bottom},
+									   {"left", p.bleed.left}};
+			aj["slug"] = ordered_json{{"top", p.slug.top},
+									  {"right", p.slug.right},
+									  {"bottom", p.slug.bottom},
+									  {"left", p.slug.left}};
+		}
+		j["artboard"] = std::move(aj);
+	}
 	return true;
 }
 
@@ -452,6 +580,9 @@ bool deserializePlotDoc(entt::registry& reg, entt::entity e, const ordered_json&
 	if (j.contains("slug")) {
 		readInsets(j["slug"], d.slug);
 	}
+	if (j.contains("displayUnit") && j["displayUnit"].is_string()) {
+		d.displayUnit = lengthUnitFromString(j["displayUnit"].get<std::string>(), d.displayUnit);
+	}
 	d.sourcePath = j.value("sourcePath", d.sourcePath);
 	d.workingSvgPath = j.value("workingSvgPath", d.workingSvgPath);
 	d.docId = j.value("docId", d.docId);
@@ -462,6 +593,29 @@ bool deserializePlotDoc(entt::registry& reg, entt::entity e, const ordered_json&
 	d.offsetY = j.value("offsetY", d.offsetY);
 	d.offsetZ = j.value("offsetZ", d.offsetZ);
 	reg.emplace_or_replace<ecs::CPlotDoc>(e, d);
+
+	if (j.contains("artboard") && j["artboard"].is_object()) {
+		const auto& aj = j["artboard"];
+		ecs::CArtboard a;
+		a.size = d.sizeMM;
+		a.margins = d.margins;
+		artboardFromJson(aj, a);
+		ecs::CArtboardPage page;
+		page.bleed = d.bleed;
+		page.slug = d.slug;
+		if (aj.contains("bleed")) {
+			readInsets(aj["bleed"], page.bleed);
+		}
+		if (aj.contains("slug")) {
+			readInsets(aj["slug"], page.slug);
+		}
+		reg.emplace_or_replace<ecs::CArtboard>(e, std::move(a));
+		reg.emplace_or_replace<ecs::CArtboardPage>(e, std::move(page));
+		auto& docMut = reg.get<ecs::CPlotDoc>(e);
+		mirrorPageArtboardToDoc(reg, e, docMut);
+	} else {
+		ensurePageArtboard(reg, e, reg.get<ecs::CPlotDoc>(e));
+	}
 	return true;
 }
 
@@ -484,88 +638,37 @@ bool serializeTool(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CToolSettings>(e)) {
 		return false;
 	}
-	const auto& t = reg.get<ecs::CToolSettings>(e);
-	j["toolDownZ"] = t.toolDownZ;
-	j["toolUpZ"] = t.toolUpZ;
-	j["drawSpeed"] = t.drawSpeed;
-	j["travelSpeed"] = t.travelSpeed;
-	j["slowTravels"] = t.slowTravels;
-	j["visibleLayersOnly"] = t.visibleLayersOnly;
-	j["toolContactZ"] = t.toolContactZ;
-	j["toolTipWidthMm"] = t.toolTipWidthMm;
-	j["toolMaxWidthMm"] = t.toolMaxWidthMm;
-	j["toolTaperHeightMm"] = t.toolTaperHeightMm;
-	j["toolTaperCurvePow"] = t.toolTaperCurvePow;
-	j["toolTaperBulge"] = t.toolTaperBulge;
-	j["smoothLeads"] = t.smoothLeads;
-	j["leadInMm"] = t.leadInMm;
-	j["leadOutMm"] = t.leadOutMm;
-	j["leadOverlapMm"] = t.leadOverlapMm;
-	j["leadSteps"] = t.leadSteps;
-	j["leadTolMm"] = t.leadTolMm;
-	j["leadHeightMm"] = t.leadHeightMm;
-	j["leadCurvePow"] = t.leadCurvePow;
-	j["leadHopCompensation"] = t.leadHopCompensation;
-	j["travelFilletMm"] = t.travelFilletMm;
-	j["arcOutput"] = t.arcOutput;
-	j["arcTolMm"] = t.arcTolMm;
-	j["feedEasing"] = t.feedEasing;
-	j["easeInMm"] = t.easeInMm;
-	j["easeOutMm"] = t.easeOutMm;
-	j["easeMinFeedFrac"] = t.easeMinFeedFrac;
-	return true;
-}
-
-/// Shared by the current codec and the legacy `PenSettings` alias.
-/// Legacy `toolWidth` / `penWidth` maps to tip+max with zero taper height
-/// (constant-width pen).
-void readToolSettings(const ordered_json& j, ecs::CToolSettings& t) {
-	t.toolDownZ = j.value("toolDownZ", j.value("penDownZ", t.toolDownZ));
-	t.toolUpZ = j.value("toolUpZ", j.value("penUpZ", t.toolUpZ));
-	t.drawSpeed = j.value("drawSpeed", t.drawSpeed);
-	t.travelSpeed = j.value("travelSpeed", t.travelSpeed);
-	t.slowTravels = j.value("slowTravels", t.slowTravels);
-	t.visibleLayersOnly = j.value("visibleLayersOnly", t.visibleLayersOnly);
-
-	const bool hasProfile = j.contains("toolTipWidthMm") || j.contains("toolMaxWidthMm") ||
-							j.contains("toolTaperHeightMm") || j.contains("toolContactZ");
-	if (hasProfile) {
-		t.toolContactZ = j.value("toolContactZ", t.toolContactZ);
-		t.toolTipWidthMm = j.value("toolTipWidthMm", t.toolTipWidthMm);
-		t.toolMaxWidthMm = j.value("toolMaxWidthMm", t.toolMaxWidthMm);
-		t.toolTaperHeightMm = j.value("toolTaperHeightMm", t.toolTaperHeightMm);
-		t.toolTaperCurvePow = j.value("toolTaperCurvePow", t.toolTaperCurvePow);
-		t.toolTaperBulge = j.value("toolTaperBulge", t.toolTaperBulge);
-	} else {
-		const float legacyW = j.value("toolWidth", j.value("penWidth", t.toolTipWidthMm));
-		t.toolTipWidthMm = legacyW;
-		t.toolMaxWidthMm = legacyW;
-		t.toolTaperHeightMm = 0.f;
-		t.toolContactZ = t.toolDownZ;
+	json fields;
+	toolSettingsToJson(reg.get<ecs::CToolSettings>(e), fields);
+	for (auto it = fields.begin(); it != fields.end(); ++it) {
+		j[it.key()] = *it;
 	}
-
-	t.smoothLeads = j.value("smoothLeads", t.smoothLeads);
-	t.leadInMm = j.value("leadInMm", t.leadInMm);
-	t.leadOutMm = j.value("leadOutMm", t.leadOutMm);
-	t.leadOverlapMm = j.value("leadOverlapMm", t.leadOverlapMm);
-	t.leadSteps = j.value("leadSteps", t.leadSteps);
-	t.leadTolMm = j.value("leadTolMm", t.leadTolMm);
-	t.leadHeightMm = j.value("leadHeightMm", t.leadHeightMm);
-	t.leadCurvePow = j.value("leadCurvePow", t.leadCurvePow);
-	t.leadHopCompensation = j.value("leadHopCompensation", t.leadHopCompensation);
-	t.travelFilletMm = j.value("travelFilletMm", t.travelFilletMm);
-	t.arcOutput = j.value("arcOutput", t.arcOutput);
-	t.arcTolMm = j.value("arcTolMm", t.arcTolMm);
-	t.feedEasing = j.value("feedEasing", t.feedEasing);
-	t.easeInMm = j.value("easeInMm", t.easeInMm);
-	t.easeOutMm = j.value("easeOutMm", t.easeOutMm);
-	t.easeMinFeedFrac = j.value("easeMinFeedFrac", t.easeMinFeedFrac);
+	return true;
 }
 
 bool deserializeTool(entt::registry& reg, entt::entity e, const ordered_json& j) {
 	ecs::CToolSettings t;
-	readToolSettings(j, t);
+	toolSettingsFromJson(json(j), t);
 	reg.emplace_or_replace<ecs::CToolSettings>(e, t);
+	return true;
+}
+
+bool serializeMachineSettings(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CMachineSettings>(e)) {
+		return false;
+	}
+	json fields;
+	machineSettingsToJson(reg.get<ecs::CMachineSettings>(e), fields);
+	for (auto it = fields.begin(); it != fields.end(); ++it) {
+		j[it.key()] = *it;
+	}
+	return true;
+}
+
+bool deserializeMachineSettings(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CMachineSettings m;
+	machineSettingsFromJson(json(j), m);
+	reg.emplace_or_replace<ecs::CMachineSettings>(e, m);
 	return true;
 }
 
@@ -573,12 +676,19 @@ bool deserializeTool(entt::registry& reg, entt::entity e, const ordered_json& j)
 /// A file carrying both blocks keeps the newer one, which the current codec has
 /// already applied by the time this runs.
 bool serializeZone(entt::registry& reg, entt::entity e, ordered_json& j) {
-	if (!reg.all_of<ecs::CMachineZone>(e)) {
+	// Prefer composed components; fall back to legacy monolithic POD.
+	ecs::CMachineZone z;
+	if (reg.all_of<ecs::CArtboard, ecs::CArtboardFixture>(e)) {
+		z = ecs::CMachineZone::fromComponents(reg.get<ecs::CArtboard>(e),
+											  reg.get<ecs::CArtboardFixture>(e));
+		reg.emplace_or_replace<ecs::CMachineZone>(e, z);
+	} else if (reg.all_of<ecs::CMachineZone>(e)) {
+		z = reg.get<ecs::CMachineZone>(e);
+	} else {
 		return false;
 	}
-	const auto& z = reg.get<ecs::CMachineZone>(e);
 	j["sortOrder"] = z.sortOrder;
-	j["zoneId"] = z.zoneId;
+	j["zoneId"] = z.zoneId; // == CArtboard::id
 	j["name"] = z.name;
 	j["x"] = z.x;
 	j["y"] = z.y;
@@ -593,6 +703,7 @@ bool serializeZone(entt::registry& reg, entt::entity e, ordered_json& j) {
 								{"bottom", z.margins.bottom}};
 	j["showGrid"] = z.showGrid;
 	j["showMargins"] = z.showMargins;
+	j["gridStepMm"] = z.gridStepMm;
 	j["color"] = vec4ToJson(z.color);
 	j["modelPath"] = z.modelPath;
 	j["modelVisible"] = z.modelVisible;
@@ -619,6 +730,9 @@ bool deserializeZone(entt::registry& reg, entt::entity e, const ordered_json& j)
 	ecs::CMachineZone z;
 	z.sortOrder = j.value("sortOrder", z.sortOrder);
 	z.zoneId = j.value("zoneId", z.zoneId);
+	if (z.zoneId.empty() && j.contains("id") && j["id"].is_string()) {
+		z.zoneId = j["id"].get<std::string>();
+	}
 	z.name = j.value("name", z.name);
 	z.x = j.value("x", z.x);
 	z.y = j.value("y", z.y);
@@ -635,6 +749,7 @@ bool deserializeZone(entt::registry& reg, entt::entity e, const ordered_json& j)
 	}
 	z.showGrid = j.value("showGrid", z.showGrid);
 	z.showMargins = j.value("showMargins", z.showMargins);
+	z.gridStepMm = j.value("gridStepMm", z.gridStepMm);
 	if (j.contains("color")) {
 		z.color = vec4FromJson(j["color"], z.color);
 	}
@@ -658,7 +773,8 @@ bool deserializeZone(entt::registry& reg, entt::entity e, const ordered_json& j)
 			z.positions.push_back(std::move(pos));
 		}
 	}
-	reg.emplace_or_replace<ecs::CMachineZone>(e, std::move(z));
+	// Fold into composed artboard + fixture; keep MachineZone type string for .rig.
+	syncZoneComponents(reg, e, z);
 	return true;
 }
 
@@ -1403,6 +1519,8 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 									  serializePaintLibrary, deserializePaintLibrary);
 	addSerializer<ecs::CResourceLibrary>(registry, "ResourceLibrary", "x.rigkit.resource_library",
 										 serializeResourceLibrary, deserializeResourceLibrary);
+	addSerializer<ecs::CImportOptions>(registry, "ImportOptions", "x.rigkit.import_options",
+									   serializeImportOptions, deserializeImportOptions);
 	addSerializer<ecs::CPlotLayer>(registry, "PlotLayer", "x.rigkit.plot_layer", serializePlotLayer,
 								   deserializePlotLayer);
 	addSerializer<ecs::CPlotDoc>(registry, "PlotDoc", "x.rigkit.plot_doc", serializePlotDoc,
@@ -1411,6 +1529,8 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 									serializePlotDocRef, deserializePlotDocRef);
 	addSerializer<ecs::CToolSettings>(registry, "ToolSettings", "x.rigkit.tool_settings",
 									  serializeTool, deserializeTool);
+	addSerializer<ecs::CMachineSettings>(registry, "MachineSettings", "x.rigkit.machine_settings",
+										 serializeMachineSettings, deserializeMachineSettings);
 	addSerializer<ecs::CMachineZone>(registry, "MachineZone", "x.rigkit.machine_zone",
 									 serializeZone, deserializeZone);
 	addSerializer<ecs::CSnippet>(registry, "Snippet", "x.rigkit.snippet", serializeSnippet,
@@ -1428,8 +1548,9 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 									   serializeRaster, deserializeRaster);
 	addSerializer<ecs::CPlotPipeline>(registry, "PlotPipeline", "x.rigkit.plot_pipeline",
 									  serializePipeline, deserializePipeline);
-	addSerializer<ecs::CCropmarkSettings>(registry, "CropmarkSettings", "x.rigkit.cropmark_settings",
-										  serializeCropmarks, deserializeCropmarks);
+	addSerializer<ecs::CCropmarkSettings>(registry, "CropmarkSettings",
+										  "x.rigkit.cropmark_settings", serializeCropmarks,
+										  deserializeCropmarks);
 	addSerializer<ecs::CBorderSettings>(registry, "BorderSettings", "x.rigkit.border_settings",
 										serializeBorder, deserializeBorder);
 	addSerializer<ecs::CToolpath3DPreview>(registry, "Toolpath3DPreview",

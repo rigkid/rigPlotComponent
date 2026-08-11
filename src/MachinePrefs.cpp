@@ -1,8 +1,9 @@
 #include "MachinePrefs.h"
 #include <algorithm>
-#include <fstream>
 #include <filesystem>
+#include <fstream>
 #include <spdlog/spdlog.h>
+#include "MachineSettingsIo.h"
 #include "core/json.h"
 #include "core/util/AppPaths.h"
 
@@ -18,19 +19,6 @@ std::string resolvePrefsPath(const std::string& jsonPath, bool absolute) {
 		return jsonPath;
 	}
 	return AppPaths::joinPath(AppPaths::getDataDir(), jsonPath);
-}
-
-OriginCorner cornerFromInt(int v) {
-	switch (v) {
-	case 1:
-		return OriginCorner::TopRight;
-	case 2:
-		return OriginCorner::BottomLeft;
-	case 3:
-		return OriginCorner::BottomRight;
-	default:
-		return OriginCorner::TopLeft;
-	}
 }
 
 std::string sanitizePresetStem(std::string name) {
@@ -63,42 +51,9 @@ bool MachinePrefs::load(const std::string& jsonPath, bool jsonPathIsAbsolute) {
 	try {
 		json j;
 		in >> j;
-		if (j.contains("name") && j["name"].is_string()) {
-			name = j["name"].get<std::string>();
-		}
-		if (j.contains("envelope") && j["envelope"].is_object()) {
-			const auto& e = j["envelope"];
-			envelope.minX = e.value("minX", envelope.minX);
-			envelope.minY = e.value("minY", envelope.minY);
-			envelope.minZ = e.value("minZ", envelope.minZ);
-			envelope.maxX = e.value("maxX", envelope.maxX);
-			envelope.maxY = e.value("maxY", envelope.maxY);
-			envelope.maxZ = e.value("maxZ", envelope.maxZ);
-		}
-
-		bool haveArtwork = false;
-		if (j.contains("artwork") && j["artwork"].is_object()) {
-			const auto& a = j["artwork"];
-			artwork.originX = a.value("originX", artwork.originX);
-			artwork.originY = a.value("originY", artwork.originY);
-			artwork.corner = cornerFromInt(a.value("corner", static_cast<int>(artwork.corner)));
-			haveArtwork = true;
-		} else if (j.contains("bed") && j["bed"].is_object()) {
-			const auto& b = j["bed"];
-			artwork.originX = b.value("paperOriginX", artwork.originX);
-			artwork.originY = b.value("paperOriginY", artwork.originY);
-		}
-
-		if (j.contains("axes") && j["axes"].is_object()) {
-			const auto& a = j["axes"];
-			axes.signX = a.value("signX", axes.signX);
-			axes.signY = a.value("signY", axes.signY);
-			axes.signZ = a.value("signZ", axes.signZ);
-			axes.normalize();
-			if (!haveArtwork || !j["artwork"].contains("corner")) {
-				artwork.corner = cornerFromSigns(axes.signX, axes.signY);
-			}
-		}
+		ecs::CMachineSettings snap;
+		machineSettingsFromJson(j, snap);
+		applyMachineSettingsToPrefs(snap, *this);
 		if (j.contains("serialDevicePath") && j["serialDevicePath"].is_string()) {
 			serialDevicePath = j["serialDevicePath"].get<std::string>();
 		} else if (j.contains("port") && j["port"].is_string()) {
@@ -135,16 +90,11 @@ bool MachinePrefs::save(const std::string& jsonPath, bool jsonPathIsAbsolute) co
 		MachinePrefs copy = *this;
 		copy.syncAxesFromCorner();
 		json j;
+		machineSettingsToJson(machineSettingsFromPrefs(copy), j);
+		// Host file also keeps the legacy `name` key and full axes block.
 		j["name"] = copy.name;
-		j["envelope"] = {{"minX", copy.envelope.minX}, {"minY", copy.envelope.minY},
-						 {"minZ", copy.envelope.minZ}, {"maxX", copy.envelope.maxX},
-						 {"maxY", copy.envelope.maxY}, {"maxZ", copy.envelope.maxZ}};
-		j["artwork"] = {{"originX", copy.artwork.originX},
-						{"originY", copy.artwork.originY},
-						{"corner", static_cast<int>(copy.artwork.corner)}};
-		j["axes"] = {{"signX", copy.axes.signX},
-					 {"signY", copy.axes.signY},
-					 {"signZ", copy.axes.signZ}};
+		j["axes"] = {
+			{"signX", copy.axes.signX}, {"signY", copy.axes.signY}, {"signZ", copy.axes.signZ}};
 		j["serialDevicePath"] = copy.serialDevicePath;
 		j["baudRate"] = copy.baudRate;
 		std::ofstream out(path);

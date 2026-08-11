@@ -28,12 +28,7 @@ struct Envelope {
  * @details Document space is Y-down (+X right, +Y down). Corner selects signX/signY
  * for document→machine (replaces Invert +X/+Y). Invert Z stays separate.
  */
-enum class OriginCorner : int {
-	TopLeft = 0,
-	TopRight = 1,
-	BottomLeft = 2,
-	BottomRight = 3
-};
+enum class OriginCorner : int { TopLeft = 0, TopRight = 1, BottomLeft = 2, BottomRight = 3 };
 
 /**
  * @brief Primary artwork zone on the machine bed (where document 0,0 sits).
@@ -114,13 +109,15 @@ inline const char* originCornerLabel(OriginCorner c) {
 }
 
 /**
- * @brief Machine-scoped prefs (JSON under data/settings/) — not part of `.rig`.
+ * @brief Machine-scoped prefs (JSON under data/settings/).
+ * @details Geometry (envelope, artwork, axes) also snapshots into the `.rig` as
+ * `x.rigkit.machine_settings`. Serial path and baud stay host-local only.
  */
 struct MachinePrefs {
 	std::string name = "Default"; ///< Active machine preset display name
 	Envelope envelope;
 	ArtworkZone artwork;
-	AxisConvention axes; ///< XY synced from artwork.corner; signZ is independent
+	AxisConvention axes;				   ///< XY synced from artwork.corner; signZ is independent
 	std::string serialDevicePath = "stub"; ///< COM/tty path or `"stub"` (log-only)
 	int baudRate = 115200;
 

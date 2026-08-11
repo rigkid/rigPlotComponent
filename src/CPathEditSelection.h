@@ -71,6 +71,14 @@ struct CPathEditSelection {
 	float previewX1 = 0.f;
 	float previewY1 = 0.f;
 
+	/**
+	 * @brief Pending outgoing Bezier handle for the open pen path (content mm).
+	 * @details Set by pen drag at the last placed point; becomes `c1` of the next CubicTo.
+	 */
+	bool penHasOutgoing = false;
+	float penOutX = 0.f;
+	float penOutY = 0.f;
+
 	/** @brief Multi-select as (layer, path) refs; empty if nothing selected. */
 	std::vector<PathSelRef> selectedRefs() const {
 		std::vector<PathSelRef> out;
@@ -192,6 +200,14 @@ struct CPathEditSelection {
 		previewY1 = y1;
 	}
 
+	void clearPenOutgoing() { penHasOutgoing = false; }
+
+	void setPenOutgoing(float x, float y) {
+		penHasOutgoing = true;
+		penOutX = x;
+		penOutY = y;
+	}
+
 	void clearPaths() {
 		pathIndex = -1;
 		pathIndices.clear();
@@ -200,6 +216,7 @@ struct CPathEditSelection {
 		part = PathEditPart::None;
 		textIndex = -1;
 		clearPreview();
+		clearPenOutgoing();
 	}
 
 	std::vector<sProp> GetProperties() {

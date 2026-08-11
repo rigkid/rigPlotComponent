@@ -4,40 +4,35 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "DocEdgeInsets.h"
+#include "LengthUnit.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
 namespace ecs {
 
-/** @brief Per-edge insets in mm (margins / bleed / slug). */
-struct DocEdgeInsets {
-	float top = 0.f;
-	float right = 0.f;
-	float bottom = 0.f;
-	float left = 0.f;
-
-	void setUniform(float v) { top = right = bottom = left = v; }
-};
-
 /**
  * @brief Plot-document metadata on the singleton doc entity.
- * @details `sizeMM` is the artwork frame (W/H). Placement is dual-mode:
+ * @details `sizeMM` / margins / bleed / slug mirror the primary page
+ * `CArtboard` + `CArtboardPage` on this entity (synthesized on load when
+ * absent). Placement is dual-mode:
  * - `workspaceId` empty: `offsetX/Y` are **machine mm** of the Doc Origin corner.
  * - workzone set: `offsetX/Y` are **zone-local mm**; the document rides with the zone.
- * Prefer Preferences → Document → Placement for the workzone combo.
+ * `workspaceId` resolves against `CArtboard::id` (former `zoneId`).
  */
 struct CPlotDoc {
 	std::string name = "Untitled";
-	glm::vec2 sizeMM{210.f, 297.f}; // document frame W/H mm
+	glm::vec2 sizeMM{210.f, 297.f}; // document frame W/H mm (mirrors page artboard)
 	DocEdgeInsets margins{10.f, 10.f, 10.f, 10.f};
 	DocEdgeInsets bleed{3.f, 3.f, 3.f, 3.f};
 	DocEdgeInsets slug{};
+	LengthUnit displayUnit = LengthUnit::Millimetre;
 	std::string sourcePath;
 	std::string workingSvgPath;
 	uint32_t docId = 0;
 	int activeLayerIndex = 0;
 
-	/// Workzone (`CMachineZone.zoneId`) this document is placed on; empty = machine frame.
+	/// Artboard id (`CArtboard::id`) this document is placed on; empty = machine frame.
 	std::string workspaceId;
 	/// Document anchor corner: 0 TopLeft, 1 TopRight, 2 BottomLeft, 3 BottomRight.
 	int originCorner = 0;
@@ -69,7 +64,6 @@ struct CPlotDoc {
 				{17, "Active Layer", EPT_INT, &activeLayerIndex},
 				{18, "Workzone Id", EPT_STRING, &workspaceId},
 				{19, "Origin Corner", EPT_INT, &originCorner, kOriginCorners, 4},
-				// offsetZ stays POD-only: nothing consumes it yet, no editor row.
 				{20, "Place X (mm)", EPT_FLOAT, &offsetX},
 				{21, "Place Y (mm)", EPT_FLOAT, &offsetY}};
 	}

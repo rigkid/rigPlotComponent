@@ -1,52 +1,62 @@
 #pragma once
 
+/**
+ * @file CMachineZone.h
+ * @brief Compatibility façade — prefer `CArtboard` + `CArtboardFixture`.
+ * @details `.rig` still uses the type string `"MachineZone"`. Runtime code
+ * should read/write the composed components; this monolithic POD mirrors them
+ * for call sites not yet migrated and for bed-preset JSON.
+ */
+
 #include <glm/glm.hpp>
 #include <string>
 #include <vector>
+#include "CArtboard.h"
+#include "CArtboardFixture.h"
+#include "DocEdgeInsets.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
 namespace ecs {
 
+/** @brief Legacy LRTB margins; prefer `DocEdgeInsets` (TRBL). */
 struct ZoneMarginsMM {
 	float left = 5.f;
 	float right = 5.f;
 	float top = 5.f;
 	float bottom = 5.f;
-};
 
-struct ZonePosition {
-	float x = 0.f; ///< Machine mm
-	float y = 0.f; ///< Machine mm
-	int positionIndex = 0;
-	std::string label;
+	DocEdgeInsets toInsets() const {
+		return DocEdgeInsets{top, right, bottom, left};
+	}
+
+	static ZoneMarginsMM fromInsets(const DocEdgeInsets& i) {
+		return ZoneMarginsMM{i.left, i.right, i.top, i.bottom};
+	}
 };
 
 /**
- * @brief Machine bed workzone (paper / dish / wipe target) — data only.
- * @details ECS type string remains "MachineZone" for .rig compat. `x/y/w/h` and
- * positions are **machine mm**. `height` is canvas / fixture Z extent (mm); 0
- * means Toolpath 3D falls back to tool-up Z. Bed-scoped (no CPlotDocRef).
+ * @brief Monolithic workzone POD (legacy).
+ * @details New work stores `CArtboard` + `CArtboardFixture` on the entity.
+ * Serializers keep this type string and sync both shapes on load/save.
  */
 struct CMachineZone {
 	int sortOrder = 0;
 	std::string zoneId;
 	std::string name = "Workzone";
-	float x = 0.f; ///< Machine mm (zone AABB min corner in machine XY)
+	float x = 0.f;
 	float y = 0.f;
 	float w = 40.f;
 	float h = 40.f;
 	float height = 0.f;
-	/// Zone-local origin corner: 0 TopLeft, 1 TopRight, 2 BottomLeft, 3 BottomRight
-	/// (same order as plot::OriginCorner). Axes grow into the zone from this corner.
 	int originCorner = 0;
 	ZoneMarginsMM margins;
 	bool showGrid = false;
 	bool showMargins = false;
+	float gridStepMm = 10.f;
 	glm::vec4 color{1.f, 1.f, 1.f, 0.35f};
 	std::vector<ZonePosition> positions;
 
-	/// Optional 3D prop (Wavefront OBJ path). No Assimp handles in POD.
 	std::string modelPath;
 	bool modelVisible = true;
 	bool modelFitToZone = true;
@@ -58,30 +68,90 @@ struct CMachineZone {
 	float modelRotY = 0.f;
 	float modelRotZ = 0.f;
 
-	/** @brief Origin corner position in machine mm (per originCorner). */
 	glm::vec2 originMm() const {
 		return {x + ((originCorner == 1 || originCorner == 3) ? w : 0.f),
 				y + ((originCorner == 2 || originCorner == 3) ? h : 0.f)};
 	}
 
-	/** @brief Axis signs so zone-local X/Y grow into the zone (machine bed Y-down). */
 	glm::vec2 axisSigns() const {
 		return {(originCorner == 1 || originCorner == 3) ? -1.f : 1.f,
 				(originCorner == 2 || originCorner == 3) ? -1.f : 1.f};
 	}
 
-	/** @brief Machine mm → zone-local mm honoring the origin corner. */
 	glm::vec2 toLocal(const glm::vec2& machineMm) const {
 		const glm::vec2 o = originMm();
 		const glm::vec2 s = axisSigns();
 		return {(machineMm.x - o.x) * s.x, (machineMm.y - o.y) * s.y};
 	}
 
-	/** @brief Zone-local mm → machine mm honoring the origin corner. */
 	glm::vec2 fromLocal(const glm::vec2& localMm) const {
 		const glm::vec2 o = originMm();
 		const glm::vec2 s = axisSigns();
 		return {o.x + s.x * localMm.x, o.y + s.y * localMm.y};
+	}
+
+	CArtboard toArtboard() const {
+		CArtboard a;
+		a.id = zoneId;
+		a.name = name;
+		a.sortOrder = sortOrder;
+		a.pos = {x, y};
+		a.size = {w, h};
+		a.originCorner = originCorner;
+		a.margins = margins.toInsets();
+		a.color = color;
+		a.visible = true;
+		a.showGrid = showGrid;
+		a.showMargins = showMargins;
+		a.gridStepMm = gridStepMm;
+		return a;
+	}
+
+	CArtboardFixture toFixture() const {
+		CArtboardFixture f;
+		f.height = height;
+		f.positions = positions;
+		f.modelPath = modelPath;
+		f.modelVisible = modelVisible;
+		f.modelFitToZone = modelFitToZone;
+		f.modelScale = modelScale;
+		f.modelOffsetX = modelOffsetX;
+		f.modelOffsetY = modelOffsetY;
+		f.modelOffsetZ = modelOffsetZ;
+		f.modelRotX = modelRotX;
+		f.modelRotY = modelRotY;
+		f.modelRotZ = modelRotZ;
+		return f;
+	}
+
+	static CMachineZone fromComponents(const CArtboard& a, const CArtboardFixture& f) {
+		CMachineZone z;
+		z.zoneId = a.id;
+		z.name = a.name;
+		z.sortOrder = a.sortOrder;
+		z.x = a.pos.x;
+		z.y = a.pos.y;
+		z.w = a.size.x;
+		z.h = a.size.y;
+		z.originCorner = a.originCorner;
+		z.margins = ZoneMarginsMM::fromInsets(a.margins);
+		z.color = a.color;
+		z.showGrid = a.showGrid;
+		z.showMargins = a.showMargins;
+		z.gridStepMm = a.gridStepMm;
+		z.height = f.height;
+		z.positions = f.positions;
+		z.modelPath = f.modelPath;
+		z.modelVisible = f.modelVisible;
+		z.modelFitToZone = f.modelFitToZone;
+		z.modelScale = f.modelScale;
+		z.modelOffsetX = f.modelOffsetX;
+		z.modelOffsetY = f.modelOffsetY;
+		z.modelOffsetZ = f.modelOffsetZ;
+		z.modelRotX = f.modelRotX;
+		z.modelRotY = f.modelRotY;
+		z.modelRotZ = f.modelRotZ;
+		return z;
 	}
 
 	std::vector<sProp> GetProperties() {

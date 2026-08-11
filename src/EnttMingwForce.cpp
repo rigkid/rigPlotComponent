@@ -9,6 +9,9 @@
  */
 #include <entt/entt.hpp>
 
+#include "CArtboard.h"
+#include "CArtboardFixture.h"
+#include "CArtboardPage.h"
 #include "CBed.h"
 #include "CBedView.h"
 #include "CBorderSettings.h"
@@ -16,6 +19,8 @@
 #include "CCropmarkSettings.h"
 #include "CDocToMachine.h"
 #include "CFinderSettings.h"
+#include "CImportOptions.h"
+#include "CMachineSettings.h"
 #include "CMachineZone.h"
 #include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
@@ -37,8 +42,7 @@ namespace rigkit {
 namespace plot {
 namespace {
 
-template <typename T>
-void forceViewSymbols() {
+template <typename T> void forceViewSymbols() {
 	entt::registry reg;
 	for (auto e : reg.view<T>()) {
 		(void)e;
@@ -57,10 +61,15 @@ void forcePlotEnttViewSymbols() {
 	forceViewSymbols<ecs::CToolPaint>();
 	forceViewSymbols<ecs::CPaintLibrary>();
 	forceViewSymbols<ecs::CResourceLibrary>();
+	forceViewSymbols<ecs::CImportOptions>();
 	forceViewSymbols<ecs::CPlotLayer>();
 	forceViewSymbols<ecs::CPlotDoc>();
 	forceViewSymbols<ecs::CPlotDocRef>();
 	forceViewSymbols<ecs::CToolSettings>();
+	forceViewSymbols<ecs::CMachineSettings>();
+	forceViewSymbols<ecs::CArtboard>();
+	forceViewSymbols<ecs::CArtboardPage>();
+	forceViewSymbols<ecs::CArtboardFixture>();
 	forceViewSymbols<ecs::CMachineZone>();
 	forceViewSymbols<ecs::CSnippet>();
 	forceViewSymbols<ecs::CDocToMachine>();

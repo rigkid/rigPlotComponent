@@ -39,6 +39,13 @@ add_library(${PACK_NAME} STATIC
 	src/MachinePrefs.h
 	src/BedPresets.cpp
 	src/BedPresets.h
+	src/ToolSettingsIo.cpp
+	src/ToolSettingsIo.h
+	src/MachineSettingsIo.cpp
+	src/MachineSettingsIo.h
+	src/CMachineSettings.h
+	src/ToolPresets.cpp
+	src/ToolPresets.h
 	src/PlotterPresets.cpp
 	src/PlotterPresets.h
 	src/PlotSerializers.cpp

@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <spdlog/spdlog.h>
+#include "ArtboardSync.h"
 #include "CBed.h"
 #include "CCode.h"
 #include "CMachineZone.h"
@@ -45,6 +46,7 @@ json zoneToJson(const ecs::CMachineZone& z) {
 						{"bottom", z.margins.bottom}};
 	j["showGrid"] = z.showGrid;
 	j["showMargins"] = z.showMargins;
+	j["gridStepMm"] = z.gridStepMm;
 	j["color"] = json::array({z.color.r, z.color.g, z.color.b, z.color.a});
 	j["modelPath"] = z.modelPath;
 	j["modelVisible"] = z.modelVisible;
@@ -87,6 +89,7 @@ ecs::CMachineZone zoneFromJson(const json& j) {
 	}
 	z.showGrid = j.value("showGrid", z.showGrid);
 	z.showMargins = j.value("showMargins", z.showMargins);
+	z.gridStepMm = j.value("gridStepMm", z.gridStepMm);
 	if (j.contains("color") && j["color"].is_array() && j["color"].size() >= 4) {
 		z.color = {j["color"][0].get<float>(), j["color"][1].get<float>(),
 				   j["color"][2].get<float>(), j["color"][3].get<float>()};
@@ -144,10 +147,6 @@ ecs::CSnippet snippetFromJson(const json& j) {
 	s.enabled = j.value("enabled", s.enabled);
 	s.name = j.value("name", s.name);
 	s.path = j.value("path", s.path);
-	if (s.path.empty()) {
-		// Legacy InjectionRule rows stored the file via a resource name only.
-		s.name = j.value("snippetResourceName", s.name);
-	}
 	s.mode = static_cast<ecs::InjectionMode>(j.value("mode", static_cast<int>(s.mode)));
 	s.when = static_cast<ecs::InjectionWhen>(j.value("when", static_cast<int>(s.when)));
 	s.intervalMm = j.value("intervalMm", s.intervalMm);
@@ -277,7 +276,7 @@ bool BedPresets::loadPreset(MEcs& ecs, const std::string& presetName) {
 		int i = 0;
 		for (const auto& jz : root["zones"]) {
 			auto e = ecs.createEntity("workzone-" + std::to_string(i++));
-			ecs.addComponent<ecs::CMachineZone>(e, zoneFromJson(jz));
+			syncZoneComponents(ecs.registry(), e, zoneFromJson(jz));
 		}
 	}
 	if (root.contains("snippets") && root["snippets"].is_array()) {

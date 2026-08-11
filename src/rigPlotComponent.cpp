@@ -1,5 +1,8 @@
 #include "rigPlotComponent.h"
 #include <spdlog/spdlog.h>
+#include "CArtboard.h"
+#include "CArtboardFixture.h"
+#include "CArtboardPage.h"
 #include "CBed.h"
 #include "CBedView.h"
 #include "CBorderSettings.h"
@@ -7,6 +10,8 @@
 #include "CCropmarkSettings.h"
 #include "CDocToMachine.h"
 #include "CFinderSettings.h"
+#include "CImportOptions.h"
+#include "CMachineSettings.h"
 #include "CMachineZone.h"
 #include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
@@ -59,6 +64,7 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CToolPaint>("ToolPaint", true);
 	ecs->registerComponent<ecs::CPaintLibrary>("PaintLibrary", true);
 	ecs->registerComponent<ecs::CResourceLibrary>("ResourceLibrary", true);
+	ecs->registerComponent<ecs::CImportOptions>("ImportOptions", true);
 	ecs->registerComponent<ecs::CPlotLayer>("PlotLayer", true);
 	ecs->registerComponent<ecs::CCompositePass>("CompositePass", true);
 	ecs->registerComponent<ecs::CPathGpuCache>("PathGpuCache", true);
@@ -67,6 +73,11 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CDocToMachine>("DocToMachine", true);
 	ecs->registerComponent<ecs::CBed>("Bed", true);
 	ecs->registerComponent<ecs::CToolSettings>("ToolSettings", true);
+	ecs->registerComponent<ecs::CMachineSettings>("MachineSettings", true);
+	ecs->registerComponent<ecs::CArtboard>("Artboard", true);
+	ecs->registerComponent<ecs::CArtboardPage>("ArtboardPage", true);
+	ecs->registerComponent<ecs::CArtboardFixture>("ArtboardFixture", true);
+	// Legacy type string — serializers still emit "MachineZone" for .rig compat.
 	ecs->registerComponent<ecs::CMachineZone>("MachineZone", true);
 	ecs->registerComponent<ecs::CSnippet>("Snippet", true);
 	ecs->registerComponent<ecs::CSourcePlacement>("SourcePlacement", true);
