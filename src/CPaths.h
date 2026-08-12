@@ -29,6 +29,11 @@ struct CPaths {
 	std::vector<std::vector<float>> pathZOffsets;
 	/// 1 = pen-up travel only (injections / reposition); empty = all draw strokes.
 	std::vector<uint8_t> pathTravel;
+	/// Hop fillet (mm) into this travel (climb off the previous stroke). Missing
+	/// or negative = use tool Travel Fillet; 0 = square; > 0 = that radius.
+	std::vector<float> pathFilletOutMm;
+	/// Hop fillet (mm) out of this travel into the next drawn stroke (descend).
+	std::vector<float> pathFilletInMm;
 	/// 1 = EvenOdd fill of compound subpaths; empty/0 = NonZero (the SVG default).
 	std::vector<uint8_t> pathFillRule;
 
@@ -58,6 +63,20 @@ struct CPaths {
 	bool isEvenOdd(size_t i) const {
 		return i < pathFillRule.size() && pathFillRule[i] != 0;
 	}
+	/** @brief Climb fillet into travel @p i; @p fallback when the slot is unset. */
+	float hopFilletOutMm(size_t i, float fallback) const {
+		if (i >= pathFilletOutMm.size() || pathFilletOutMm[i] < 0.f) {
+			return fallback;
+		}
+		return pathFilletOutMm[i];
+	}
+	/** @brief Descend fillet out of travel @p i; @p fallback when the slot is unset. */
+	float hopFilletInMm(size_t i, float fallback) const {
+		if (i >= pathFilletInMm.size() || pathFilletInMm[i] < 0.f) {
+			return fallback;
+		}
+		return pathFilletInMm[i];
+	}
 	void clear() {
 		paths.clear();
 		pathColors.clear();
@@ -69,6 +88,8 @@ struct CPaths {
 		pathStrokePaint.clear();
 		pathZOffsets.clear();
 		pathTravel.clear();
+		pathFilletOutMm.clear();
+		pathFilletInMm.clear();
 		pathFillRule.clear();
 	}
 };

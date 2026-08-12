@@ -6,6 +6,7 @@
 #include "CArtboardFixture.h"
 #include "CArtboardPage.h"
 #include "CMachineZone.h"
+#include "CPage.h"
 #include "CPlotDoc.h"
 
 namespace rigkit {
@@ -33,10 +34,20 @@ inline bool syncZoneFromComponents(entt::registry& reg, entt::entity e) {
 	return true;
 }
 
+/** @brief Copy Contract page fields onto the plot-doc runtime mirrors. */
+inline void applyPageToDoc(const ecs::CPage& layout, ecs::CPlotDoc& doc) {
+	doc.sizeMM = {layout.width, layout.height};
+	doc.margins = {layout.marginTop, layout.marginRight, layout.marginBottom, layout.marginLeft};
+	doc.bleed = {layout.bleedTop, layout.bleedRight, layout.bleedBottom, layout.bleedLeft};
+	doc.slug = {layout.slugTop, layout.slugRight, layout.slugBottom, layout.slugLeft};
+	doc.originAnchor = layout.originAnchor;
+}
+
 /**
- * @brief Ensure the doc entity has a page artboard mirroring `CPlotDoc` size/insets.
- * @details A document whose file carried no artboard block gets one built from
- * the doc's own size and margins.
+ * @brief Push `CPlotDoc` page mirrors onto the artboard + `CPage` (`rig.layout.page`).
+ * @details Plotter UI edits `CPlotDoc`. Call this before save so the Contract
+ * page matches. On load of a file that already carried `CPage` and no legacy
+ * page fields on `x.rigkit.plot_doc`, call `applyPageToDoc` first.
  */
 inline void ensurePageArtboard(entt::registry& reg, entt::entity docEntity, ecs::CPlotDoc& doc) {
 	ecs::CArtboard board;
@@ -47,12 +58,13 @@ inline void ensurePageArtboard(entt::registry& reg, entt::entity docEntity, ecs:
 		board.name = doc.name.empty() ? "Artboard 1" : doc.name;
 		board.pos = {0.f, 0.f};
 		board.size = doc.sizeMM;
-		board.originCorner = doc.originCorner;
+		board.originAnchor = doc.originAnchor;
 		board.margins = doc.margins;
 		board.color = {1.f, 1.f, 1.f, 1.f};
 	}
 	board.size = doc.sizeMM;
 	board.margins = doc.margins;
+	board.originAnchor = doc.originAnchor;
 	if (board.name.empty()) {
 		board.name = "Artboard 1";
 	}
@@ -67,8 +79,34 @@ inline void ensurePageArtboard(entt::registry& reg, entt::entity docEntity, ecs:
 	page.bleed = doc.bleed;
 	page.slug = doc.slug;
 
+	ecs::CPage layout;
+	if (reg.all_of<ecs::CPage>(docEntity)) {
+		layout = reg.get<ecs::CPage>(docEntity);
+	}
+	layout.index = 0;
+	layout.unit = "mm";
+	layout.width = board.size.x;
+	layout.height = board.size.y;
+	layout.marginTop = board.margins.top;
+	layout.marginRight = board.margins.right;
+	layout.marginBottom = board.margins.bottom;
+	layout.marginLeft = board.margins.left;
+	layout.bleedTop = page.bleed.top;
+	layout.bleedRight = page.bleed.right;
+	layout.bleedBottom = page.bleed.bottom;
+	layout.bleedLeft = page.bleed.left;
+	layout.slugTop = page.slug.top;
+	layout.slugRight = page.slug.right;
+	layout.slugBottom = page.slug.bottom;
+	layout.slugLeft = page.slug.left;
+	layout.originAnchor = board.originAnchor;
+	if (layout.name.empty() || layout.name == "Page") {
+		layout.name = board.name;
+	}
+
 	reg.emplace_or_replace<ecs::CArtboard>(docEntity, std::move(board));
 	reg.emplace_or_replace<ecs::CArtboardPage>(docEntity, std::move(page));
+	reg.emplace_or_replace<ecs::CPage>(docEntity, std::move(layout));
 }
 
 /** @brief Push page artboard size/insets back into `CPlotDoc` mirrors. */
@@ -82,6 +120,7 @@ inline void mirrorPageArtboardToDoc(entt::registry& reg, entt::entity docEntity,
 	}
 	doc.sizeMM = a.size;
 	doc.margins = a.margins;
+	doc.originAnchor = a.originAnchor;
 	if (reg.all_of<ecs::CArtboardPage>(docEntity)) {
 		const auto& p = reg.get<ecs::CArtboardPage>(docEntity);
 		doc.bleed = p.bleed;

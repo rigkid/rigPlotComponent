@@ -6,6 +6,7 @@
 #include <vector>
 #include "DocEdgeInsets.h"
 #include "LengthUnit.h"
+#include "OriginAnchor.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
@@ -13,16 +14,17 @@ namespace ecs {
 
 /**
  * @brief Plot-document metadata on the singleton doc entity.
- * @details `sizeMM` / margins / bleed / slug mirror the primary page
- * `CArtboard` + `CArtboardPage` on this entity (synthesized on load when
- * absent). Placement is dual-mode:
- * - `workspaceId` empty: `offsetX/Y` are **machine mm** of the Doc Origin corner.
+ * @details Page geometry (`sizeMM` / margins / bleed / slug / `originAnchor`)
+ * mirrors `CPage` (`rig.layout.page`) on this entity. The wire writes those
+ * fields only on the Contract page; this POD stays for plotter UI. Placement
+ * is dual-mode:
+ * - `workspaceId` empty: `offsetX/Y` are **machine mm** of the Doc Origin.
  * - workzone set: `offsetX/Y` are **zone-local mm**; the document rides with the zone.
  * `workspaceId` resolves against `CArtboard::id` (former `zoneId`).
  */
 struct CPlotDoc {
 	std::string name = "Untitled";
-	glm::vec2 sizeMM{210.f, 297.f}; // document frame W/H mm (mirrors page artboard)
+	glm::vec2 sizeMM{210.f, 297.f}; // document frame W/H mm (mirrors CPage)
 	DocEdgeInsets margins{10.f, 10.f, 10.f, 10.f};
 	DocEdgeInsets bleed{3.f, 3.f, 3.f, 3.f};
 	DocEdgeInsets slug{};
@@ -34,16 +36,14 @@ struct CPlotDoc {
 
 	/// Artboard id (`CArtboard::id`) this document is placed on; empty = machine frame.
 	std::string workspaceId;
-	/// Document anchor corner: 0 TopLeft, 1 TopRight, 2 BottomLeft, 3 BottomRight.
-	int originCorner = 0;
+	/// Document anchor: 0 TopLeft, 1 TopRight, 2 BottomLeft, 3 BottomRight, 4 Center.
+	int originAnchor = 0;
 	/// Place X/Y: machine mm of Doc Origin when unattached; zone-local mm when attached.
 	float offsetX = 0.f;
 	float offsetY = 0.f;
 	float offsetZ = 0.f;
 
 	std::vector<sProp> GetProperties() {
-		static const char* const kOriginCorners[] = {"Top Left", "Top Right", "Bottom Left",
-													 "Bottom Right"};
 		return {{0, "Name", EPT_STRING, &name},
 				{1, "Document W (mm)", EPT_FLOAT, &sizeMM.x},
 				{2, "Document H (mm)", EPT_FLOAT, &sizeMM.y},
@@ -63,7 +63,8 @@ struct CPlotDoc {
 				{16, "Working SVG", EPT_STRING, &workingSvgPath},
 				{17, "Active Layer", EPT_INT, &activeLayerIndex},
 				{18, "Workzone Id", EPT_STRING, &workspaceId},
-				{19, "Origin Corner", EPT_INT, &originCorner, kOriginCorners, 4},
+				{19, "Origin", EPT_INT, &originAnchor, plot::kOriginAnchorLabels,
+				 plot::kOriginAnchorCount},
 				{20, "Place X (mm)", EPT_FLOAT, &offsetX},
 				{21, "Place Y (mm)", EPT_FLOAT, &offsetY}};
 	}

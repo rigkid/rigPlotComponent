@@ -28,12 +28,13 @@
 #include "CToolSettings.h"
 #include "CToolpath3DPreview.h"
 #include "CToolpathStats.h"
+#include "OriginAnchor.h"
 #include "CWorkingRaster.h"
 #include "ComponentSerializerRegistry.h"
 #include "LengthUnit.h"
 #include "MachineSettingsIo.h"
 #include "ToolSettingsIo.h"
-#include "core/GlmJson.h"
+#include "core/TypeJson.h"
 #include "core/json.h"
 
 namespace rigkit {
@@ -218,7 +219,7 @@ ordered_json gradientToJson(const ecs::CGradient& g) {
 	j["interp"] = static_cast<int>(g.interp);
 	j["spread"] = static_cast<int>(g.spread);
 	j["angle"] = g.angle;
-	j["center"] = ordered_json::array({g.center.x, g.center.y});
+	j["center"] = vec2ToJson(g.center);
 	j["innerRadius"] = g.innerRadius;
 	j["outerRadius"] = g.outerRadius;
 	ordered_json stops = ordered_json::array();
@@ -239,8 +240,8 @@ ecs::CGradient gradientFromJson(const ordered_json& j) {
 	g.interp = static_cast<ecs::CGradient::Interp>(j.value("interp", static_cast<int>(g.interp)));
 	g.spread = static_cast<ecs::CGradient::Spread>(j.value("spread", static_cast<int>(g.spread)));
 	g.angle = j.value("angle", g.angle);
-	if (j.contains("center") && j["center"].is_array() && j["center"].size() >= 2) {
-		g.center = {j["center"][0].get<float>(), j["center"][1].get<float>()};
+	if (j.contains("center")) {
+		g.center = vec2FromJson(j["center"], g.center);
 	}
 	g.innerRadius = j.value("innerRadius", g.innerRadius);
 	g.outerRadius = j.value("outerRadius", g.outerRadius);
@@ -455,7 +456,7 @@ void artboardToJson(const ecs::CArtboard& a, ordered_json& j) {
 	j["sortOrder"] = a.sortOrder;
 	j["pos"] = vec2ToJson(a.pos);
 	j["size"] = vec2ToJson(a.size);
-	j["originCorner"] = a.originCorner;
+	j["originAnchor"] = plot::originAnchorToId(a.originAnchor);
 	j["margins"] = ordered_json{{"top", a.margins.top},
 								{"right", a.margins.right},
 								{"bottom", a.margins.bottom},
@@ -477,7 +478,9 @@ void artboardFromJson(const ordered_json& j, ecs::CArtboard& a) {
 	if (j.contains("size")) {
 		a.size = vec2FromJson(j["size"], a.size);
 	}
-	a.originCorner = j.value("originCorner", a.originCorner);
+	if (j.contains("originAnchor") && j["originAnchor"].is_string()) {
+		a.originAnchor = plot::originAnchorFromId(j["originAnchor"].get<std::string>());
+	}
 	if (j.contains("margins")) {
 		readInsets(j["margins"], a.margins);
 	}
@@ -500,46 +503,15 @@ bool serializePlotDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
 		mirrorPageArtboardToDoc(reg, e, d);
 	}
 	j["name"] = d.name;
-	j["sizeMM"] = vec2ToJson(d.sizeMM);
-	j["margins"] = ordered_json{{"top", d.margins.top},
-								{"right", d.margins.right},
-								{"bottom", d.margins.bottom},
-								{"left", d.margins.left}};
-	j["bleed"] = ordered_json{{"top", d.bleed.top},
-							  {"right", d.bleed.right},
-							  {"bottom", d.bleed.bottom},
-							  {"left", d.bleed.left}};
-	j["slug"] = ordered_json{{"top", d.slug.top},
-							 {"right", d.slug.right},
-							 {"bottom", d.slug.bottom},
-							 {"left", d.slug.left}};
 	j["displayUnit"] = lengthUnitToString(d.displayUnit);
 	j["sourcePath"] = d.sourcePath;
 	j["workingSvgPath"] = d.workingSvgPath;
 	j["docId"] = d.docId;
 	j["activeLayerIndex"] = d.activeLayerIndex;
 	j["workspaceId"] = d.workspaceId;
-	j["originCorner"] = d.originCorner;
 	j["offsetX"] = d.offsetX;
 	j["offsetY"] = d.offsetY;
 	j["offsetZ"] = d.offsetZ;
-	if (reg.all_of<ecs::CArtboard>(e) && !reg.all_of<ecs::CArtboardFixture>(e)) {
-		const auto& a = reg.get<ecs::CArtboard>(e);
-		ordered_json aj;
-		artboardToJson(a, aj);
-		if (reg.all_of<ecs::CArtboardPage>(e)) {
-			const auto& p = reg.get<ecs::CArtboardPage>(e);
-			aj["bleed"] = ordered_json{{"top", p.bleed.top},
-									   {"right", p.bleed.right},
-									   {"bottom", p.bleed.bottom},
-									   {"left", p.bleed.left}};
-			aj["slug"] = ordered_json{{"top", p.slug.top},
-									  {"right", p.slug.right},
-									  {"bottom", p.slug.bottom},
-									  {"left", p.slug.left}};
-		}
-		j["artboard"] = std::move(aj);
-	}
 	return true;
 }
 
@@ -568,11 +540,19 @@ bool deserializePlotDoc(entt::registry& reg, entt::entity e, const ordered_json&
 	d.docId = j.value("docId", d.docId);
 	d.activeLayerIndex = j.value("activeLayerIndex", d.activeLayerIndex);
 	d.workspaceId = j.value("workspaceId", d.workspaceId);
-	d.originCorner = j.value("originCorner", d.originCorner);
+	if (j.contains("originAnchor") && j["originAnchor"].is_string()) {
+		d.originAnchor = plot::originAnchorFromId(j["originAnchor"].get<std::string>());
+	}
 	d.offsetX = j.value("offsetX", d.offsetX);
 	d.offsetY = j.value("offsetY", d.offsetY);
 	d.offsetZ = j.value("offsetZ", d.offsetZ);
 	reg.emplace_or_replace<ecs::CPlotDoc>(e, d);
+
+	const bool legacyPage = j.contains("sizeMM") || j.contains("paperSizeMM") ||
+							j.contains("originAnchor") || j.contains("artboard");
+	if (!legacyPage && reg.all_of<ecs::CPage>(e)) {
+		applyPageToDoc(reg.get<ecs::CPage>(e), reg.get<ecs::CPlotDoc>(e));
+	}
 
 	if (j.contains("artboard") && j["artboard"].is_object()) {
 		const auto& aj = j["artboard"];
@@ -593,9 +573,8 @@ bool deserializePlotDoc(entt::registry& reg, entt::entity e, const ordered_json&
 		reg.emplace_or_replace<ecs::CArtboardPage>(e, std::move(page));
 		auto& docMut = reg.get<ecs::CPlotDoc>(e);
 		mirrorPageArtboardToDoc(reg, e, docMut);
-	} else {
-		ensurePageArtboard(reg, e, reg.get<ecs::CPlotDoc>(e));
 	}
+	ensurePageArtboard(reg, e, reg.get<ecs::CPlotDoc>(e));
 	return true;
 }
 
@@ -1453,8 +1432,8 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 	// Pull EnttMingwForce.cpp into the link (static libs drop unreferenced TUs).
 	forcePlotEnttViewSymbols();
 
-	// Plotting is a Kit domain: no Contract schema covers a bed or a tool, so
-	// every codec here takes an x.rigkit.* extension id.
+	// Plotting is a Kit domain. Page geometry speaks `rig.layout.page` (CPage);
+	// the rest of this list is host-only, so every codec here is x.rigkit.*.
 	addSerializer<ecs::CPaths>(registry, "Paths", "x.rigkit.paths", serializePaths,
 							   deserializePaths);
 	addSerializer<ecs::CTexts>(registry, "Texts", "x.rigkit.texts", serializeTexts,

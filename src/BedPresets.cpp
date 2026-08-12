@@ -8,6 +8,8 @@
 #include "CCode.h"
 #include "CMachineZone.h"
 #include "CSnippet.h"
+#include "OriginAnchor.h"
+#include "core/TypeJson.h"
 #include "core/json.h"
 #include "core/util/AppPaths.h"
 
@@ -38,7 +40,7 @@ json zoneToJson(const ecs::CMachineZone& z) {
 	j["w"] = z.w;
 	j["h"] = z.h;
 	j["height"] = z.height;
-	j["originCorner"] = z.originCorner;
+	j["originAnchor"] = originAnchorToId(z.originAnchor);
 	j["machineMm"] = true;
 	j["margins"] = json{{"left", z.margins.left},
 						{"right", z.margins.right},
@@ -79,7 +81,9 @@ ecs::CMachineZone zoneFromJson(const json& j) {
 	z.w = j.value("w", z.w);
 	z.h = j.value("h", z.h);
 	z.height = j.value("height", z.height);
-	z.originCorner = j.value("originCorner", z.originCorner);
+	if (j.contains("originAnchor") && j["originAnchor"].is_string()) {
+		z.originAnchor = originAnchorFromId(j["originAnchor"].get<std::string>());
+	}
 	if (j.contains("margins") && j["margins"].is_object()) {
 		const auto& m = j["margins"];
 		z.margins.left = m.value("left", z.margins.left);
@@ -90,9 +94,8 @@ ecs::CMachineZone zoneFromJson(const json& j) {
 	z.showGrid = j.value("showGrid", z.showGrid);
 	z.showMargins = j.value("showMargins", z.showMargins);
 	z.gridStepMm = j.value("gridStepMm", z.gridStepMm);
-	if (j.contains("color") && j["color"].is_array() && j["color"].size() >= 4) {
-		z.color = {j["color"][0].get<float>(), j["color"][1].get<float>(),
-				   j["color"][2].get<float>(), j["color"][3].get<float>()};
+	if (j.contains("color")) {
+		z.color = colorFromJson(j["color"], z.color);
 	}
 	z.modelPath = j.value("modelPath", z.modelPath);
 	z.modelVisible = j.value("modelVisible", z.modelVisible);

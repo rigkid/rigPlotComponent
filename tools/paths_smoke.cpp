@@ -2,6 +2,7 @@
 #include "CPaths.h"
 #include "CToolSettings.h"
 #include "MachinePrefs.h"
+#include "OriginAnchor.h"
 #include "PathBounds.h"
 #include "PathFlatten.h"
 #include "ToolLeadMotion.h"
@@ -9,6 +10,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 namespace {
 
@@ -141,18 +143,25 @@ int main() {
 	const bool filletShrinks = nearEq(glm::length(glm::vec2(tight.back()) - hopFrom), 1.f) &&
 							   nearEq(tight.front().z, 39.f);
 
-	// Hop compensation: a lead pointing along the hop keeps its length, one that
-	// doubles back shrinks to the floor, and 0 disables the whole thing.
+	// Hop compensation: a lead pointing along the hop keeps its length. A turn
+	// or reverse collapses the overshoot (toward zero) so fillet+leads cannot
+	// draw a semicircle at hover. 0 disables the whole thing.
 	rigkit::ecs::CToolSettings hop;
 	hop.smoothLeads = true;
 	hop.leadOutMm = 5.f;
 	hop.leadHopCompensation = 1.f;
+	hop.travelFilletMm = 8.f;
 	const bool keepsForward = nearEq(rigkit::plot::leadHopShrink(hop, {1.f, 0.f}, {1.f, 0.f}), 1.f);
-	const bool shrinksBack = nearEq(rigkit::plot::leadHopShrink(hop, {1.f, 0.f}, {-1.f, 0.f}),
-									rigkit::plot::kLeadHopFloor);
+	const bool shrinksBack = nearEq(rigkit::plot::leadHopShrink(hop, {1.f, 0.f}, {-1.f, 0.f}), 0.f);
+	const bool shrinksSide = nearEq(rigkit::plot::leadHopShrink(hop, {1.f, 0.f}, {0.f, 1.f}), 0.f);
+	hop.travelFilletMm = 0.f;
+	const bool noFilletKillsHook =
+		nearEq(rigkit::plot::leadHopShrink(hop, {1.f, 0.f}, {-1.f, 0.f}), 0.f) &&
+		nearEq(rigkit::plot::leadHopShrink(hop, {1.f, 0.f}, {0.f, 1.f}), 0.f);
 	hop.leadHopCompensation = 0.f;
 	const bool offKeepsAll = nearEq(rigkit::plot::leadHopShrink(hop, {1.f, 0.f}, {-1.f, 0.f}), 1.f);
-	const bool hopCompOk = keepsForward && shrinksBack && offKeepsAll;
+	const bool hopCompOk =
+		keepsForward && shrinksBack && shrinksSide && noFilletKillsHook && offKeepsAll;
 
 	// The hop a lead is judged against is the one the tool flies, exit to entry.
 	// Settling must land on a real fixed point: feed the answer's own hop back in
@@ -164,6 +173,7 @@ int main() {
 	hopT.leadOutMm = 6.f;
 	hopT.leadOverlapMm = 0.f;
 	hopT.leadHopCompensation = 1.f;
+	hopT.travelFilletMm = 0.f; // settle must hold with the no-fillet shrink too
 	const glm::vec2 hEnd{200.f, 0.f};
 	const glm::vec2 hStart{195.f, 3.f};
 	const glm::vec2 hDirOut{1.f, 0.f};
@@ -179,21 +189,47 @@ int main() {
 		nearEq(glm::length(settled.entry - hStart),
 			   rigkit::plot::leadInStandoffMm(hopT, settled.inScale, 195.f));
 
-	// A lead-out reaches safe Z already running level at the next entry — the
-	// Travel Fillet rounding survives with Smooth Leads on.
+	// After a lead-out the Travel Fillet is the same vertical-plane quarter
+	// circle as a square leave — rise then round into the hop, a C not an S.
 	hop.toolDownZ = 0.f;
 	hop.toolUpZ = 20.f;
 	hop.leadHeightMm = 8.f;
 	hop.travelFilletMm = 4.f;
+	hop.leadHopCompensation = 0.f;
 	const std::vector<glm::vec2> lifted{{0.f, 0.f}, {40.f, 0.f}};
-	const glm::vec2 target{0.f, 10.f};
+	const glm::vec2 target{80.f, 0.f}; // hop continues the lead
 	const auto lift =
 		rigkit::plot::previewLeadOutPath3D(hop, lifted.back(), {1.f, 0.f}, &lifted, &target, 1.f);
 	const glm::vec2 tip{lift.points.back().x, lift.points.back().y};
 	const glm::vec2 exit{lift.points[lift.curveLast].x, lift.points[lift.curveLast].y};
-	const bool liftRounds = lift.points.back().z > 20.f - 1e-3f &&
-							nearEq(glm::length(tip - exit), 4.f) &&
-							glm::length(tip - target) < glm::length(exit - target);
+	// Fillet points stay in the vertical plane of the hop (Y≈exit) and Z never
+	// dips; an XY S-curve would leave that plane.
+	bool liftInPlane = lift.points.size() > lift.curveLast + 1;
+	float prevZ = lift.points[lift.curveLast].z;
+	for (size_t i = lift.curveLast + 1; i < lift.points.size(); ++i) {
+		const glm::vec2 p{lift.points[i].x, lift.points[i].y};
+		liftInPlane = liftInPlane && std::abs(p.y - exit.y) <= 1e-2f &&
+					  lift.points[i].z >= prevZ - 1e-3f &&
+					  glm::length(p - exit) <= 4.f + 1e-2f;
+		prevZ = lift.points[i].z;
+	}
+	const glm::vec2 lastStep = tip - glm::vec2{lift.points[lift.points.size() - 2].x,
+											   lift.points[lift.points.size() - 2].y};
+	const bool liftRounds = lift.points.back().z > 20.f - 1e-3f && liftInPlane &&
+							glm::dot(glm::normalize(lastStep), glm::normalize(target - exit)) >
+								0.9f;
+
+	// Clear above hover is only 2mm; a 10mm fillet shrinks to that rise. The tip
+	// still ends one radius along the hop (same as climbRoundedPoints).
+	hop.leadHeightMm = 18.f;
+	hop.travelFilletMm = 10.f;
+	const auto soft =
+		rigkit::plot::previewLeadOutPath3D(hop, lifted.back(), {1.f, 0.f}, &lifted, &target, 1.f);
+	const glm::vec2 softExit{soft.points[soft.curveLast].x, soft.points[soft.curveLast].y};
+	const glm::vec2 softTip{soft.points.back().x, soft.points.back().y};
+	const bool liftRadius =
+		soft.curveLast + 1 < soft.points.size() &&
+		std::abs(glm::length(softTip - softExit) - 2.f) < 0.15f; // rise = 20-18 = 2
 
 	// The two lead curves are shaped independently. A straight ramp needs one
 	// move; a curved one subdivides to hold the tolerance, so raising the
@@ -219,17 +255,32 @@ int main() {
 	const size_t outFlat = rigkit::plot::previewLeadOutPath3D(curveT, cAt, cDir).points.size();
 	const bool curvesSplit = inCurved > inFlat && outCurved > outFlat;
 
+	// Center anchor sits mid-rect with (+1,+1) signs so local zero is the middle.
+	const glm::vec2 boardSize{100.f, 40.f};
+	const glm::vec2 centerOff =
+		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorCenter, boardSize);
+	const glm::vec2 centerSigns = rigkit::plot::anchorSigns(rigkit::plot::kAnchorCenter);
+	const glm::vec2 tlOff =
+		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorTopLeft, boardSize);
+	const bool anchorsOk =
+		nearEq(centerOff.x, 50.f) && nearEq(centerOff.y, 20.f) && nearEq(centerSigns.x, 1.f) &&
+		nearEq(centerSigns.y, 1.f) && nearEq(tlOff.x, 0.f) && nearEq(tlOff.y, 0.f) &&
+		std::string(rigkit::plot::originAnchorToId(4)) == "center" &&
+		rigkit::plot::originAnchorFromId("bottomLeft") == 2;
+
 	std::printf("paths_smoke samples=%zu off=[%.2f,%.2f] leads=[%.2f,%.2f] overlap=[%.2f,%.2f] "
 				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d depthok=%d "
-				"filletok=%d shrinks=%d hopcomp=%d settles=%d rounds=%d curves=%d\n",
+				"filletok=%d shrinks=%d hopcomp=%d settles=%d rounds=%d radius=%d curves=%d "
+				"anchors=%d\n",
 				poly.size(), art.minX, art.maxX, leads.minX, leads.maxX, overlapped.minX,
 				overlapped.maxX, offMatchesArt ? 1 : 0, grewBothEnds ? 1 : 0, sameY ? 1 : 0,
 				overlapShrinks ? 1 : 0, zOk ? 1 : 0, zWarn ? 1 : 0, widthOk ? 1 : 0,
 				depthParallel ? 1 : 0, filletOk ? 1 : 0, filletShrinks ? 1 : 0, hopCompOk ? 1 : 0,
-				settles ? 1 : 0, liftRounds ? 1 : 0, curvesSplit ? 1 : 0);
+				settles ? 1 : 0, liftRounds ? 1 : 0, liftRadius ? 1 : 0, curvesSplit ? 1 : 0,
+				anchorsOk ? 1 : 0);
 
 	const bool ok = poly.size() >= 3 && offMatchesArt && grewBothEnds && sameY && overlapShrinks &&
 					zOk && zWarn && widthOk && depthParallel && filletOk && filletShrinks &&
-					hopCompOk && settles && liftRounds && curvesSplit;
+					hopCompOk && settles && liftRounds && liftRadius && curvesSplit && anchorsOk;
 	return ok ? 0 : 1;
 }

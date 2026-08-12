@@ -14,6 +14,7 @@
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "DocEdgeInsets.h"
+#include "OriginAnchor.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
@@ -49,7 +50,7 @@ struct CMachineZone {
 	float w = 40.f;
 	float h = 40.f;
 	float height = 0.f;
-	int originCorner = 0;
+	int originAnchor = 0;
 	ZoneMarginsMM margins;
 	bool showGrid = false;
 	bool showMargins = false;
@@ -69,13 +70,11 @@ struct CMachineZone {
 	float modelRotZ = 0.f;
 
 	glm::vec2 originMm() const {
-		return {x + ((originCorner == 1 || originCorner == 3) ? w : 0.f),
-				y + ((originCorner == 2 || originCorner == 3) ? h : 0.f)};
+		return glm::vec2{x, y} + plot::anchorOffsetMm(originAnchor, {w, h});
 	}
 
 	glm::vec2 axisSigns() const {
-		return {(originCorner == 1 || originCorner == 3) ? -1.f : 1.f,
-				(originCorner == 2 || originCorner == 3) ? -1.f : 1.f};
+		return plot::anchorSigns(originAnchor);
 	}
 
 	glm::vec2 toLocal(const glm::vec2& machineMm) const {
@@ -97,7 +96,7 @@ struct CMachineZone {
 		a.sortOrder = sortOrder;
 		a.pos = {x, y};
 		a.size = {w, h};
-		a.originCorner = originCorner;
+		a.originAnchor = originAnchor;
 		a.margins = margins.toInsets();
 		a.color = color;
 		a.visible = true;
@@ -133,7 +132,7 @@ struct CMachineZone {
 		z.y = a.pos.y;
 		z.w = a.size.x;
 		z.h = a.size.y;
-		z.originCorner = a.originCorner;
+		z.originAnchor = a.originAnchor;
 		z.margins = ZoneMarginsMM::fromInsets(a.margins);
 		z.color = a.color;
 		z.showGrid = a.showGrid;
@@ -155,8 +154,6 @@ struct CMachineZone {
 	}
 
 	std::vector<sProp> GetProperties() {
-		static const char* const kOriginCorners[] = {"Top Left", "Top Right", "Bottom Left",
-													 "Bottom Right"};
 		return {{0, "Name", EPT_STRING, &name},
 				{1, "Workzone Id", EPT_STRING, &zoneId},
 				{2, "Machine X", EPT_FLOAT, &x},
@@ -164,7 +161,8 @@ struct CMachineZone {
 				{4, "W", EPT_FLOAT, &w},
 				{5, "H", EPT_FLOAT, &h},
 				{6, "Height (Z)", EPT_FLOAT, &height},
-				{7, "Origin Corner", EPT_INT, &originCorner, kOriginCorners, 4},
+				{7, "Origin", EPT_INT, &originAnchor, plot::kOriginAnchorLabels,
+				 plot::kOriginAnchorCount},
 				{8, "Model Path", EPT_STRING, &modelPath},
 				{9, "Model Visible", EPT_BOOL, &modelVisible},
 				{10, "Model Scale", EPT_FLOAT, &modelScale}};

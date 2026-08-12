@@ -25,6 +25,13 @@ inline bool leadOutEnabled(const ecs::CToolSettings& tool) {
 	return tool.smoothLeads && tool.leadOutMm > 1e-4f;
 }
 
+/** @brief Copy of @p tool with Travel Fillet set to @p radiusMm for one hop. */
+inline ecs::CToolSettings withTravelFilletMm(const ecs::CToolSettings& tool, float radiusMm) {
+	ecs::CToolSettings t = tool;
+	t.travelFilletMm = std::max(0.f, radiusMm);
+	return t;
+}
+
 /** @brief Half-cosine ease: 0 at t=0, 1 at t=1, zero derivative at both ends. */
 inline float sineEase01(float t) {
 	t = std::clamp(t, 0.f, 1.f);
@@ -188,8 +195,9 @@ inline LeadAngleInfo leadAngleInfo(const ecs::CToolSettings& tool) {
 
 /**
  * @brief Shortest a compensated lead may get, as a fraction of its set length.
- * @details The Z ramp still needs XY to happen over: at zero the tool would jerk
- * straight down onto the paper, which is the square plunge Smooth Leads replaces.
+ * @details Only meaningful while a Travel Fillet can still turn a leftover
+ * overshoot onto a hop that mostly continues the lead. The floor is unused when
+ * the hop turns away — that overshoot would need a wide XY arc, which loops.
  */
 constexpr float kLeadHopFloor = 0.25f;
 
@@ -198,18 +206,25 @@ constexpr float kLeadHopFloor = 0.25f;
  * @param leadDir Stroke direction the lead follows — at the end for a lead-out,
  * at the start for a lead-in.
  * @param hopDir Previous stroke end toward next stroke start.
- * @details Pointing the same way costs nothing. As the hop doubles back the lead
- * shrinks toward @ref kLeadHopFloor, because overshoot spent in the direction the
- * tool is about to reverse out of is what leaves a hook above the stroke end.
+ * @details Keep overshoot only while the hop continues the lead. As it turns
+ * away the lead shrinks toward zero, whether or not Travel Fillet is on — a
+ * fillet can round a small turn, but a reverse hop would need a semicircle at
+ * hover, which is the scribble both-on used to draw. @ref kLeadHopFloor is kept
+ * as the soft residual only when a fillet is on and the hop is still partly
+ * along the lead.
  */
 inline float leadHopShrink(const ecs::CToolSettings& tool, glm::vec2 leadDir, glm::vec2 hopDir) {
 	const float c = std::clamp(tool.leadHopCompensation, 0.f, 1.f);
 	if (c <= 1e-4f) {
 		return 1.f;
 	}
-	const float reversal =
-		std::clamp(-glm::dot(unitOrFallback(leadDir), unitOrFallback(hopDir)), 0.f, 1.f);
-	return 1.f - c * reversal * (1.f - kLeadHopFloor);
+	const float along = std::clamp(
+		glm::dot(unitOrFallback(leadDir), unitOrFallback(hopDir)), 0.f, 1.f);
+	// Soft floor only when a fillet can absorb a leftover and the hop still has
+	// some forward component; a pure turn/reverse collapses fully.
+	const float floor =
+		(tool.travelFilletMm > 1e-4f && along > 1e-4f) ? kLeadHopFloor * along : 0.f;
+	return 1.f - c * (1.f - along) * (1.f - floor);
 }
 
 /** @brief Overlap on the lift-off side, clamped to leadOutMm and half the stroke. */
@@ -565,6 +580,84 @@ inline std::vector<float> sampleLeadS(float L, float h, float p, float sStart, f
 	return ss;
 }
 
+/** @brief Does @p mid sit on the straight run from @p from to @p to? */
+inline bool onWayTo(glm::vec2 from, glm::vec2 mid, glm::vec2 to) {
+	const glm::vec2 run = to - from;
+	const float len = glm::length(run);
+	if (len <= 1e-4f) {
+		return false;
+	}
+	const glm::vec2 u = run / len;
+	const glm::vec2 d = mid - from;
+	const float along = glm::dot(d, u);
+	if (along < -1e-3f || along > len + 1e-3f) {
+		return false;
+	}
+	return std::abs(d.x * u.y - d.y * u.x) <= 1e-3f;
+}
+
+/**
+ * @brief First point of a travel the hop should head for.
+ * @details A snippet detour starts on the lead-out / fillet handover, which sits
+ * a standoff away from the stroke end. Aiming there makes the hop the standoff
+ * itself — often zero once the lead has already left — so the way out of the
+ * stroke stays square while the return still has a real landing to descend
+ * into. Skip anything within a lead+fillet of @p from, and anything already on
+ * the way to the point after it, so the climb leans at the zone (or the first
+ * real waypoint) instead.
+ * @param tool Must carry the hop's fillet radius — pass the per-travel override
+ * tool, not the base tool, or a wide zone fillet stops short of its handover.
+ */
+inline glm::vec2 travelAimPoint(const ecs::CToolSettings& tool, glm::vec2 from,
+								const std::vector<glm::vec2>& poly) {
+	if (poly.empty()) {
+		return from;
+	}
+	const float handoff = leadOutStandoffMm(tool, 1.f, 1e9f) + leadInStandoffMm(tool, 1.f, 1e9f) +
+						  std::max(0.f, tool.travelFilletMm) + 1e-3f;
+	size_t k = 0;
+	while (k + 1 < poly.size()) {
+		if (onWayTo(from, poly[k], poly[k + 1]) || glm::length(poly[k] - from) <= handoff) {
+			++k;
+			continue;
+		}
+		break;
+	}
+	return poly[k];
+}
+
+/** @brief Lead + fillet span a handover may sit beside the flown hop. */
+inline float hopHandoffMm(const ecs::CToolSettings& tool) {
+	return leadOutStandoffMm(tool, 1.f, 1e9f) + leadInStandoffMm(tool, 1.f, 1e9f) +
+		   std::max(0.f, tool.travelFilletMm) + 1.f;
+}
+
+/**
+ * @brief Is @p p on the hop already flown from @p origin to @p here?
+ * @details The climb ends a radius along the run. The detour travel still
+ * starts on that handover, and replaying it jogs back then forward — a little
+ * Z at the top of the fillet. Anything on the flown span, or within a handoff
+ * of it, has already been covered.
+ */
+inline bool hopAlreadyPassed(glm::vec2 origin, glm::vec2 here, glm::vec2 p, float besideMm) {
+	if (glm::length(p - here) <= 1e-3f) {
+		return true;
+	}
+	const glm::vec2 run = here - origin;
+	const float len = glm::length(run);
+	const float tol = std::max(1e-3f, besideMm);
+	if (len <= 1e-4f) {
+		return glm::length(p - origin) <= tol;
+	}
+	const glm::vec2 u = run / len;
+	const float along = glm::dot(p - origin, u);
+	if (along < -1e-3f || along > len + 1e-3f) {
+		return false;
+	}
+	const glm::vec2 closest = origin + u * std::clamp(along, 0.f, len);
+	return glm::length(p - closest) <= tol;
+}
+
 // ── Hop corner rounding (vertical plane) ─────────────────────────────────────
 // A hop is a rise, a run at safe Z, and a drop. Its corners live in the VERTICAL
 // plane through the hop, not in XY, so no G17 arc describes them — they are
@@ -598,6 +691,9 @@ inline int hopArcSteps(float radius, float tol) {
  * @details Climbs to a radius short of safe Z, then turns through a quarter of a
  * circle in the vertical plane so the tool leaves level, pointed at @p toward.
  * Excludes the point at @p at; the last point sits one radius along the hop.
+ *
+ * Use after a square (vertical) leave. After a smooth lead-out the tool is already
+ * level at hover — @ref climbFromHoverPoints keeps that flat tangent.
  */
 inline std::vector<glm::vec3> climbRoundedPoints(const ecs::CToolSettings& tool, glm::vec2 at,
 												 float fromZ, float safeZ, glm::vec2 toward,
@@ -623,6 +719,21 @@ inline std::vector<glm::vec3> climbRoundedPoints(const ecs::CToolSettings& tool,
 		pts.emplace_back(pxy.x, pxy.y, zc + sign * R * std::sin(a));
 	}
 	return pts;
+}
+
+/**
+ * @brief Rise from hover onto the hop after a smooth lead-out.
+ * @details Same vertical-plane quarter-circle as @ref climbRoundedPoints — the
+ * Travel Fillet shape with Smooth Leads off. The lead already left the tool
+ * level at @p fromZ; a straight rise to the fillet height then the same top
+ * rounding into @p toward keeps the corner a C, not an S. @p fromDir is unused
+ * (kept so call sites stay stable); hop compensation collapses overshoot when
+ * the hop turns, so this rise does not need an XY turn at hover.
+ */
+inline std::vector<glm::vec3> climbFromHoverPoints(const ecs::CToolSettings& tool, glm::vec2 at,
+												  float fromZ, float safeZ, glm::vec2 toward,
+												  glm::vec2 /*fromDir*/, float tol) {
+	return climbRoundedPoints(tool, at, fromZ, safeZ, toward, tol);
 }
 
 /**
@@ -750,10 +861,9 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
 /**
  * @brief Lead-out as XYZ: curve up from the climb start, then rise at the exit.
  * @details Climb start is the FIRST point; it sits leadOverlapMm before @p end.
- * The rise spends no XY beyond the corner rounding: slanting it toward the next
- * stroke makes it double back over the stroke end on the hairpin hop between
- * parallel strokes, which is the common case. Travel Fillet rounds the top of
- * the rise into the hop, in the vertical plane.
+ * Travel Fillet after the lead uses the same vertical-plane quarter circle as a
+ * square leave (@ref climbRoundedPoints), so Smooth Leads does not turn fillets
+ * into S-curves.
  * @param nextEntry Aims the rounding; without it the rise ends square at safe Z.
  * @param leadScale Hop compensation from @ref leadHopShrink.
  */
@@ -810,7 +920,8 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 		out.points.emplace_back(lift.x, lift.y, safeZ);
 		return out;
 	}
-	for (const auto& pt : climbRoundedPoints(tool, lift, hoverZ, safeZ, *nextEntry, tol)) {
+	for (const auto& pt :
+		 climbFromHoverPoints(tool, lift, hoverZ, safeZ, *nextEntry, d, tol)) {
 		out.points.push_back(pt);
 	}
 	return out;
