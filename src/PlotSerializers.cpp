@@ -163,6 +163,7 @@ bool serializePaths(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["pathStrokePaint"] = bag.pathStrokePaint;
 	j["pathZOffsets"] = bag.pathZOffsets;
 	j["pathTravel"] = bag.pathTravel;
+	j["pathLiteral"] = bag.pathLiteral;
 	j["pathFillRule"] = bag.pathFillRule;
 	return true;
 }
@@ -204,6 +205,9 @@ bool deserializePaths(entt::registry& reg, entt::entity e, const ordered_json& j
 	}
 	if (j.contains("pathTravel") && j["pathTravel"].is_array()) {
 		bag.pathTravel = j["pathTravel"].get<std::vector<uint8_t>>();
+	}
+	if (j.contains("pathLiteral") && j["pathLiteral"].is_array()) {
+		bag.pathLiteral = j["pathLiteral"].get<std::vector<uint8_t>>();
 	}
 	if (j.contains("pathFillRule") && j["pathFillRule"].is_array()) {
 		bag.pathFillRule = j["pathFillRule"].get<std::vector<uint8_t>>();
@@ -716,6 +720,7 @@ bool serializeSnippet(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["when"] = static_cast<int>(r.when);
 	j["intervalMm"] = r.intervalMm;
 	j["zoneId"] = r.zoneId;
+	j["useZonePosition"] = r.useZonePosition;
 	j["positionIndex"] = r.positionIndex;
 	j["countTravel"] = r.countTravel;
 	j["betweenStrokes"] = r.betweenStrokes;
@@ -744,6 +749,7 @@ bool deserializeSnippet(entt::registry& reg, entt::entity e, const ordered_json&
 	r.when = static_cast<ecs::InjectionWhen>(j.value("when", static_cast<int>(r.when)));
 	r.intervalMm = j.value("intervalMm", r.intervalMm);
 	r.zoneId = j.value("zoneId", r.zoneId);
+	r.useZonePosition = j.value("useZonePosition", r.useZonePosition);
 	r.positionIndex = j.value("positionIndex", r.positionIndex);
 	r.countTravel = j.value("countTravel", r.countTravel);
 	r.betweenStrokes = j.value("betweenStrokes", r.betweenStrokes);
@@ -770,8 +776,6 @@ bool serializeDocToMachine(entt::registry& reg, entt::entity e, ordered_json& j)
 	const auto& t = reg.get<ecs::CDocToMachine>(e);
 	j["originX"] = t.originX;
 	j["originY"] = t.originY;
-	j["signX"] = t.signX;
-	j["signY"] = t.signY;
 	return true;
 }
 
@@ -779,9 +783,6 @@ bool deserializeDocToMachine(entt::registry& reg, entt::entity e, const ordered_
 	ecs::CDocToMachine t;
 	t.originX = j.value("originX", t.originX);
 	t.originY = j.value("originY", t.originY);
-	t.signX = j.value("signX", t.signX);
-	t.signY = j.value("signY", t.signY);
-	t.normalize();
 	reg.emplace_or_replace<ecs::CDocToMachine>(e, t);
 	return true;
 }
@@ -1407,6 +1408,7 @@ bool serializeToolpath3D(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["showZones"] = v.showZones;
 	j["showModels"] = v.showModels;
 	j["showPaper"] = v.showPaper;
+	j["showEnvelope"] = v.showEnvelope;
 	j["lineWidth"] = v.lineWidth;
 	j["speedHeatmap"] = v.speedHeatmap;
 	return true;
@@ -1420,6 +1422,7 @@ bool deserializeToolpath3D(entt::registry& reg, entt::entity e, const ordered_js
 	v.showZones = j.value("showZones", v.showZones);
 	v.showModels = j.value("showModels", v.showModels);
 	v.showPaper = j.value("showPaper", v.showPaper);
+	v.showEnvelope = j.value("showEnvelope", v.showEnvelope);
 	v.lineWidth = j.value("lineWidth", v.lineWidth);
 	v.speedHeatmap = j.value("speedHeatmap", v.speedHeatmap);
 	reg.emplace_or_replace<ecs::CToolpath3DPreview>(e, v);

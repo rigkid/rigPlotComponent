@@ -130,6 +130,7 @@ json snippetToJson(const ecs::CSnippet& s, const ecs::CCode* code) {
 	j["when"] = static_cast<int>(s.when);
 	j["intervalMm"] = s.intervalMm;
 	j["zoneId"] = s.zoneId;
+	j["useZonePosition"] = s.useZonePosition;
 	j["positionIndex"] = s.positionIndex;
 	j["countTravel"] = s.countTravel;
 	j["betweenStrokes"] = s.betweenStrokes;
@@ -154,6 +155,7 @@ ecs::CSnippet snippetFromJson(const json& j) {
 	s.when = static_cast<ecs::InjectionWhen>(j.value("when", static_cast<int>(s.when)));
 	s.intervalMm = j.value("intervalMm", s.intervalMm);
 	s.zoneId = j.value("zoneId", s.zoneId);
+	s.useZonePosition = j.value("useZonePosition", s.useZonePosition);
 	s.positionIndex = j.value("positionIndex", s.positionIndex);
 	s.countTravel = j.value("countTravel", s.countTravel);
 	s.betweenStrokes = j.value("betweenStrokes", s.betweenStrokes);

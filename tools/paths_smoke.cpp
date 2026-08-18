@@ -255,18 +255,22 @@ int main() {
 	const size_t outFlat = rigkit::plot::previewLeadOutPath3D(curveT, cAt, cDir).points.size();
 	const bool curvesSplit = inCurved > inFlat && outCurved > outFlat;
 
-	// Center anchor sits mid-rect with (+1,+1) signs so local zero is the middle.
+	// Center anchor sits mid-rect; offsets only — axes stay +X +Y.
 	const glm::vec2 boardSize{100.f, 40.f};
 	const glm::vec2 centerOff =
 		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorCenter, boardSize);
-	const glm::vec2 centerSigns = rigkit::plot::anchorSigns(rigkit::plot::kAnchorCenter);
 	const glm::vec2 tlOff =
 		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorTopLeft, boardSize);
+	const glm::vec2 blOff =
+		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorBottomLeft, boardSize);
+	const glm::vec2 blYUp =
+		rigkit::plot::anchorOffsetMmYUp(rigkit::plot::kAnchorBottomLeft, boardSize);
 	const bool anchorsOk =
-		nearEq(centerOff.x, 50.f) && nearEq(centerOff.y, 20.f) && nearEq(centerSigns.x, 1.f) &&
-		nearEq(centerSigns.y, 1.f) && nearEq(tlOff.x, 0.f) && nearEq(tlOff.y, 0.f) &&
-		std::string(rigkit::plot::originAnchorToId(4)) == "center" &&
-		rigkit::plot::originAnchorFromId("bottomLeft") == 2;
+		nearEq(centerOff.x, 50.f) && nearEq(centerOff.y, 20.f) && nearEq(tlOff.x, 0.f) &&
+		nearEq(tlOff.y, 0.f) && nearEq(blOff.x, 0.f) && nearEq(blOff.y, 40.f) &&
+		nearEq(blYUp.x, 0.f) && nearEq(blYUp.y, 0.f) &&
+		std::string(rigkit::plot::originAnchorToId(rigkit::plot::kAnchorCenter)) == "center" &&
+		rigkit::plot::originAnchorFromId("bottomLeft") == rigkit::plot::kAnchorBottomLeft;
 
 	std::printf("paths_smoke samples=%zu off=[%.2f,%.2f] leads=[%.2f,%.2f] overlap=[%.2f,%.2f] "
 				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d depthok=%d "

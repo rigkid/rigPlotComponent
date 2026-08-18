@@ -73,20 +73,14 @@ struct CMachineZone {
 		return glm::vec2{x, y} + plot::anchorOffsetMm(originAnchor, {w, h});
 	}
 
-	glm::vec2 axisSigns() const {
-		return plot::anchorSigns(originAnchor);
-	}
-
+	/** @brief Machine mm → zone-local mm (axes stay +X +Y). */
 	glm::vec2 toLocal(const glm::vec2& machineMm) const {
-		const glm::vec2 o = originMm();
-		const glm::vec2 s = axisSigns();
-		return {(machineMm.x - o.x) * s.x, (machineMm.y - o.y) * s.y};
+		return machineMm - originMm();
 	}
 
+	/** @brief Zone-local mm → machine mm. */
 	glm::vec2 fromLocal(const glm::vec2& localMm) const {
-		const glm::vec2 o = originMm();
-		const glm::vec2 s = axisSigns();
-		return {o.x + s.x * localMm.x, o.y + s.y * localMm.y};
+		return originMm() + localMm;
 	}
 
 	CArtboard toArtboard() const {

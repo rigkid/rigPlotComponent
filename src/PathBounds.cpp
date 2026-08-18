@@ -148,7 +148,6 @@ std::string machineEnvelopeWarning(const PathBounds& docBounds, const MachinePre
 		return {};
 	}
 	MachinePrefs p = prefs;
-	p.syncAxesFromCorner();
 	const glm::vec2 c00 = p.documentToMachine({docBounds.minX, docBounds.minY});
 	const glm::vec2 c10 = p.documentToMachine({docBounds.maxX, docBounds.minY});
 	const glm::vec2 c01 = p.documentToMachine({docBounds.minX, docBounds.maxY});

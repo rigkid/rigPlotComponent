@@ -23,7 +23,7 @@ struct CArtboard {
 	int sortOrder = 0;
 	glm::vec2 pos{0.f, 0.f};	  ///< mm (document or machine space per role)
 	glm::vec2 size{210.f, 297.f}; ///< mm W/H
-	int originAnchor = 0;		  ///< 0 TL, 1 TR, 2 BL, 3 BR, 4 center
+	int originAnchor = 0;		  ///< 3×3 face cell — see OriginAnchor.h
 	DocEdgeInsets margins{10.f, 10.f, 10.f, 10.f};
 	glm::vec4 color{1.f, 1.f, 1.f, 0.35f};
 	bool visible = true;
@@ -36,23 +36,14 @@ struct CArtboard {
 		return pos + plot::anchorOffsetMm(originAnchor, size);
 	}
 
-	/** @brief Axis signs so local X/Y grow into the board (Y-down space). */
-	glm::vec2 axisSigns() const {
-		return plot::anchorSigns(originAnchor);
-	}
-
-	/** @brief World/machine mm → board-local mm. */
+	/** @brief World/machine mm → board-local mm (axes stay +X +Y). */
 	glm::vec2 toLocal(const glm::vec2& worldMm) const {
-		const glm::vec2 o = originMm();
-		const glm::vec2 s = axisSigns();
-		return {(worldMm.x - o.x) * s.x, (worldMm.y - o.y) * s.y};
+		return worldMm - originMm();
 	}
 
 	/** @brief Board-local mm → world/machine mm. */
 	glm::vec2 fromLocal(const glm::vec2& localMm) const {
-		const glm::vec2 o = originMm();
-		const glm::vec2 s = axisSigns();
-		return {o.x + s.x * localMm.x, o.y + s.y * localMm.y};
+		return originMm() + localMm;
 	}
 
 	std::vector<sProp> GetProperties() {

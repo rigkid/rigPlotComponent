@@ -29,6 +29,10 @@ struct CPaths {
 	std::vector<std::vector<float>> pathZOffsets;
 	/// 1 = pen-up travel only (injections / reposition); empty = all draw strokes.
 	std::vector<uint8_t> pathTravel;
+	/// 1 = follow authored XYZ (snippet G-code preview). No Smooth Leads / hop
+	/// fillets — export dumps that body verbatim, so preview must not invent
+	/// approach curves around it.
+	std::vector<uint8_t> pathLiteral;
 	/// Hop fillet (mm) into this travel (climb off the previous stroke). Missing
 	/// or negative = use tool Travel Fillet; 0 = square; > 0 = that radius.
 	std::vector<float> pathFilletOutMm;
@@ -40,6 +44,9 @@ struct CPaths {
 	bool empty() const { return paths.empty(); }
 	bool isTravel(size_t i) const {
 		return i < pathTravel.size() && pathTravel[i] != 0;
+	}
+	bool isLiteral(size_t i) const {
+		return i < pathLiteral.size() && pathLiteral[i] != 0;
 	}
 	bool isFilled(size_t i) const {
 		return i < pathFilled.size() && pathFilled[i] != 0;
@@ -88,6 +95,7 @@ struct CPaths {
 		pathStrokePaint.clear();
 		pathZOffsets.clear();
 		pathTravel.clear();
+		pathLiteral.clear();
 		pathFilletOutMm.clear();
 		pathFilletInMm.clear();
 		pathFillRule.clear();

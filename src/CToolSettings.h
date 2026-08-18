@@ -75,7 +75,7 @@ struct CToolSettings {
 	/// Fillet radius (mm) where a hop turns between vertical and level: the top
 	/// of the rise off a stroke and the top of the drop into the next. The
 	/// corner lies in the VERTICAL plane through the hop, so it is chorded G1
-	/// rather than a G17 arc, and hops carry a feed rate whenever this is set.
+	/// rather than a G17 arc. Level clearance XY stays G0 unless No Rapid.
 	/// Shrinks to whatever the rise and the hop can host. Zero climbs square.
 	float travelFilletMm = 0.f;
 

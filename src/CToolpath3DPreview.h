@@ -18,6 +18,7 @@ struct CToolpath3DPreview {
 	bool showZones = true;
 	bool showModels = true;
 	bool showPaper = true;
+	bool showEnvelope = true;
 
 	/// Toolpath line thickness in pixels. GL line width is capped by the driver
 	/// (hairline only on many core / GLES parts), so views clamp to what it reports.
@@ -32,8 +33,9 @@ struct CToolpath3DPreview {
 				{3, "Show Zones", EPT_BOOL, &showZones},
 				{4, "Show Models", EPT_BOOL, &showModels},
 				{5, "Show Paper", EPT_BOOL, &showPaper},
-				{6, "Line Width", EPT_FLOAT, &lineWidth},
-				{7, "Speed Heatmap", EPT_BOOL, &speedHeatmap}};
+				{6, "Show Envelope", EPT_BOOL, &showEnvelope},
+				{7, "Line Width", EPT_FLOAT, &lineWidth},
+				{8, "Speed Heatmap", EPT_BOOL, &speedHeatmap}};
 	}
 };
 

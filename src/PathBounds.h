@@ -49,7 +49,7 @@ std::string machineEnvelopeWarning(const PathBounds& docBounds, const MachinePre
 
 /**
  * @brief Soft check: tool up / down Z against the machine envelope Z span.
- * @details Emitted Z is machine Z (Invert +Z is not applied by the emitter).
+ * @details Emitted Z is authored tool / machine Z (no axis invert on export).
  * Lead curves never rise above toolUpZ, so the job Z span is just
  * [min(toolDownZ, toolUpZ), max(toolDownZ, toolUpZ)].
  * @return Empty string when inside; otherwise a warning.

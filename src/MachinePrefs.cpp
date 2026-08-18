@@ -45,7 +45,6 @@ bool MachinePrefs::load(const std::string& jsonPath, bool jsonPathIsAbsolute) {
 	std::ifstream in(path);
 	if (!in) {
 		spdlog::info("[MachinePrefs] no file at '{}' — using defaults", path);
-		syncAxesFromCorner();
 		return false;
 	}
 	try {
@@ -70,12 +69,10 @@ bool MachinePrefs::load(const std::string& jsonPath, bool jsonPathIsAbsolute) {
 		if (serialDevicePath.empty()) {
 			serialDevicePath = "stub";
 		}
-		syncAxesFromCorner();
 		spdlog::info("[MachinePrefs] loaded '{}'", path);
 		return true;
 	} catch (const std::exception& ex) {
 		spdlog::warn("[MachinePrefs] load failed '{}': {}", path, ex.what());
-		syncAxesFromCorner();
 		return false;
 	}
 }
@@ -87,16 +84,11 @@ bool MachinePrefs::save(const std::string& jsonPath, bool jsonPathIsAbsolute) co
 		if (p.has_parent_path()) {
 			std::filesystem::create_directories(p.parent_path());
 		}
-		MachinePrefs copy = *this;
-		copy.syncAxesFromCorner();
 		json j;
-		machineSettingsToJson(machineSettingsFromPrefs(copy), j);
-		// Host file also keeps the legacy `name` key and full axes block.
-		j["name"] = copy.name;
-		j["axes"] = {
-			{"signX", copy.axes.signX}, {"signY", copy.axes.signY}, {"signZ", copy.axes.signZ}};
-		j["serialDevicePath"] = copy.serialDevicePath;
-		j["baudRate"] = copy.baudRate;
+		machineSettingsToJson(machineSettingsFromPrefs(*this), j);
+		j["name"] = name;
+		j["serialDevicePath"] = serialDevicePath;
+		j["baudRate"] = baudRate;
 		std::ofstream out(path);
 		if (!out) {
 			spdlog::error("[MachinePrefs] cannot write '{}'", path);

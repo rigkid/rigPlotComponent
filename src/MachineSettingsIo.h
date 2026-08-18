@@ -18,7 +18,8 @@ ecs::CMachineSettings machineSettingsFromPrefs(const MachinePrefs& prefs);
 
 /**
  * @brief Apply document snapshot into host prefs.
- * @details Keeps @p prefs.serialDevicePath and baudRate. Syncs XY axes from corner.
+ * @details Keeps @p prefs.serialDevicePath and baudRate. Copies envelope and
+ * artwork origin (offset + cuboid cell) — no axis signs.
  */
 void applyMachineSettingsToPrefs(const ecs::CMachineSettings& m, MachinePrefs& prefs);
 

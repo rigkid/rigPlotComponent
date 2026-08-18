@@ -25,6 +25,9 @@ struct CSnippet {
 	InjectionWhen when = InjectionWhen::Interval;
 	float intervalMm = 500.f;
 	std::string zoneId;
+	/// Land on a ZonePosition instead of the zone origin (local 0).
+	bool useZonePosition = false;
+	/// ZonePosition to land on when `useZonePosition` is set.
 	int positionIndex = 0;
 	bool countTravel = false;
 	bool betweenStrokes = false;
