@@ -30,8 +30,8 @@ inline constexpr const char* kOriginAnchorLabels[kOriginAnchorCount] = {
 	"Middle Right", "Bottom Left", "Bottom Center", "Bottom Right"};
 
 inline constexpr const char* kOriginAnchorIds[kOriginAnchorCount] = {
-	"topLeft",	   "topCenter",	  "topRight",	 "middleLeft",	 "center",
-	"middleRight", "bottomLeft", "bottomCenter", "bottomRight"};
+	"top-left",	   "top-center",	  "top-right",	 "middle-left",	 "center",
+	"middle-right", "bottom-left", "bottom-center", "bottom-right"};
 
 /// Z slice of the cuboid — RigWorks `rig.spatial.anchor.height`.
 inline constexpr int kAnchorHeightMin = 0;
@@ -78,7 +78,7 @@ inline glm::vec2 anchorOffsetMm(int anchor, const glm::vec2& size) {
 
 /**
  * @brief Face-cell offset on a Y-up rect (machine envelope, bed).
- * @details Visual `bottomLeft` is (minX, minY); `topLeft` is (minX, maxY).
+ * @details Visual `bottom-left` is (minX, minY); `top-left` is (minX, maxY).
  */
 inline glm::vec2 anchorOffsetMmYUp(int anchor, const glm::vec2& size) {
 	const glm::vec2 d = anchorOffsetMm(anchor, size);
@@ -98,7 +98,7 @@ inline float anchorOffsetZ(int height, float minZ, float maxZ) {
 	}
 }
 
-/** @brief Wire id for @p anchor, or "topLeft" when out of range. */
+/** @brief Wire id for @p anchor, or "top-left" when out of range. */
 inline const char* originAnchorToId(int anchor) {
 	if (anchor >= 0 && anchor < kOriginAnchorCount) {
 		return kOriginAnchorIds[anchor];
@@ -107,7 +107,7 @@ inline const char* originAnchorToId(int anchor) {
 }
 
 /**
- * @brief Parse a wire id; unknown strings become topLeft.
+ * @brief Parse a wire id; unknown strings become top-left.
  * @details Also accepts the retired 5-value order names (same strings).
  */
 inline int originAnchorFromId(const std::string& id) {

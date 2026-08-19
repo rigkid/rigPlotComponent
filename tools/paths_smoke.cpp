@@ -270,7 +270,7 @@ int main() {
 		nearEq(tlOff.y, 0.f) && nearEq(blOff.x, 0.f) && nearEq(blOff.y, 40.f) &&
 		nearEq(blYUp.x, 0.f) && nearEq(blYUp.y, 0.f) &&
 		std::string(rigkit::plot::originAnchorToId(rigkit::plot::kAnchorCenter)) == "center" &&
-		rigkit::plot::originAnchorFromId("bottomLeft") == rigkit::plot::kAnchorBottomLeft;
+		rigkit::plot::originAnchorFromId("bottom-left") == rigkit::plot::kAnchorBottomLeft;
 
 	std::printf("paths_smoke samples=%zu off=[%.2f,%.2f] leads=[%.2f,%.2f] overlap=[%.2f,%.2f] "
 				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d depthok=%d "
