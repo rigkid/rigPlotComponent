@@ -5,6 +5,7 @@
 #include <vector>
 #include "CPaintLibrary.h"
 #include "CPath.h"
+#include "CPath3d.h"
 
 namespace rigkit {
 namespace ecs {
@@ -33,6 +34,10 @@ struct CPaths {
 	/// fillets — export dumps that body verbatim, so preview must not invent
 	/// approach curves around it.
 	std::vector<uint8_t> pathLiteral;
+	/// True 3-space commands for a path. Empty inner / missing slot = planar
+	/// `paths[i]` (artwork). Snippet preview writes here so G1 XY and G1 Z stay
+	/// separate segments; Z is absolute machine mm, not a toolDownZ offset.
+	std::vector<CPath3d> path3d;
 	/// Hop fillet (mm) into this travel (climb off the previous stroke). Missing
 	/// or negative = use tool Travel Fillet; 0 = square; > 0 = that radius.
 	std::vector<float> pathFilletOutMm;
@@ -48,6 +53,9 @@ struct CPaths {
 	bool isLiteral(size_t i) const {
 		return i < pathLiteral.size() && pathLiteral[i] != 0;
 	}
+	bool hasPath3d(size_t i) const {
+		return i < path3d.size() && path3d[i].commands.size() >= 2;
+	}
 	bool isFilled(size_t i) const {
 		return i < pathFilled.size() && pathFilled[i] != 0;
 	}
@@ -55,7 +63,7 @@ struct CPaths {
 		if (i < pathStroked.size()) {
 			return pathStroked[i] != 0;
 		}
-		// Legacy bags: stroke when not filled (or always when neither array set).
+		// Unset pathStroked: stroke when not filled (or always when neither array set).
 		return pathFilled.empty() || !isFilled(i);
 	}
 	float strokeWidth(size_t i, float fallback = 1.f) const {
@@ -96,6 +104,7 @@ struct CPaths {
 		pathZOffsets.clear();
 		pathTravel.clear();
 		pathLiteral.clear();
+		path3d.clear();
 		pathFilletOutMm.clear();
 		pathFilletInMm.clear();
 		pathFillRule.clear();

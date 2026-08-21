@@ -2,6 +2,8 @@
 
 #include <string>
 #include <vector>
+#include "DocEdgeInsets.h"
+#include "OriginAnchor.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
@@ -19,11 +21,23 @@ struct ZonePosition {
  * @brief Machine-fixture extras on an artboard (dip / wipe / dish).
  * @details Pair with `CArtboard` on the same entity. Presence of this component
  * is what makes a board a fixture rather than a page. A workzone id lives on
- * `CArtboard::id`.
+ * `CArtboard::id`. `margins` are six face insets (safe volume) inside the
+ * outer envelope — same channels as RigWorks page margins.
  */
 struct CArtboardFixture {
+	float zMin = 0.f;   ///< Floor of the volume (machine Z)
 	float height = 0.f; ///< Z extent mm; 0 → Toolpath3D falls back to tool-up Z
+	/// RigWorks `rig.spatial.anchor.height` cell over [zMin, zMin+height] — the
+	/// Z the tool arrives at on a snippet detour. Max (fixture top) by default;
+	/// height 0 keeps the travel Z (no arrival move).
+	int originHeight = plot::kAnchorHeightMax;
+	BoxInsets margins{5.f, 5.f, 5.f, 5.f, 0.f, 0.f};
 	std::vector<ZonePosition> positions;
+
+	/** @brief Z of local 0 (machine mm) — the anchor height cell over [zMin, zMin+height]. */
+	float originZ() const {
+		return plot::anchorOffsetZ(originHeight, zMin, zMin + height);
+	}
 
 	std::string modelPath;
 	bool modelVisible = true;
@@ -37,10 +51,13 @@ struct CArtboardFixture {
 	float modelRotZ = 0.f;
 
 	std::vector<sProp> GetProperties() {
-		return {{0, "Height (Z)", EPT_FLOAT, &height},
-				{1, "Model Path", EPT_STRING, &modelPath},
-				{2, "Model Visible", EPT_BOOL, &modelVisible},
-				{3, "Model Scale", EPT_FLOAT, &modelScale}};
+		return {{0, "Min Z", EPT_FLOAT, &zMin},
+				{1, "Height (Z)", EPT_FLOAT, &height},
+				{2, "Origin Height", EPT_INT, &originHeight, plot::kOriginAnchorHeightLabels,
+				 plot::kOriginAnchorHeightCount},
+				{3, "Model Path", EPT_STRING, &modelPath},
+				{4, "Model Visible", EPT_BOOL, &modelVisible},
+				{5, "Model Scale", EPT_FLOAT, &modelScale}};
 	}
 };
 

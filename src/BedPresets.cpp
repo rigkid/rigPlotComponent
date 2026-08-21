@@ -3,11 +3,12 @@
 #include <filesystem>
 #include <fstream>
 #include <spdlog/spdlog.h>
-#include "ArtboardSync.h"
+#include "CArtboard.h"
+#include "CArtboardFixture.h"
 #include "CBed.h"
 #include "CCode.h"
-#include "CMachineZone.h"
 #include "CSnippet.h"
+#include "Workzone.h"
 #include "OriginAnchor.h"
 #include "core/TypeJson.h"
 #include "core/json.h"
@@ -30,38 +31,45 @@ std::string sanitizePresetStem(std::string name) {
 	return name.empty() ? "Bed" : name;
 }
 
-json zoneToJson(const ecs::CMachineZone& z) {
+json zoneToJson(const ecs::CArtboard& a, const ecs::CArtboardFixture& f) {
 	json j;
-	j["sortOrder"] = z.sortOrder;
-	j["zoneId"] = z.zoneId;
-	j["name"] = z.name;
-	j["x"] = z.x;
-	j["y"] = z.y;
-	j["w"] = z.w;
-	j["h"] = z.h;
-	j["height"] = z.height;
-	j["originAnchor"] = originAnchorToId(z.originAnchor);
+	j["sortOrder"] = a.sortOrder;
+	j["zoneId"] = a.id;
+	if (!a.parentId.empty()) {
+		j["parentId"] = a.parentId;
+	}
+	j["name"] = a.name;
+	j["x"] = a.pos.x;
+	j["y"] = a.pos.y;
+	j["w"] = a.size.x;
+	j["h"] = a.size.y;
+	j["zMin"] = f.zMin;
+	j["height"] = f.height;
+	j["originAnchor"] = originAnchorToId(a.originAnchor);
+	j["originHeight"] = originAnchorHeightToId(f.originHeight);
 	j["machineMm"] = true;
-	j["margins"] = json{{"left", z.margins.left},
-						{"right", z.margins.right},
-						{"top", z.margins.top},
-						{"bottom", z.margins.bottom}};
-	j["showGrid"] = z.showGrid;
-	j["showMargins"] = z.showMargins;
-	j["gridStepMm"] = z.gridStepMm;
-	j["color"] = json::array({z.color.r, z.color.g, z.color.b, z.color.a});
-	j["modelPath"] = z.modelPath;
-	j["modelVisible"] = z.modelVisible;
-	j["modelFitToZone"] = z.modelFitToZone;
-	j["modelScale"] = z.modelScale;
-	j["modelOffsetX"] = z.modelOffsetX;
-	j["modelOffsetY"] = z.modelOffsetY;
-	j["modelOffsetZ"] = z.modelOffsetZ;
-	j["modelRotX"] = z.modelRotX;
-	j["modelRotY"] = z.modelRotY;
-	j["modelRotZ"] = z.modelRotZ;
+	j["margins"] = json{{"left", f.margins.left},
+						{"right", f.margins.right},
+						{"top", f.margins.top},
+						{"bottom", f.margins.bottom},
+						{"floor", f.margins.floor},
+						{"ceiling", f.margins.ceiling}};
+	j["showGrid"] = a.showGrid;
+	j["showMargins"] = a.showMargins;
+	j["gridStepMm"] = a.gridStepMm;
+	j["color"] = json::array({a.color.r, a.color.g, a.color.b, a.color.a});
+	j["modelPath"] = f.modelPath;
+	j["modelVisible"] = f.modelVisible;
+	j["modelFitToZone"] = f.modelFitToZone;
+	j["modelScale"] = f.modelScale;
+	j["modelOffsetX"] = f.modelOffsetX;
+	j["modelOffsetY"] = f.modelOffsetY;
+	j["modelOffsetZ"] = f.modelOffsetZ;
+	j["modelRotX"] = f.modelRotX;
+	j["modelRotY"] = f.modelRotY;
+	j["modelRotZ"] = f.modelRotZ;
 	json positions = json::array();
-	for (const auto& pos : z.positions) {
+	for (const auto& pos : f.positions) {
 		positions.push_back({{"x", pos.x},
 							 {"y", pos.y},
 							 {"positionIndex", pos.positionIndex},
@@ -71,42 +79,53 @@ json zoneToJson(const ecs::CMachineZone& z) {
 	return j;
 }
 
-ecs::CMachineZone zoneFromJson(const json& j) {
-	ecs::CMachineZone z;
-	z.sortOrder = j.value("sortOrder", z.sortOrder);
-	z.zoneId = j.value("zoneId", z.zoneId);
-	z.name = j.value("name", z.name);
-	z.x = j.value("x", z.x);
-	z.y = j.value("y", z.y);
-	z.w = j.value("w", z.w);
-	z.h = j.value("h", z.h);
-	z.height = j.value("height", z.height);
+WorkzoneSnap zoneFromJson(const json& j) {
+	WorkzoneSnap z;
+	auto& a = z.board;
+	auto& f = z.fixture;
+	a.sortOrder = j.value("sortOrder", a.sortOrder);
+	a.id = j.value("zoneId", a.id);
+	a.parentId = j.value("parentId", a.parentId);
+	a.name = j.value("name", a.name);
+	a.pos.x = j.value("x", a.pos.x);
+	a.pos.y = j.value("y", a.pos.y);
+	a.size.x = j.value("w", a.size.x);
+	a.size.y = j.value("h", a.size.y);
+	f.zMin = j.value("zMin", f.zMin);
+	f.height = j.value("height", f.height);
 	if (j.contains("originAnchor") && j["originAnchor"].is_string()) {
-		z.originAnchor = originAnchorFromId(j["originAnchor"].get<std::string>());
+		a.originAnchor = originAnchorFromId(j["originAnchor"].get<std::string>());
+	}
+	if (j.contains("originHeight") && j["originHeight"].is_string()) {
+		f.originHeight = originAnchorHeightFromId(j["originHeight"].get<std::string>());
 	}
 	if (j.contains("margins") && j["margins"].is_object()) {
 		const auto& m = j["margins"];
-		z.margins.left = m.value("left", z.margins.left);
-		z.margins.right = m.value("right", z.margins.right);
-		z.margins.top = m.value("top", z.margins.top);
-		z.margins.bottom = m.value("bottom", z.margins.bottom);
+		f.margins.left = m.value("left", f.margins.left);
+		f.margins.right = m.value("right", f.margins.right);
+		f.margins.top = m.value("top", f.margins.top);
+		f.margins.bottom = m.value("bottom", f.margins.bottom);
+		f.margins.floor = m.value("floor", m.value("min", f.margins.floor));
+		f.margins.ceiling = m.value("ceiling", m.value("max", f.margins.ceiling));
+	} else {
+		f.margins.setUniformXy(5.f);
 	}
-	z.showGrid = j.value("showGrid", z.showGrid);
-	z.showMargins = j.value("showMargins", z.showMargins);
-	z.gridStepMm = j.value("gridStepMm", z.gridStepMm);
+	a.showGrid = j.value("showGrid", a.showGrid);
+	a.showMargins = j.value("showMargins", a.showMargins);
+	a.gridStepMm = j.value("gridStepMm", a.gridStepMm);
 	if (j.contains("color")) {
-		z.color = colorFromJson(j["color"], z.color);
+		a.color = colorFromJson(j["color"], a.color);
 	}
-	z.modelPath = j.value("modelPath", z.modelPath);
-	z.modelVisible = j.value("modelVisible", z.modelVisible);
-	z.modelFitToZone = j.value("modelFitToZone", z.modelFitToZone);
-	z.modelScale = j.value("modelScale", z.modelScale);
-	z.modelOffsetX = j.value("modelOffsetX", z.modelOffsetX);
-	z.modelOffsetY = j.value("modelOffsetY", z.modelOffsetY);
-	z.modelOffsetZ = j.value("modelOffsetZ", z.modelOffsetZ);
-	z.modelRotX = j.value("modelRotX", z.modelRotX);
-	z.modelRotY = j.value("modelRotY", z.modelRotY);
-	z.modelRotZ = j.value("modelRotZ", z.modelRotZ);
+	f.modelPath = j.value("modelPath", f.modelPath);
+	f.modelVisible = j.value("modelVisible", f.modelVisible);
+	f.modelFitToZone = j.value("modelFitToZone", f.modelFitToZone);
+	f.modelScale = j.value("modelScale", f.modelScale);
+	f.modelOffsetX = j.value("modelOffsetX", f.modelOffsetX);
+	f.modelOffsetY = j.value("modelOffsetY", f.modelOffsetY);
+	f.modelOffsetZ = j.value("modelOffsetZ", f.modelOffsetZ);
+	f.modelRotX = j.value("modelRotX", f.modelRotX);
+	f.modelRotY = j.value("modelRotY", f.modelRotY);
+	f.modelRotZ = j.value("modelRotZ", f.modelRotZ);
 	if (j.contains("positions") && j["positions"].is_array()) {
 		for (const auto& jp : j["positions"]) {
 			ecs::ZonePosition pos;
@@ -114,7 +133,7 @@ ecs::CMachineZone zoneFromJson(const json& j) {
 			pos.y = jp.value("y", 0.f);
 			pos.positionIndex = jp.value("positionIndex", 0);
 			pos.label = jp.value("label", std::string{});
-			z.positions.push_back(std::move(pos));
+			f.positions.push_back(std::move(pos));
 		}
 	}
 	return z;
@@ -180,7 +199,7 @@ void applySnippetCodeFromJson(MEcs& ecs, entt::entity e, const ecs::CSnippet& s,
 
 void clearBedEntities(MEcs& ecs) {
 	std::vector<entt::entity> doomed;
-	for (auto e : ecs.view<ecs::CMachineZone>()) {
+	for (auto e : ecs.view<ecs::CArtboard, ecs::CArtboardFixture>()) {
 		doomed.push_back(e);
 	}
 	for (auto e : ecs.view<ecs::CSnippet>()) {
@@ -198,6 +217,95 @@ entt::entity ensureBedEntity(MEcs& ecs) {
 	auto e = ecs.createEntity("bed");
 	ecs.addComponent<ecs::CBed>(e, ecs::CBed{});
 	return e;
+}
+
+json bedToJson(MEcs& ecs, const std::string& name) {
+	json root;
+	root["name"] = name;
+	json zones = json::array();
+	for (auto e : ecs.view<ecs::CArtboard, ecs::CArtboardFixture>()) {
+		zones.push_back(zoneToJson(ecs.getComponent<ecs::CArtboard>(e),
+								  ecs.getComponent<ecs::CArtboardFixture>(e)));
+	}
+	root["zones"] = std::move(zones);
+	json snippets = json::array();
+	for (auto e : ecs.view<ecs::CSnippet>()) {
+		const auto& rule = ecs.getComponent<ecs::CSnippet>(e);
+		const ecs::CCode* code =
+			ecs.hasComponent<ecs::CCode>(e) ? &ecs.getComponent<ecs::CCode>(e) : nullptr;
+		snippets.push_back(snippetToJson(rule, code));
+	}
+	root["snippets"] = std::move(snippets);
+	return root;
+}
+
+bool writeBedFile(const json& root, const std::string& path) {
+	std::error_code ec;
+	std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+	std::ofstream out(path);
+	if (!out) {
+		spdlog::error("[BedPresets] failed to write '{}'", path);
+		return false;
+	}
+	out << root.dump(2);
+	spdlog::info("[BedPresets] saved '{}'", path);
+	return true;
+}
+
+bool applyBedJson(MEcs& ecs, const json& root, const std::string& path) {
+	clearBedEntities(ecs);
+	if (root.contains("zones") && root["zones"].is_array()) {
+		int i = 0;
+		for (const auto& jz : root["zones"]) {
+			auto e = ecs.createEntity("workzone-" + std::to_string(i++));
+			writeWorkzone(ecs, e, zoneFromJson(jz));
+		}
+	}
+	ensureRootEnvelope(ecs);
+	{
+		const std::string rootId = resolveWorkspaceId(ecs, kLegacyWorkspaceId);
+		for (auto e : ecs.view<ecs::CArtboard, ecs::CArtboardFixture>()) {
+			auto& board = ecs.getComponent<ecs::CArtboard>(e);
+			if (board.parentId != kLegacyWorkspaceId || board.parentId == rootId) {
+				continue;
+			}
+			board.parentId = rootId;
+		}
+	}
+	if (root.contains("snippets") && root["snippets"].is_array()) {
+		int i = 0;
+		for (const auto& js : root["snippets"]) {
+			auto e = ecs.createEntity("snippet-" + std::to_string(i++));
+			ecs::CSnippet snip = snippetFromJson(js);
+			ecs.addComponent<ecs::CSnippet>(e, snip);
+			applySnippetCodeFromJson(ecs, e, snip, js);
+		}
+	}
+	spdlog::info("[BedPresets] loaded '{}'", path);
+	return true;
+}
+
+bool readBedFile(MEcs& ecs, const std::string& path) {
+	std::ifstream in(path);
+	if (!in) {
+		return false;
+	}
+	json root;
+	try {
+		in >> root;
+	} catch (const std::exception& ex) {
+		spdlog::error("[BedPresets] parse '{}': {}", path, ex.what());
+		return false;
+	}
+	return applyBedJson(ecs, root, path);
+}
+
+std::string sessionFileOs() {
+	return AppPaths::joinPath(AppPaths::getOsConfigDir(), "last-bed.json");
+}
+
+std::string sessionFileSettings() {
+	return AppPaths::joinPath(AppPaths::getUserDataDir(), "settings/last-bed.json");
 }
 
 } // namespace
@@ -228,75 +336,38 @@ std::vector<std::string> BedPresets::listPresetNames() {
 
 bool BedPresets::savePreset(MEcs& ecs, const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
-	const auto dir = presetsDirectory();
-	std::error_code ec;
-	std::filesystem::create_directories(dir, ec);
-	json root;
-	root["name"] = stem;
-	json zones = json::array();
-	for (auto e : ecs.view<ecs::CMachineZone>()) {
-		zones.push_back(zoneToJson(ecs.getComponent<ecs::CMachineZone>(e)));
-	}
-	root["zones"] = std::move(zones);
-	json snippets = json::array();
-	for (auto e : ecs.view<ecs::CSnippet>()) {
-		const auto& rule = ecs.getComponent<ecs::CSnippet>(e);
-		const ecs::CCode* code =
-			ecs.hasComponent<ecs::CCode>(e) ? &ecs.getComponent<ecs::CCode>(e) : nullptr;
-		snippets.push_back(snippetToJson(rule, code));
-	}
-	root["snippets"] = std::move(snippets);
-
-	const std::string path = AppPaths::joinPath(dir, stem + ".json");
-	std::ofstream out(path);
-	if (!out) {
-		spdlog::error("[BedPresets] failed to write '{}'", path);
+	const std::string path = AppPaths::joinPath(presetsDirectory(), stem + ".json");
+	if (!writeBedFile(bedToJson(ecs, stem), path)) {
 		return false;
 	}
-	out << root.dump(2);
-	auto bed = ensureBedEntity(ecs);
-	ecs.getComponent<ecs::CBed>(bed).presetName = stem;
-	spdlog::info("[BedPresets] saved '{}'", path);
+	ecs.getComponent<ecs::CBed>(ensureBedEntity(ecs)).presetName = stem;
+	(void)saveSession(ecs);
 	return true;
 }
 
 bool BedPresets::loadPreset(MEcs& ecs, const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
 	const std::string path = AppPaths::joinPath(presetsDirectory(), stem + ".json");
-	std::ifstream in(path);
-	if (!in) {
+	if (!readBedFile(ecs, path)) {
 		spdlog::warn("[BedPresets] missing '{}'", path);
 		return false;
 	}
-	json root;
-	try {
-		in >> root;
-	} catch (const std::exception& ex) {
-		spdlog::error("[BedPresets] parse '{}': {}", path, ex.what());
-		return false;
-	}
-
-	clearBedEntities(ecs);
-	if (root.contains("zones") && root["zones"].is_array()) {
-		int i = 0;
-		for (const auto& jz : root["zones"]) {
-			auto e = ecs.createEntity("workzone-" + std::to_string(i++));
-			syncZoneComponents(ecs.registry(), e, zoneFromJson(jz));
-		}
-	}
-	if (root.contains("snippets") && root["snippets"].is_array()) {
-		int i = 0;
-		for (const auto& js : root["snippets"]) {
-			auto e = ecs.createEntity("snippet-" + std::to_string(i++));
-			ecs::CSnippet snip = snippetFromJson(js);
-			ecs.addComponent<ecs::CSnippet>(e, snip);
-			applySnippetCodeFromJson(ecs, e, snip, js);
-		}
-	}
-	auto bed = ensureBedEntity(ecs);
-	ecs.getComponent<ecs::CBed>(bed).presetName = stem;
-	spdlog::info("[BedPresets] loaded '{}'", path);
+	ecs.getComponent<ecs::CBed>(ensureBedEntity(ecs)).presetName = stem;
 	return true;
+}
+
+bool BedPresets::saveSession(MEcs& ecs) {
+	const json root = bedToJson(ecs, "Last");
+	const bool os = writeBedFile(root, sessionFileOs());
+	const bool settings = writeBedFile(root, sessionFileSettings());
+	return os || settings;
+}
+
+bool BedPresets::loadSession(MEcs& ecs) {
+	if (readBedFile(ecs, sessionFileOs())) {
+		return true;
+	}
+	return readBedFile(ecs, sessionFileSettings());
 }
 
 bool BedPresets::deletePreset(const std::string& presetName) {

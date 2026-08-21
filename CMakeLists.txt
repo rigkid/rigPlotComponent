@@ -35,6 +35,9 @@ add_library(${PACK_NAME} STATIC
 	src/PathArcs.h
 	src/PathBounds.cpp
 	src/PathBounds.h
+	src/Envelope.h
+	src/Workzone.cpp
+	src/Workzone.h
 	src/MachinePrefs.cpp
 	src/MachinePrefs.h
 	src/BedPresets.cpp

@@ -1,0 +1,135 @@
+#pragma once
+
+/**
+ * @file Workzone.h
+ * @brief Workzone queries over `CArtboard` + `CArtboardFixture`.
+ * @details A workzone is an artboard that also has a fixture. Roots have no
+ * parent. Page artboards (bleed/slug, no fixture) are not workzones.
+ */
+
+#include <string>
+#include <vector>
+#include "CArtboard.h"
+#include "CArtboardFixture.h"
+#include "CPlotDoc.h"
+#include "Envelope.h"
+#include "ecs/MEcs.h"
+
+namespace rigkit {
+namespace plot {
+
+/** @brief Reserved id — resolve to the first root, then persist the real id. */
+inline constexpr const char* kLegacyWorkspaceId = "machine";
+
+/** @brief True when the entity has both artboard and fixture. */
+inline bool isWorkzone(const MEcs& ecs, entt::entity e) {
+	return e != entt::null && ecs.registry().all_of<ecs::CArtboard>(e) &&
+		   ecs.registry().all_of<ecs::CArtboardFixture>(e);
+}
+
+/** @brief Snapshot of one workzone's two components. */
+struct WorkzoneSnap {
+	ecs::CArtboard board;
+	ecs::CArtboardFixture fixture;
+};
+
+inline WorkzoneSnap captureWorkzone(const MEcs& ecs, entt::entity e) {
+	return {ecs.registry().get<ecs::CArtboard>(e), ecs.registry().get<ecs::CArtboardFixture>(e)};
+}
+
+inline void writeWorkzone(MEcs& ecs, entt::entity e, const ecs::CArtboard& board,
+						  const ecs::CArtboardFixture& fixture) {
+	auto& reg = ecs.registry();
+	reg.emplace_or_replace<ecs::CArtboard>(e, board);
+	reg.emplace_or_replace<ecs::CArtboardFixture>(e, fixture);
+}
+
+inline void writeWorkzone(MEcs& ecs, entt::entity e, const WorkzoneSnap& snap) {
+	writeWorkzone(ecs, e, snap.board, snap.fixture);
+}
+
+/** @brief Find a workzone by `CArtboard::id`, or null. Empty id → null. */
+entt::entity findZoneById(const MEcs& ecs, const std::string& zoneId);
+
+/** @brief True when @p board has no parent (or the parent entity is missing). */
+bool isRootZone(const MEcs& ecs, const ecs::CArtboard& board);
+
+/** @brief Root workzones (empty/missing parent), sorted by sortOrder. */
+std::vector<entt::entity> rootZones(MEcs& ecs);
+std::vector<entt::entity> rootZones(const MEcs& ecs);
+
+/** @brief First root by sortOrder, or null. */
+entt::entity firstRootZone(MEcs& ecs);
+entt::entity firstRootZone(const MEcs& ecs);
+
+/**
+ * @brief Resolve a document/parent id.
+ * @details Empty or `"machine"` → first root's `id` (or empty if none).
+ */
+std::string resolveWorkspaceId(const MEcs& ecs, const std::string& workspaceId);
+
+	/** @brief Envelope box implied by a workzone rect + zMin/height. */
+Envelope envelopeFromZone(const ecs::CArtboard& board, const ecs::CArtboardFixture& fixture);
+
+/** @brief Outer envelope shrunk by fixture face margins (safe keep-in volume). */
+Envelope safeEnvelopeFromZone(const ecs::CArtboard& board, const ecs::CArtboardFixture& fixture);
+
+/** @brief Write envelope min/max into a workzone's rect and Z span. */
+void applyEnvelopeToZone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture, const Envelope& env);
+
+/** @brief Union of all root envelopes. Returns false when there are no roots. */
+bool unionRootEnvelopes(const MEcs& ecs, Envelope& out);
+
+/** @brief Envelope of the zone a document is attached to, or first root. */
+Envelope envelopeForDocument(const MEcs& ecs, const ecs::CPlotDoc& meta);
+
+/** @brief Attached workzone entity (`"machine"` / empty → first root). */
+entt::entity attachedZoneEntity(const MEcs& ecs, const ecs::CPlotDoc& meta);
+
+/** @brief Default top-level envelope zone (name Machine, id `envelope`). */
+void defaultRootWorkzone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture,
+						 const Envelope& env = {});
+
+/**
+ * @brief Ensure at least one root workzone exists.
+ * @details Created from @p seed when missing. Existing roots are left alone.
+ */
+entt::entity ensureRootEnvelope(MEcs& ecs, const Envelope& seed = {});
+
+/** @brief True if setting @p childId's parent to @p parentId would cycle. */
+bool wouldCreateParentCycle(MEcs& ecs, const std::string& childId, const std::string& parentId);
+
+/**
+ * @brief Recursively offset child zones (and their positions) by @p dx/@p dy/@p dz.
+ * @details Absolute machine-mm storage — children ride when the parent moves.
+ */
+void rideChildZones(MEcs& ecs, const std::string& parentId, float dx, float dy, float dz = 0.f,
+					int depth = 0);
+
+/** @brief Align a child zone's rect inside its parent. Axes: -1 / 0 / +1; 99 = leave. */
+void alignZoneInParent(ecs::CArtboard& child, ecs::CArtboardFixture& childFix,
+					   const ecs::CArtboard& parent, const ecs::CArtboardFixture& parentFix,
+					   int axisX, int axisY, int axisZ = 99);
+
+/** @brief 3×3 face the child currently matches, or -1. */
+int alignedFaceInParent(const ecs::CArtboard& child, const ecs::CArtboard& parent, float eps = 0.5f);
+
+/** @brief Height cell (0 min / 1 center / 2 max) the child matches, or -1. */
+int alignedHeightInParent(const ecs::CArtboardFixture& child, const ecs::CArtboardFixture& parent,
+						  float eps = 0.5f);
+
+/** @brief True if child's XY or Z volume sticks out of parent (epsilon mm). */
+bool zoneOverflowsParent(const ecs::CArtboard& child, const ecs::CArtboardFixture& childFix,
+						 const ecs::CArtboard& parent, const ecs::CArtboardFixture& parentFix,
+						 float eps = 0.5f);
+
+/** @brief Warning for one overflowing child, or empty. */
+std::string zoneOverflowWarning(const ecs::CArtboard& child, const ecs::CArtboardFixture& childFix,
+								const ecs::CArtboard& parent, const ecs::CArtboardFixture& parentFix,
+								float eps = 0.5f);
+
+/** @brief All child-overflow warnings, joined with newlines. */
+std::string zoneOverflowWarnings(const MEcs& ecs, float eps = 0.5f);
+
+} // namespace plot
+} // namespace rigkit
