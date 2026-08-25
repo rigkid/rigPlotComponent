@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "DocEdgeInsets.h"
 #include "LengthUnit.h"
 #include "OriginAnchor.h"
 #include "ecs/PropertyReflection.h"
@@ -13,60 +12,44 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Plot-document metadata on the singleton doc entity.
- * @details Page geometry (`sizeMM` / margins / bleed / slug / `originAnchor`)
- * mirrors `CPage` (`rig.layout.page`) on this entity. The wire writes those
- * fields only on the Contract page; this POD stays for plotter UI. Placement
- * is dual-mode:
- * - `workspaceId` empty: `offsetX/Y` are **machine mm** of the Doc Origin.
- * - workzone set: `offsetX/Y` are **zone-local mm**; the document rides with the zone.
+ * @brief Plot-document session fields on the singleton doc entity.
+ * @details Page trim lives on `CPage` (`rig.layout.page`) — same type
+ * RigLayout uses. Workzones stay on separate entities (`CArtboard` +
+ * `CArtboardFixture`). Placement is dual-mode:
+ * - `workspaceId` empty or `"machine"`: attach to the first root envelope.
+ * - workzone set: `offsetX/Y/Z` are **zone-local mm** from the doc origin cell;
+ *   the document rides with the zone. `originHeight` is the zone envelope cell
+ *   (min / center / max Z) that local 0 sits on; `offsetZ` is extra from there.
  * `workspaceId` resolves against `CArtboard::id` (former `zoneId`).
  */
 struct CPlotDoc {
 	std::string name = "Untitled";
-	glm::vec2 sizeMM{210.f, 297.f}; // document frame W/H mm (mirrors CPage)
-	DocEdgeInsets margins{10.f, 10.f, 10.f, 10.f};
-	DocEdgeInsets bleed{3.f, 3.f, 3.f, 3.f};
-	DocEdgeInsets slug{};
 	LengthUnit displayUnit = LengthUnit::Millimetre;
 	std::string sourcePath;
 	std::string workingSvgPath;
 	uint32_t docId = 0;
 	int activeLayerIndex = 0;
 
-	/// Artboard id (`CArtboard::id`) this document is placed on; empty = machine frame.
+	/// Artboard id (`CArtboard::id`) this document is placed on. Empty / `"machine"` → first root.
 	std::string workspaceId;
-	/// Document anchor: 0 TopLeft, 1 TopRight, 2 BottomLeft, 3 BottomRight, 4 Center.
-	int originAnchor = 0;
-	/// Place X/Y: machine mm of Doc Origin when unattached; zone-local mm when attached.
+	/// Place X/Y/Z: machine mm of Doc Origin when unattached; zone-local mm from
+	/// the origin cell when attached. Z is from the `originHeight` envelope cell.
 	float offsetX = 0.f;
 	float offsetY = 0.f;
 	float offsetZ = 0.f;
+	int originHeight = plot::kAnchorHeightMin;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Name", EPT_STRING, &name},
-				{1, "Document W (mm)", EPT_FLOAT, &sizeMM.x},
-				{2, "Document H (mm)", EPT_FLOAT, &sizeMM.y},
-				{3, "Margin Top", EPT_FLOAT, &margins.top},
-				{4, "Margin Right", EPT_FLOAT, &margins.right},
-				{5, "Margin Bottom", EPT_FLOAT, &margins.bottom},
-				{6, "Margin Left", EPT_FLOAT, &margins.left},
-				{7, "Bleed Top", EPT_FLOAT, &bleed.top},
-				{8, "Bleed Right", EPT_FLOAT, &bleed.right},
-				{9, "Bleed Bottom", EPT_FLOAT, &bleed.bottom},
-				{10, "Bleed Left", EPT_FLOAT, &bleed.left},
-				{11, "Slug Top", EPT_FLOAT, &slug.top},
-				{12, "Slug Right", EPT_FLOAT, &slug.right},
-				{13, "Slug Bottom", EPT_FLOAT, &slug.bottom},
-				{14, "Slug Left", EPT_FLOAT, &slug.left},
-				{15, "Source Path", EPT_STRING, &sourcePath},
-				{16, "Working SVG", EPT_STRING, &workingSvgPath},
-				{17, "Active Layer", EPT_INT, &activeLayerIndex},
-				{18, "Workzone Id", EPT_STRING, &workspaceId},
-				{19, "Origin", EPT_INT, &originAnchor, plot::kOriginAnchorLabels,
-				 plot::kOriginAnchorCount},
-				{20, "Place X (mm)", EPT_FLOAT, &offsetX},
-				{21, "Place Y (mm)", EPT_FLOAT, &offsetY}};
+				{1, "Source Path", EPT_STRING, &sourcePath},
+				{2, "Working SVG", EPT_STRING, &workingSvgPath},
+				{3, "Active Layer", EPT_INT, &activeLayerIndex},
+				{4, "Workzone Id", EPT_STRING, &workspaceId},
+				{5, "Place X (mm)", EPT_FLOAT, &offsetX},
+				{6, "Place Y (mm)", EPT_FLOAT, &offsetY},
+				{7, "Place Z (mm)", EPT_FLOAT, &offsetZ},
+				{8, "Origin Height", EPT_INT, &originHeight, plot::kOriginAnchorHeightLabels,
+				 plot::kOriginAnchorHeightCount}};
 	}
 };
 

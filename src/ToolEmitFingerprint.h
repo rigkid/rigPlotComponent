@@ -1,5 +1,12 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Hash the `CToolSettings` fields that change an emitted toolpath.
+ * @details One hash for Output dirty tracking and the 3D preview, so the two cannot drift
+ * apart about whether a tool change matters.
+ */
+
 #include <cstdint>
 #include <cstring>
 #include "CToolSettings.h"

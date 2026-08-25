@@ -11,7 +11,6 @@
 
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
-#include "CArtboardPage.h"
 #include "CBed.h"
 #include "CBedView.h"
 #include "CBorderSettings.h"
@@ -20,8 +19,6 @@
 #include "CDocToMachine.h"
 #include "CFinderSettings.h"
 #include "CImportOptions.h"
-#include "CMachineSettings.h"
-#include "CMachineZone.h"
 #include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
 #include "CPaths.h"
@@ -66,11 +63,8 @@ void forcePlotEnttViewSymbols() {
 	forceViewSymbols<ecs::CPlotDoc>();
 	forceViewSymbols<ecs::CPlotDocRef>();
 	forceViewSymbols<ecs::CToolSettings>();
-	forceViewSymbols<ecs::CMachineSettings>();
 	forceViewSymbols<ecs::CArtboard>();
-	forceViewSymbols<ecs::CArtboardPage>();
 	forceViewSymbols<ecs::CArtboardFixture>();
-	forceViewSymbols<ecs::CMachineZone>();
 	forceViewSymbols<ecs::CSnippet>();
 	forceViewSymbols<ecs::CDocToMachine>();
 	forceViewSymbols<ecs::CBed>();

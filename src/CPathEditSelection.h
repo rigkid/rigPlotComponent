@@ -1,5 +1,12 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Path edit selection POD plus its tool and hit-part enums.
+ * @details Data only — what is selected and which tool is armed. Hit testing and
+ * the edit operations are code elsewhere.
+ */
+
 #include <algorithm>
 #include <cstdint>
 #include <utility>
@@ -47,8 +54,6 @@ struct PathSelRef {
  * @brief Which layer path / command is under edit — data only.
  * @details Primary `layerIndex` / `pathIndex` is the focus for pen ops.
  * `pathIndices` + parallel `layerIndices` hold multi-select (same length).
- * When `layerIndices` is empty, every entry in `pathIndices` is on `layerIndex`
- * (legacy single-layer multi-select).
  */
 struct CPathEditSelection {
 	int layerIndex = -1;
@@ -82,11 +87,10 @@ struct CPathEditSelection {
 	/** @brief Multi-select as (layer, path) refs; empty if nothing selected. */
 	std::vector<PathSelRef> selectedRefs() const {
 		std::vector<PathSelRef> out;
-		if (!pathIndices.empty()) {
+		if (!pathIndices.empty() && layerIndices.size() == pathIndices.size()) {
 			out.reserve(pathIndices.size());
 			for (size_t i = 0; i < pathIndices.size(); ++i) {
-				const int li = (i < layerIndices.size()) ? layerIndices[i] : layerIndex;
-				out.push_back({li, pathIndices[i]});
+				out.push_back({layerIndices[i], pathIndices[i]});
 			}
 			return out;
 		}
@@ -96,7 +100,7 @@ struct CPathEditSelection {
 		return out;
 	}
 
-	/** @brief Path indices on the primary layer only (legacy helpers / plotter panels). */
+	/** @brief Path indices on the primary layer only. */
 	std::vector<int> selectedPaths() const {
 		std::vector<int> out;
 		for (const auto& r : selectedRefs()) {
@@ -156,23 +160,20 @@ struct CPathEditSelection {
 		if (path < 0 || layer < 0) {
 			return;
 		}
-		// Normalize legacy (pathIndices without layerIndices) onto primary layer.
-		if (!pathIndices.empty() && layerIndices.size() != pathIndices.size()) {
-			layerIndices.assign(pathIndices.size(), layerIndex);
+		if (layerIndices.size() != pathIndices.size()) {
+			pathIndices.clear();
+			layerIndices.clear();
 		}
 		for (size_t i = 0; i < pathIndices.size(); ++i) {
-			const int li = (i < layerIndices.size()) ? layerIndices[i] : layerIndex;
-			if (li == layer && pathIndices[i] == path) {
+			if (layerIndices[i] == layer && pathIndices[i] == path) {
 				pathIndices.erase(pathIndices.begin() + static_cast<std::ptrdiff_t>(i));
-				if (i < layerIndices.size()) {
-					layerIndices.erase(layerIndices.begin() + static_cast<std::ptrdiff_t>(i));
-				}
+				layerIndices.erase(layerIndices.begin() + static_cast<std::ptrdiff_t>(i));
 				if (pathIndex == path && layerIndex == layer) {
 					if (pathIndices.empty()) {
 						pathIndex = -1;
 					} else {
 						pathIndex = pathIndices.back();
-						layerIndex = layerIndices.empty() ? layerIndex : layerIndices.back();
+						layerIndex = layerIndices.back();
 					}
 				}
 				commandIndex = pathIndex >= 0 ? 0 : -1;

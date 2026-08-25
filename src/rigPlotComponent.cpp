@@ -2,7 +2,6 @@
 #include <spdlog/spdlog.h>
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
-#include "CArtboardPage.h"
 #include "CBed.h"
 #include "CBedView.h"
 #include "CBorderSettings.h"
@@ -11,8 +10,7 @@
 #include "CDocToMachine.h"
 #include "CFinderSettings.h"
 #include "CImportOptions.h"
-#include "CMachineSettings.h"
-#include "CMachineZone.h"
+#include "CLayerEffects.h"
 #include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
 #include "CPathGpuCache.h"
@@ -65,6 +63,7 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CResourceLibrary>("ResourceLibrary", true);
 	ecs->registerComponent<ecs::CImportOptions>("ImportOptions", true);
 	ecs->registerComponent<ecs::CPlotLayer>("PlotLayer", true);
+	ecs->registerComponent<ecs::CLayerEffects>("LayerEffects", true);
 	ecs->registerComponent<ecs::CCompositePass>("CompositePass", true);
 	ecs->registerComponent<ecs::CPathGpuCache>("PathGpuCache", true);
 	ecs->registerComponent<ecs::CPlotDoc>("PlotDoc", true);
@@ -72,12 +71,8 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CDocToMachine>("DocToMachine", true);
 	ecs->registerComponent<ecs::CBed>("Bed", true);
 	ecs->registerComponent<ecs::CToolSettings>("ToolSettings", true);
-	ecs->registerComponent<ecs::CMachineSettings>("MachineSettings", true);
 	ecs->registerComponent<ecs::CArtboard>("Artboard", true);
-	ecs->registerComponent<ecs::CArtboardPage>("ArtboardPage", true);
 	ecs->registerComponent<ecs::CArtboardFixture>("ArtboardFixture", true);
-	// Flattened view of CArtboard + CArtboardFixture; not written to .rig.
-	ecs->registerComponent<ecs::CMachineZone>("MachineZone", false);
 	ecs->registerComponent<ecs::CSnippet>("Snippet", true);
 	ecs->registerComponent<ecs::CSourcePlacement>("SourcePlacement", true);
 	ecs->registerComponent<ecs::CToolpathStats>("ToolpathStats", true);

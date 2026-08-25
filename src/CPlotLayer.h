@@ -1,5 +1,12 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Plot layer POD — order, visibility, colour, and mask selection.
+ * @details Data only. Mask evaluation and compositing run in the code packs that
+ * read this component.
+ */
+
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <string>
@@ -26,15 +33,19 @@ struct CPlotLayer {
 	int maskSource = static_cast<int>(PlotMaskSource::None);
 	int maskPathIndex = -1; ///< Into this layer's CPaths when maskSource == PathIndex
 	bool invertMask = false;
+	/** @brief Host tool preset stem; empty = document CToolSettings. */
+	std::string toolPreset;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Name", EPT_STRING, &name},
 				{1, "Index", EPT_INT, &index},
 				{2, "Visible", EPT_BOOL, &visible},
 				{3, "Locked", EPT_BOOL, &locked},
-				{4, "Mask Source", EPT_INT, &maskSource},
-				{5, "Mask Path", EPT_INT, &maskPathIndex},
-				{6, "Invert Mask", EPT_BOOL, &invertMask}};
+				{4, "Color", EPT_COLOR, &color},
+				{5, "Mask Source", EPT_INT, &maskSource},
+				{6, "Mask Path", EPT_INT, &maskPathIndex},
+				{7, "Invert Mask", EPT_BOOL, &invertMask},
+				{8, "Tool Preset", EPT_STRING, &toolPreset}};
 	}
 };
 

@@ -36,17 +36,12 @@ add_library(${PACK_NAME} STATIC
 	src/PathBounds.cpp
 	src/PathBounds.h
 	src/Envelope.h
-	src/Workzone.cpp
-	src/Workzone.h
-	src/MachinePrefs.cpp
-	src/MachinePrefs.h
 	src/BedPresets.cpp
 	src/BedPresets.h
+	src/Workzone.cpp
+	src/Workzone.h
 	src/ToolSettingsIo.cpp
 	src/ToolSettingsIo.h
-	src/MachineSettingsIo.cpp
-	src/MachineSettingsIo.h
-	src/CMachineSettings.h
 	src/ToolPresets.cpp
 	src/ToolPresets.h
 	src/PlotterPresets.cpp

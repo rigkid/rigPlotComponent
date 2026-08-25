@@ -1,5 +1,12 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Vector import IR — layers of `CPaths` before they reach the ECS.
+ * @details Plain data. The format packs (rigSvg, rigDxf, rigGCode) fill it and
+ * rigPlotter drains it; no parser lives here.
+ */
+
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <string>
@@ -10,6 +17,7 @@
 namespace rigkit {
 namespace plot {
 
+/// How an imported drawing is split into plot layers.
 enum class PathImportMode : uint8_t { GroupsAsLayers, ColorsAsLayers, SingleLayer };
 
 /** @brief One imported layer before ECS commit (SvgKit ParsedPathDocument lane). */

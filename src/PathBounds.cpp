@@ -143,45 +143,47 @@ std::string docEnvelopeWarning(const PathBounds& b, const glm::vec2& sizeMM) {
 	return ss.str();
 }
 
-std::string machineEnvelopeWarning(const PathBounds& docBounds, const MachinePrefs& prefs) {
+std::string machineEnvelopeWarning(const PathBounds& docBounds, const Envelope& env,
+								   glm::vec2 origin) {
 	if (docBounds.empty) {
 		return {};
 	}
-	MachinePrefs p = prefs;
-	const glm::vec2 c00 = p.documentToMachine({docBounds.minX, docBounds.minY});
-	const glm::vec2 c10 = p.documentToMachine({docBounds.maxX, docBounds.minY});
-	const glm::vec2 c01 = p.documentToMachine({docBounds.minX, docBounds.maxY});
-	const glm::vec2 c11 = p.documentToMachine({docBounds.maxX, docBounds.maxY});
+	const glm::vec2 c00{origin.x + docBounds.minX, origin.y + docBounds.minY};
+	const glm::vec2 c10{origin.x + docBounds.maxX, origin.y + docBounds.minY};
+	const glm::vec2 c01{origin.x + docBounds.minX, origin.y + docBounds.maxY};
+	const glm::vec2 c11{origin.x + docBounds.maxX, origin.y + docBounds.maxY};
 	const float mx0 = std::min({c00.x, c10.x, c01.x, c11.x});
 	const float my0 = std::min({c00.y, c10.y, c01.y, c11.y});
 	const float mx1 = std::max({c00.x, c10.x, c01.x, c11.x});
 	const float my1 = std::max({c00.y, c10.y, c01.y, c11.y});
-	const auto& e = p.envelope;
 	const float pad = 0.05f;
-	if (mx0 >= e.minX - pad && my0 >= e.minY - pad && mx1 <= e.maxX + pad &&
-		my1 <= e.maxY + pad) {
+	if (mx0 >= env.minX - pad && my0 >= env.minY - pad && mx1 <= env.maxX + pad &&
+		my1 <= env.maxY + pad) {
 		return {};
 	}
 	std::ostringstream ss;
-	ss << "Paths outside machine envelope " << e.minX << "," << e.minY << " .. " << e.maxX
-	   << "," << e.maxY << " mm (machine bounds " << mx0 << "," << my0 << " .. " << mx1 << ","
+	ss << "Paths outside machine envelope " << env.minX << "," << env.minY << " .. " << env.maxX
+	   << "," << env.maxY << " mm (machine bounds " << mx0 << "," << my0 << " .. " << mx1 << ","
 	   << my1 << ")";
 	return ss.str();
 }
 
-std::string toolZEnvelopeWarning(const ecs::CToolSettings& tool, const MachinePrefs& prefs) {
-	// Leads stay between toolDownZ and toolUpZ (hover is clamped to toolUpZ).
-	const float zLo = std::min(tool.toolDownZ, tool.toolUpZ);
-	const float zHi = std::max(tool.toolDownZ, tool.toolUpZ);
-	const auto& e = prefs.envelope;
+std::string toolZEnvelopeWarning(const ecs::CToolSettings& tool, const Envelope& env,
+								 float originZ) {
+	const float zLo = std::min(tool.toolDownZ, tool.toolUpZ) + originZ;
+	const float zHi = std::max(tool.toolDownZ, tool.toolUpZ) + originZ;
 	const float pad = 0.05f;
-	if (zLo >= e.minZ - pad && zHi <= e.maxZ + pad) {
+	if (zLo >= env.minZ - pad && zHi <= env.maxZ + pad) {
 		return {};
 	}
 	std::ostringstream ss;
-	ss << "Tool Z outside machine envelope " << e.minZ << " .. " << e.maxZ
+	ss << "Tool Z outside machine envelope " << env.minZ << " .. " << env.maxZ
 	   << " mm (tool span " << zLo << " .. " << zHi << " — Tool Down " << tool.toolDownZ
-	   << ", Tool Up " << tool.toolUpZ << ")";
+	   << ", Tool Up " << tool.toolUpZ;
+	if (originZ != 0.f) {
+		ss << " + artboard Z " << originZ;
+	}
+	ss << ")";
 	return ss.str();
 }
 

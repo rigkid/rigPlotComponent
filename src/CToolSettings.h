@@ -1,5 +1,6 @@
 #pragma once
 
+#include <glm/glm.hpp>
 #include <string>
 #include <vector>
 #include "ecs/PropertyReflection.h"
@@ -13,9 +14,11 @@ namespace ecs {
  * in / lead out motion, and a tapered brush width profile driven by plunge
  * depth (thinner at the tip, fatter at deeper penetration).
  * `presetName` tracks the last loaded/saved tool preset stem.
+ * `color` is the preset's display / preview colour (saved with the preset).
  */
 struct CToolSettings {
 	std::string presetName;
+	glm::vec4 color{0.2f, 0.2f, 0.2f, 1.f};
 
 	float toolDownZ = 0.0f;
 	float toolUpZ = 5.0f;
@@ -31,14 +34,18 @@ struct CToolSettings {
 	/// Mark width (mm) at full taper height (deepest penetration of the profile).
 	float toolMaxWidthMm = 2.0f;
 	/// Depth (mm below contact, in the plunge direction) over which tip widens to max.
-	/// Zero reproduces a constant-width pen (legacy toolWidth / penWidth).
+	/// Zero reproduces a constant-width pen.
 	float toolTaperHeightMm = 4.0f;
-	/// Curve exponent on depth fraction: 1 = linear, >1 = slower initial widening,
-	/// <1 = faster flare near the tip.
-	float toolTaperCurvePow = 1.0f;
-	/// Side bulge: 0 = power curve only, >0 bows the sides out (mid can exceed Max Width),
-	/// <0 pinches concave. Endpoints stay Tip / Max Width.
-	float toolTaperBulge = 0.0f;
+	/// Cubic Bézier shaping the taper: P0 is (0, Tip Width) at contact, P3 is
+	/// (1, Max Width) at Taper Height, and these two handles bend everything
+	/// between. X is the depth fraction and is clamped to 0..1 so the profile
+	/// stays a function of depth; Y is the width fraction and is free, so above
+	/// 1 the sides bow out past Max Width and below 0 they pinch inside the tip.
+	/// The default (1/3, 1/3) / (2/3, 2/3) is a straight ramp.
+	float toolTaperP1x = 1.f / 3.f;
+	float toolTaperP1y = 1.f / 3.f;
+	float toolTaperP2x = 2.f / 3.f;
+	float toolTaperP2y = 2.f / 3.f;
 
 	/// Replace the square tool-up / travel / tool-down corner with a curved XYZ
 	/// approach so the tool is already moving along the stroke when Z lands.
@@ -96,35 +103,38 @@ struct CToolSettings {
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Preset Name", EPT_STRING, &presetName},
-				{1, "Tool Down Z", EPT_FLOAT, &toolDownZ},
-				{2, "Tool Up Z", EPT_FLOAT, &toolUpZ},
-				{3, "Draw Speed", EPT_FLOAT, &drawSpeed},
-				{4, "Travel Speed", EPT_FLOAT, &travelSpeed},
-				{5, "No Rapid", EPT_BOOL, &slowTravels},
-				{6, "Visible Layers Only", EPT_BOOL, &visibleLayersOnly},
-				{7, "Contact Z", EPT_FLOAT, &toolContactZ},
-				{8, "Tip Width", EPT_FLOAT, &toolTipWidthMm},
-				{9, "Max Width", EPT_FLOAT, &toolMaxWidthMm},
-				{10, "Taper Height", EPT_FLOAT, &toolTaperHeightMm},
-				{11, "Taper Curve", EPT_FLOAT, &toolTaperCurvePow},
-				{12, "Taper Bulge", EPT_FLOAT, &toolTaperBulge},
-				{13, "Smooth Leads", EPT_BOOL, &smoothLeads},
-				{14, "Lead In", EPT_FLOAT, &leadInMm},
-				{15, "Lead Out", EPT_FLOAT, &leadOutMm},
-				{16, "Lead Overlap", EPT_FLOAT, &leadOverlapMm},
-				{17, "Lead Steps", EPT_INT, &leadSteps},
-				{18, "Lead Height", EPT_FLOAT, &leadHeightMm},
-				{19, "Lead In Curve", EPT_FLOAT, &leadInCurvePow},
-				{20, "Feed Easing", EPT_BOOL, &feedEasing},
-				{21, "Ease In", EPT_FLOAT, &easeInMm},
-				{22, "Ease Out", EPT_FLOAT, &easeOutMm},
-				{23, "Ease Min Feed", EPT_FLOAT, &easeMinFeedFrac},
-				{24, "Arc Output", EPT_BOOL, &arcOutput},
-				{25, "Arc Tolerance", EPT_FLOAT, &arcTolMm},
-				{26, "Lead Tolerance", EPT_FLOAT, &leadTolMm},
-				{27, "Travel Fillet", EPT_FLOAT, &travelFilletMm},
-				{28, "Lead Hop Comp", EPT_FLOAT, &leadHopCompensation},
-				{29, "Lead Out Curve", EPT_FLOAT, &leadOutCurvePow}};
+				{1, "Color", EPT_COLOR, &color},
+				{2, "Tool Down Z", EPT_FLOAT, &toolDownZ},
+				{3, "Tool Up Z", EPT_FLOAT, &toolUpZ},
+				{4, "Draw Speed", EPT_FLOAT, &drawSpeed},
+				{5, "Travel Speed", EPT_FLOAT, &travelSpeed},
+				{6, "No Rapid", EPT_BOOL, &slowTravels},
+				{7, "Visible Layers Only", EPT_BOOL, &visibleLayersOnly},
+				{8, "Contact Z", EPT_FLOAT, &toolContactZ},
+				{9, "Tip Width", EPT_FLOAT, &toolTipWidthMm},
+				{10, "Max Width", EPT_FLOAT, &toolMaxWidthMm},
+				{11, "Taper Height", EPT_FLOAT, &toolTaperHeightMm},
+				{12, "Taper P1 X", EPT_FLOAT, &toolTaperP1x},
+				{13, "Taper P1 Y", EPT_FLOAT, &toolTaperP1y},
+				{14, "Smooth Leads", EPT_BOOL, &smoothLeads},
+				{15, "Lead In", EPT_FLOAT, &leadInMm},
+				{16, "Lead Out", EPT_FLOAT, &leadOutMm},
+				{17, "Lead Overlap", EPT_FLOAT, &leadOverlapMm},
+				{18, "Lead Steps", EPT_INT, &leadSteps},
+				{19, "Lead Height", EPT_FLOAT, &leadHeightMm},
+				{20, "Lead In Curve", EPT_FLOAT, &leadInCurvePow},
+				{21, "Feed Easing", EPT_BOOL, &feedEasing},
+				{22, "Ease In", EPT_FLOAT, &easeInMm},
+				{23, "Ease Out", EPT_FLOAT, &easeOutMm},
+				{24, "Ease Min Feed", EPT_FLOAT, &easeMinFeedFrac},
+				{25, "Arc Output", EPT_BOOL, &arcOutput},
+				{26, "Arc Tolerance", EPT_FLOAT, &arcTolMm},
+				{27, "Lead Tolerance", EPT_FLOAT, &leadTolMm},
+				{28, "Travel Fillet", EPT_FLOAT, &travelFilletMm},
+				{29, "Lead Hop Comp", EPT_FLOAT, &leadHopCompensation},
+				{30, "Lead Out Curve", EPT_FLOAT, &leadOutCurvePow},
+				{31, "Taper P2 X", EPT_FLOAT, &toolTaperP2x},
+				{32, "Taper P2 Y", EPT_FLOAT, &toolTaperP2y}};
 	}
 };
 

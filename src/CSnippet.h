@@ -1,5 +1,12 @@
 #pragma once
 
+/**
+ * @file
+ * @brief G-code snippet POD plus its injection mode and trigger enums.
+ * @details Data only — which file to run, where it lands, and when it fires.
+ * Splicing it into the output stream is a processor.
+ */
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -8,8 +15,10 @@
 namespace rigkit {
 namespace ecs {
 
+/// Whether the snippet travels to a zone and back, or runs where the tool stands.
 enum class InjectionMode : uint8_t { Detour, Inline };
-enum class InjectionWhen : uint8_t { Interval, AtStart, AtEnd };
+/// Point in the job where a snippet fires.
+enum class InjectionWhen : uint8_t { Interval, AtStart, AtEnd, MidStroke };
 
 /**
  * @brief Bed-level G-code snippet action (dip / wipe) — data only.
@@ -31,7 +40,13 @@ struct CSnippet {
 	int positionIndex = 0;
 	bool countTravel = false;
 	bool betweenStrokes = false;
+	/** @brief Interval: also fire once before the first path. */
+	bool startAtZero = false;
 	int loopCount = 1;
+	/// MidStroke: optional uniform on length (mm). 0 = use each path's dash.
+	float onMmOverride = 0.f;
+	/// MidStroke: optional uniform off/gap length (mm). 0 = use each path's dash.
+	float offMmOverride = 0.f;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Enabled", EPT_BOOL, &enabled},
@@ -39,7 +54,10 @@ struct CSnippet {
 				{2, "Path", EPT_STRING, &path},
 				{3, "Interval (mm)", EPT_FLOAT, &intervalMm},
 				{4, "Zone Id", EPT_STRING, &zoneId},
-				{5, "Loop Count", EPT_INT, &loopCount}};
+				{5, "Loop Count", EPT_INT, &loopCount},
+				{6, "Start at 0", EPT_BOOL, &startAtZero},
+				{7, "On (mm)", EPT_FLOAT, &onMmOverride},
+				{8, "Off (mm)", EPT_FLOAT, &offMmOverride}};
 	}
 };
 

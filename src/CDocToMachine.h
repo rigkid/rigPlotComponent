@@ -16,6 +16,8 @@ struct CDocToMachine {
 
 	float originX = 0.f;
 	float originY = 0.f;
+	/// Machine Z of the artboard plane (origin-height cell + offsetZ). Added to tool Z at emit.
+	float originZ = 0.f;
 
 	glm::vec2 documentToMachine(const glm::vec2& docMm) const {
 		return {originX + docMm.x, originY + docMm.y};

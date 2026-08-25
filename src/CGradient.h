@@ -11,7 +11,7 @@ namespace ecs {
 /**
  * @brief One stop on a portable gradient — nested type of `rig.paint.gradient`.
  * @details Wire fields `t` / `rgba`. `intensity` is a host extension (HDR
- * authoring; SVG export bakes to sRGB).
+ * authoring; SVG export bakes in linear light, then clamps to sRGB).
  */
 struct CGradientStop {
 	float t = 0.f;
@@ -34,12 +34,12 @@ struct CGradient {
 	std::string name = "Gradient"; ///< Host / UI label (rig.meta.named later)
 	std::vector<CGradientStop> stops;
 	Kind kind = Kind::Linear;
-	Interp interp = Interp::RGB;   ///< Host extension
-	Spread spread = Spread::Pad;   ///< Host extension
-	float angle = 90.f;			   ///< Linear host stand-in for p0/p1, degrees
-	glm::vec2 center{0.5f, 0.5f};  ///< Radial host stand-in for p0
-	float innerRadius = 0.f;	   ///< Radial host stand-in
-	float outerRadius = 1.f;	   ///< Radial host stand-in for p1
+	Interp interp = Interp::RGB;  ///< Host extension
+	Spread spread = Spread::Pad;  ///< Host extension
+	float angle = 90.f;			  ///< Linear host stand-in for p0/p1, degrees
+	glm::vec2 center{0.5f, 0.5f}; ///< Radial host stand-in for p0
+	float innerRadius = 0.f;	  ///< Radial host stand-in
+	float outerRadius = 1.f;	  ///< Radial host stand-in for p1
 };
 
 } // namespace ecs

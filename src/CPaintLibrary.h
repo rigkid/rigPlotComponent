@@ -1,5 +1,10 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Doc-owned gradient library POD that path paint indices point into.
+ */
+
 #include <vector>
 #include "CGradient.h"
 #include "ecs/PropertyReflection.h"

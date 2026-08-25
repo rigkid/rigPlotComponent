@@ -1,5 +1,10 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Display unit for UI length fields, with millimetre conversion and short labels.
+ */
+
 #include <cstdint>
 
 namespace rigkit {

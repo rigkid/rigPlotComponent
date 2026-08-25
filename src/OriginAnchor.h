@@ -26,11 +26,11 @@ inline constexpr int kAnchorBottomRight = 8;
 inline constexpr int kOriginAnchorCount = 9;
 
 inline constexpr const char* kOriginAnchorLabels[kOriginAnchorCount] = {
-	"Top Left",	  "Top Center",	  "Top Right",	 "Middle Left",	  "Center",
+	"Top Left",		"Top Center",  "Top Right",		"Middle Left", "Center",
 	"Middle Right", "Bottom Left", "Bottom Center", "Bottom Right"};
 
 inline constexpr const char* kOriginAnchorIds[kOriginAnchorCount] = {
-	"top-left",	   "top-center",	  "top-right",	 "middle-left",	 "center",
+	"top-left",		"top-center",  "top-right",		"middle-left", "center",
 	"middle-right", "bottom-left", "bottom-center", "bottom-right"};
 
 /// Z slice of the cuboid — RigWorks `rig.spatial.anchor.height`.
@@ -46,43 +46,36 @@ inline constexpr const char* kOriginAnchorHeightIds[kOriginAnchorHeightCount] = 
 																				 "max"};
 
 /**
- * @brief Offset from the rect's min corner (x,y) to the chosen face cell (mm).
- * @details Y-down (page / SVG): `top*` is min Y. Machine beds use
- * @ref anchorOffsetMmYUp so `bottom*` is min Y (GRBL home).
+ * @brief Offset from AABB min (x,y) to the named face cell (mm).
+ * @details Host axes are RigWorks Space: +X right, +Y up. `bottom*` = min Y,
+ * `top*` = max Y. Interior from top-left is +X −Y. Optional Z is
+ * @ref rigkit::plot::anchorOffsetZ
+ * (`rig.spatial.anchor` `height`). SVG/PDF Y-down converts at import/export.
  */
 inline glm::vec2 anchorOffsetMm(int anchor, const glm::vec2& size) {
 	const float hx = size.x * 0.5f;
 	const float hy = size.y * 0.5f;
 	switch (anchor) {
+	case kAnchorTopLeft:
+		return {0.f, size.y};
 	case kAnchorTopCenter:
-		return {hx, 0.f};
+		return {hx, size.y};
 	case kAnchorTopRight:
-		return {size.x, 0.f};
+		return {size.x, size.y};
 	case kAnchorMiddleLeft:
 		return {0.f, hy};
 	case kAnchorCenter:
 		return {hx, hy};
 	case kAnchorMiddleRight:
 		return {size.x, hy};
-	case kAnchorBottomLeft:
-		return {0.f, size.y};
 	case kAnchorBottomCenter:
-		return {hx, size.y};
+		return {hx, 0.f};
 	case kAnchorBottomRight:
-		return {size.x, size.y};
-	case kAnchorTopLeft:
+		return {size.x, 0.f};
+	case kAnchorBottomLeft:
 	default:
 		return {0.f, 0.f};
 	}
-}
-
-/**
- * @brief Face-cell offset on a Y-up rect (machine envelope, bed).
- * @details Visual `bottom-left` is (minX, minY); `top-left` is (minX, maxY).
- */
-inline glm::vec2 anchorOffsetMmYUp(int anchor, const glm::vec2& size) {
-	const glm::vec2 d = anchorOffsetMm(anchor, size);
-	return {d.x, size.y - d.y};
 }
 
 /** @brief Z of the cuboid cell between @p minZ and @p maxZ. Absent height = min. */
@@ -106,10 +99,7 @@ inline const char* originAnchorToId(int anchor) {
 	return kOriginAnchorIds[kAnchorTopLeft];
 }
 
-/**
- * @brief Parse a wire id; unknown strings become top-left.
- * @details Also accepts the retired 5-value order names (same strings).
- */
+/** @brief Parse a wire id; unknown strings become top-left. */
 inline int originAnchorFromId(const std::string& id) {
 	for (int i = 0; i < kOriginAnchorCount; ++i) {
 		if (id == kOriginAnchorIds[i]) {
@@ -117,27 +107,6 @@ inline int originAnchorFromId(const std::string& id) {
 		}
 	}
 	return kAnchorTopLeft;
-}
-
-/** @brief Map a pre-3×3 stored int (0 TL, 1 TR, 2 BL, 3 BR, 4 center) to 9-cell. */
-inline int migrateLegacyOriginAnchor(int legacy) {
-	switch (legacy) {
-	case 1:
-		return kAnchorTopRight;
-	case 2:
-		return kAnchorBottomLeft;
-	case 3:
-		return kAnchorBottomRight;
-	case 4:
-		return kAnchorCenter;
-	case 0:
-	default:
-		if (legacy >= 0 && legacy < kOriginAnchorCount) {
-			// Already a 9-cell value written after the cut-over.
-			return legacy;
-		}
-		return kAnchorTopLeft;
-	}
 }
 
 inline const char* originAnchorHeightToId(int height) {
@@ -154,6 +123,33 @@ inline int originAnchorHeightFromId(const std::string& id) {
 		}
 	}
 	return kAnchorHeightMin;
+}
+
+/** @brief Face 0..8 → axis signs (-1 / 0 / +1). Out of range → 99 (ignore). */
+inline void originAnchorToAxes(int face, int& axisX, int& axisY) {
+	if (face < 0 || face >= kOriginAnchorCount) {
+		axisX = 99;
+		axisY = 99;
+		return;
+	}
+	axisX = (face % 3) - 1;
+	axisY = 1 - (face / 3);
+}
+
+/** @brief Axis signs → face 0..8, or -1 if either axis is not -1/0/+1. */
+inline int originAnchorFromAxes(int axisX, int axisY) {
+	if (axisX < -1 || axisX > 1 || axisY < -1 || axisY > 1) {
+		return -1;
+	}
+	return (1 - axisY) * 3 + (axisX + 1);
+}
+
+/** @brief Height 0..2 → axisZ (-1 min / 0 center / +1 max). Else 99. */
+inline int originHeightToAxis(int height) {
+	if (height < 0 || height >= kOriginAnchorHeightCount) {
+		return 99;
+	}
+	return height - 1;
 }
 
 } // namespace plot

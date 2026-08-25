@@ -1,11 +1,18 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Measure path bounds in millimetres and warn when a job leaves paper or machine.
+ * @details `boundsWithLeads` is the footprint the head really travels, so use that one for
+ * envelope checks — artwork can sit inside the bed while a lead drives past a limit.
+ */
+
 #include <glm/glm.hpp>
 #include <string>
 #include "CPath.h"
 #include "CPaths.h"
 #include "CToolSettings.h"
-#include "MachinePrefs.h"
+#include "Envelope.h"
 
 namespace rigkit {
 namespace plot {
@@ -42,19 +49,17 @@ PathBounds boundsWithLeads(const ecs::CPaths& paths, const ecs::CToolSettings& t
 std::string docEnvelopeWarning(const PathBounds& b, const glm::vec2& sizeMM);
 
 /**
- * @brief Soft check: paper-space bounds mapped into machine XY via prefs.
- * @return Empty string when inside (or empty paths); otherwise a warning.
+ * @brief Soft check: paper-space bounds mapped into machine XY.
+ * @param origin Machine mm of document (0,0).
  */
-std::string machineEnvelopeWarning(const PathBounds& docBounds, const MachinePrefs& prefs);
+std::string machineEnvelopeWarning(const PathBounds& docBounds, const Envelope& env,
+								   glm::vec2 origin);
 
 /**
- * @brief Soft check: tool up / down Z against the machine envelope Z span.
- * @details Emitted Z is authored tool / machine Z (no axis invert on export).
- * Lead curves never rise above toolUpZ, so the job Z span is just
- * [min(toolDownZ, toolUpZ), max(toolDownZ, toolUpZ)].
- * @return Empty string when inside; otherwise a warning.
+ * @brief Soft check: tool up / down Z (+ artboard originZ) against envelope Z.
  */
-std::string toolZEnvelopeWarning(const ecs::CToolSettings& tool, const MachinePrefs& prefs);
+std::string toolZEnvelopeWarning(const ecs::CToolSettings& tool, const Envelope& env,
+								 float originZ = 0.f);
 
 } // namespace plot
 } // namespace rigkit

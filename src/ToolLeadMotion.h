@@ -209,7 +209,7 @@ constexpr float kLeadHopFloor = 0.25f;
  * @details Keep overshoot only while the hop continues the lead. As it turns
  * away the lead shrinks toward zero, whether or not Travel Fillet is on — a
  * fillet can round a small turn, but a reverse hop would need a semicircle at
- * hover, which is the scribble both-on used to draw. @ref kLeadHopFloor is kept
+ * hover, which is the scribble both-on used to draw. `kLeadHopFloor` is kept
  * as the soft residual only when a fillet is on and the hop is still partly
  * along the lead.
  */
@@ -312,7 +312,8 @@ inline HopLeads settleHopLeads(const ecs::CToolSettings& tool, glm::vec2 end, gl
  * @brief Lead-in scale when nothing leads out of the far end of the hop.
  * @details The case after an authored travel path: the tool arrives from wherever
  * the travel left it, so only this lead has a say in the hop. Damped for the same
- * reason as @ref settleHopLeads — the lead swings the hop it is judged against.
+ * reason as @ref rigkit::plot::settleHopLeads — the lead swings the hop it is
+ * judged against.
  */
 inline float settleLeadInScale(const ecs::CToolSettings& tool, glm::vec2 from, glm::vec2 start,
 							   glm::vec2 dirIn, float strokeLenMm) {
@@ -331,39 +332,52 @@ inline float settleLeadInScale(const ecs::CToolSettings& tool, glm::vec2 from, g
 }
 
 /**
- * @brief Z offset of the landing curve @p s mm BEFORE touchdown (0..leadInMm).
- * @details Relative to the stroke's tool-down base @p downZ; tangent at s = 0.
+ * @brief Z offset of the landing curve @p s mm BEFORE touchdown.
+ * @param curveL Lead length the approach used (`leadInMm * inScale`). The
+ *        overlap zone may be shorter; @p s is still mm before touchdown.
+ * @details Must match emitLeadIn / previewLeadInPath3D: hover height scales
+ *        with @p curveL. Evaluating against full `leadInMm` after a shortened
+ *        hop dumps the first body chord several mm below hover at draw feed.
  */
-inline float leadInDropOffsetZ(const ecs::CToolSettings& tool, float downZ, float s) {
-	const float L = std::max(1e-4f, std::max(0.f, tool.leadInMm));
+inline float leadInDropOffsetZ(const ecs::CToolSettings& tool, float downZ, float s,
+							   float curveL) {
+	const float Lfull = std::max(1e-4f, std::max(0.f, tool.leadInMm));
+	const float L = curveL > 1e-4f ? curveL : Lfull;
+	const float scale = std::min(1.f, L / Lfull);
 	const float dirUp = (tool.toolUpZ >= downZ) ? 1.f : -1.f;
-	const float h = std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - downZ));
+	const float h =
+		std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - downZ)) * scale;
 	return dirUp * h *
 		   leadCurve01(std::clamp(s / L, 0.f, 1.f), std::max(1.f, tool.leadInCurvePow));
 }
 
-/** @brief Z offset of the lift-off curve @p s mm after the climb start (0..leadOutMm). */
-inline float leadOutClimbOffsetZ(const ecs::CToolSettings& tool, float downZ, float s) {
-	const float L = std::max(1e-4f, std::max(0.f, tool.leadOutMm));
+/** @brief Z offset of the lift-off curve @p s mm after the climb start. */
+inline float leadOutClimbOffsetZ(const ecs::CToolSettings& tool, float downZ, float s,
+								 float curveL) {
+	const float Lfull = std::max(1e-4f, std::max(0.f, tool.leadOutMm));
+	const float L = curveL > 1e-4f ? curveL : Lfull;
+	const float scale = std::min(1.f, L / Lfull);
 	const float dirUp = (tool.toolUpZ >= downZ) ? 1.f : -1.f;
-	const float h = std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - downZ));
+	const float h =
+		std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - downZ)) * scale;
 	return dirUp * h *
 		   leadCurve01(std::clamp(s / L, 0.f, 1.f), std::max(1.f, tool.leadOutCurvePow));
 }
 
 /**
  * @brief Combined overlap Z offset at stroke arc-length @p dist.
- * @details Still descending inside the start zone (dist < landLate) and already
- * climbing inside the end zone (dist > strokeLen − liftEarly).
+ * @param leadInCurveL / leadOutCurveL Same scaled lengths emitLeadIn / emitLeadOut
+ *        used (`lead*Mm * scale`). Defaults to the unscaled leads.
  */
 inline float leadOverlapOffsetZAt(const ecs::CToolSettings& tool, float downZ, float dist,
-								  float strokeLen, float landLate, float liftEarly) {
+								  float strokeLen, float landLate, float liftEarly,
+								  float leadInCurveL = -1.f, float leadOutCurveL = -1.f) {
 	float off = 0.f;
 	if (landLate > 1e-4f && dist < landLate) {
-		off += leadInDropOffsetZ(tool, downZ, landLate - dist);
+		off += leadInDropOffsetZ(tool, downZ, landLate - dist, leadInCurveL);
 	}
 	if (liftEarly > 1e-4f && dist > strokeLen - liftEarly) {
-		off += leadOutClimbOffsetZ(tool, downZ, dist - (strokeLen - liftEarly));
+		off += leadOutClimbOffsetZ(tool, downZ, dist - (strokeLen - liftEarly), leadOutCurveL);
 	}
 	return off;
 }
@@ -693,7 +707,8 @@ inline int hopArcSteps(float radius, float tol) {
  * Excludes the point at @p at; the last point sits one radius along the hop.
  *
  * Use after a square (vertical) leave. After a smooth lead-out the tool is already
- * level at hover — @ref climbFromHoverPoints keeps that flat tangent.
+ * level at hover — @ref rigkit::plot::climbFromHoverPoints keeps that flat
+ * tangent.
  */
 inline std::vector<glm::vec3> climbRoundedPoints(const ecs::CToolSettings& tool, glm::vec2 at,
 												 float fromZ, float safeZ, glm::vec2 toward,
@@ -723,7 +738,8 @@ inline std::vector<glm::vec3> climbRoundedPoints(const ecs::CToolSettings& tool,
 
 /**
  * @brief Rise from hover onto the hop after a smooth lead-out.
- * @details Same vertical-plane quarter-circle as @ref climbRoundedPoints — the
+ * @details Same vertical-plane quarter-circle as
+ * @ref rigkit::plot::climbRoundedPoints — the
  * Travel Fillet shape with Smooth Leads off. The lead already left the tool
  * level at @p fromZ; a straight rise to the fillet height then the same top
  * rounding into @p toward keeps the corner a C, not an S. @p fromDir is unused
@@ -738,7 +754,8 @@ inline std::vector<glm::vec3> climbFromHoverPoints(const ecs::CToolSettings& too
 
 /**
  * @brief Drop to @p at / @p toZ from @p safeZ, rounding out of the hop from @p fromPt.
- * @details Mirror of @ref climbRoundedPoints: the tool leaves the run level, turns
+ * @details Mirror of @ref rigkit::plot::climbRoundedPoints — the tool leaves the
+ * run level, turns
  * a quarter circle in the vertical plane, and finishes falling straight. The first
  * point is where the arc begins, one radius short of @p at — travel to it first.
  */
@@ -787,7 +804,8 @@ struct LeadPreview3D {
  * Touchdown is the LAST point.
  * @param strokePath Optional stroke polyline so the overlap stretch follows the
  * real curve instead of a straight chord.
- * @param leadScale Hop compensation from @ref leadHopShrink, applied to the set
+ * @param leadScale Hop compensation from @ref rigkit::plot::leadHopShrink,
+ * applied to the set
  * lead length. Everything downstream reads the scaled length, so the curve, the
  * overlap clamp and the entry point stay one consistent shape.
  */
@@ -862,10 +880,11 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
  * @brief Lead-out as XYZ: curve up from the climb start, then rise at the exit.
  * @details Climb start is the FIRST point; it sits leadOverlapMm before @p end.
  * Travel Fillet after the lead uses the same vertical-plane quarter circle as a
- * square leave (@ref climbRoundedPoints), so Smooth Leads does not turn fillets
+ * square leave (@ref rigkit::plot::climbRoundedPoints), so Smooth Leads does not
+ * turn fillets
  * into S-curves.
  * @param nextEntry Aims the rounding; without it the rise ends square at safe Z.
- * @param leadScale Hop compensation from @ref leadHopShrink.
+ * @param leadScale Hop compensation from @ref rigkit::plot::leadHopShrink.
  */
 inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::vec2 end,
 										  glm::vec2 dir,

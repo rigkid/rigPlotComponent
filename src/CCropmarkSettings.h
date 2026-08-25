@@ -15,11 +15,14 @@ struct CCropmarkSettings {
 	float lengthMm = 10.f;
 	/** @brief Positive = inward from paper edge; negative = outward. */
 	float insetMm = 5.f;
+	/** @brief True = L arms bleed off the paper; false = inward L (stays on paper). */
+	bool outward = true;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Enabled", EPT_BOOL, &enabled},
 				{1, "Length (mm)", EPT_FLOAT, &lengthMm},
-				{2, "Inset (mm)", EPT_FLOAT, &insetMm}};
+				{2, "Inset (mm)", EPT_FLOAT, &insetMm},
+				{3, "Outward", EPT_BOOL, &outward}};
 	}
 };
 

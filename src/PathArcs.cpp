@@ -1,4 +1,5 @@
 #include "PathArcs.h"
+#include "PathEllipticArc.h"
 
 #include <algorithm>
 #include <cmath>
@@ -192,8 +193,7 @@ float hausdorffToCircle(glm::vec2 p0, glm::vec2 c1, glm::vec2 c2, glm::vec2 p1, 
 		return std::abs(glm::length(bezierEval(p0, c1, c2, p1, t) - center) - radius);
 	};
 	const auto radialDot = [&](float t) {
-		return glm::dot(bezierEval(p0, c1, c2, p1, t) - center,
-						bezierDeriv(p0, c1, c2, p1, t));
+		return glm::dot(bezierEval(p0, c1, c2, p1, t) - center, bezierDeriv(p0, c1, c2, p1, t));
 	};
 
 	constexpr int kCoarseSamples = 32;
@@ -380,6 +380,22 @@ std::vector<PathArc> pathToArcs(const ecs::CPath& path, float tolMm) {
 			const glm::vec2 c1 = cur + (cmd.c1 - cur) * (2.f / 3.f);
 			const glm::vec2 c2 = cmd.p + (cmd.c1 - cmd.p) * (2.f / 3.f);
 			subdivideBiArc(cur, c1, c2, cmd.p, tol, kMaxSubdivDepth, run);
+			cur = cmd.p;
+			break;
+		}
+		case Cmd::ArcTo: {
+			ecs::CPath cubics;
+			path::appendCubics(path::fromCommand(cur, cmd), cubics);
+			glm::vec2 a0 = cur;
+			for (const auto& cubic : cubics.commands) {
+				if (cubic.type == Cmd::CubicTo) {
+					subdivideBiArc(a0, cubic.c1, cubic.c2, cubic.p, tol, kMaxSubdivDepth, run);
+					a0 = cubic.p;
+				} else if (cubic.type == Cmd::LineTo) {
+					lineTo(cubic.p);
+					a0 = cubic.p;
+				}
+			}
 			cur = cmd.p;
 			break;
 		}

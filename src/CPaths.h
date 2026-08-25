@@ -45,6 +45,11 @@ struct CPaths {
 	std::vector<float> pathFilletInMm;
 	/// 1 = EvenOdd fill of compound subpaths; empty/0 = NonZero (the SVG default).
 	std::vector<uint8_t> pathFillRule;
+	/// Per-path dash on/off lengths (mm). Empty inner / missing slot = solid.
+	/// Odd-count patterns repeat doubled (SVG stroke-dasharray).
+	std::vector<std::vector<float>> pathDash;
+	/// Pattern start offset (mm). Missing slot = 0.
+	std::vector<float> pathDashOffset;
 
 	bool empty() const { return paths.empty(); }
 	bool isTravel(size_t i) const {
@@ -78,6 +83,21 @@ struct CPaths {
 	bool isEvenOdd(size_t i) const {
 		return i < pathFillRule.size() && pathFillRule[i] != 0;
 	}
+	/** @brief True when this path carries a usable dash pattern. */
+	bool isDashed(size_t i) const {
+		if (i >= pathDash.size()) {
+			return false;
+		}
+		for (float v : pathDash[i]) {
+			if (v > 0.f) {
+				return true;
+			}
+		}
+		return false;
+	}
+	float dashOffset(size_t i) const {
+		return i < pathDashOffset.size() ? pathDashOffset[i] : 0.f;
+	}
 	/** @brief Climb fillet into travel @p i; @p fallback when the slot is unset. */
 	float hopFilletOutMm(size_t i, float fallback) const {
 		if (i >= pathFilletOutMm.size() || pathFilletOutMm[i] < 0.f) {
@@ -108,6 +128,8 @@ struct CPaths {
 		pathFilletOutMm.clear();
 		pathFilletInMm.clear();
 		pathFillRule.clear();
+		pathDash.clear();
+		pathDashOffset.clear();
 	}
 };
 

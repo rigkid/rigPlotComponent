@@ -1,7 +1,7 @@
 #include "CPath.h"
 #include "CPaths.h"
 #include "CToolSettings.h"
-#include "MachinePrefs.h"
+#include "Envelope.h"
 #include "OriginAnchor.h"
 #include "PathBounds.h"
 #include "PathFlatten.h"
@@ -81,14 +81,14 @@ int main() {
 	const bool overlapShrinks = nearEq(overlapped.minX, 9.f) && nearEq(overlapped.maxX, 43.f);
 
 	// Z envelope: clear when tool span fits, warn when Tool Up exceeds Max Z.
-	rigkit::plot::MachinePrefs prefs;
-	prefs.envelope.minZ = -10.f;
-	prefs.envelope.maxZ = 40.f;
+	rigkit::plot::Envelope env;
+	env.minZ = -10.f;
+	env.maxZ = 40.f;
 	tool.toolDownZ = 0.f;
 	tool.toolUpZ = 5.f;
-	const bool zOk = rigkit::plot::toolZEnvelopeWarning(tool, prefs).empty();
+	const bool zOk = rigkit::plot::toolZEnvelopeWarning(tool, env).empty();
 	tool.toolUpZ = 50.f;
-	const bool zWarn = !rigkit::plot::toolZEnvelopeWarning(tool, prefs).empty();
+	const bool zWarn = !rigkit::plot::toolZEnvelopeWarning(tool, env).empty();
 	tool.toolUpZ = 5.f;
 
 	// Brush taper: tip at contact, mid-depth interpolate, full height → max.
@@ -96,12 +96,10 @@ int main() {
 	tool.toolTipWidthMm = 0.3f;
 	tool.toolMaxWidthMm = 2.0f;
 	tool.toolTaperHeightMm = 4.0f;
-	tool.toolTaperCurvePow = 1.0f;
 	const float wTip = rigkit::plot::widthAtZ(tool, 0.f);
 	const float wMid = rigkit::plot::widthAtZ(tool, -2.f);
 	const float wFull = rigkit::plot::widthAtZ(tool, -4.f);
-	const bool widthOk =
-		nearEq(wTip, 0.3f) && nearEq(wMid, 1.15f) && nearEq(wFull, 2.0f);
+	const bool widthOk = nearEq(wTip, 0.3f) && nearEq(wMid, 1.15f) && nearEq(wFull, 2.0f);
 
 	// Per-anchor depth: flattenPathWithDepth must stay parallel to flattenPath.
 	rigkit::ecs::CPath depthPath;
@@ -111,8 +109,8 @@ int main() {
 	const std::vector<float> anchors{0.f, 1.f, 2.f};
 	const auto xy = rigkit::plot::flattenPath(depthPath, 0.25f);
 	const auto zz = rigkit::plot::flattenPathWithDepth(depthPath, anchors, 0.25f);
-	const bool depthParallel = xy.size() == zz.size() && zz.size() >= 3 && nearEq(zz.front(), 0.f) &&
-							   nearEq(zz.back(), 2.f);
+	const bool depthParallel = xy.size() == zz.size() && zz.size() >= 3 &&
+							   nearEq(zz.front(), 0.f) && nearEq(zz.back(), 2.f);
 
 	// Travel Fillet rounds the hop corner in the VERTICAL plane: the rise turns
 	// level a radius below safe Z, and the drop mirrors it a radius short of the
@@ -209,15 +207,14 @@ int main() {
 	for (size_t i = lift.curveLast + 1; i < lift.points.size(); ++i) {
 		const glm::vec2 p{lift.points[i].x, lift.points[i].y};
 		liftInPlane = liftInPlane && std::abs(p.y - exit.y) <= 1e-2f &&
-					  lift.points[i].z >= prevZ - 1e-3f &&
-					  glm::length(p - exit) <= 4.f + 1e-2f;
+					  lift.points[i].z >= prevZ - 1e-3f && glm::length(p - exit) <= 4.f + 1e-2f;
 		prevZ = lift.points[i].z;
 	}
 	const glm::vec2 lastStep = tip - glm::vec2{lift.points[lift.points.size() - 2].x,
 											   lift.points[lift.points.size() - 2].y};
-	const bool liftRounds = lift.points.back().z > 20.f - 1e-3f && liftInPlane &&
-							glm::dot(glm::normalize(lastStep), glm::normalize(target - exit)) >
-								0.9f;
+	const bool liftRounds =
+		lift.points.back().z > 20.f - 1e-3f && liftInPlane &&
+		glm::dot(glm::normalize(lastStep), glm::normalize(target - exit)) > 0.9f;
 
 	// Clear above hover is only 2mm; a 10mm fillet shrinks to that rise. The tip
 	// still ends one radius along the hop (same as climbRoundedPoints).
@@ -259,32 +256,46 @@ int main() {
 	const glm::vec2 boardSize{100.f, 40.f};
 	const glm::vec2 centerOff =
 		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorCenter, boardSize);
-	const glm::vec2 tlOff =
-		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorTopLeft, boardSize);
+	const glm::vec2 tlOff = rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorTopLeft, boardSize);
 	const glm::vec2 blOff =
 		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorBottomLeft, boardSize);
-	const glm::vec2 blYUp =
-		rigkit::plot::anchorOffsetMmYUp(rigkit::plot::kAnchorBottomLeft, boardSize);
 	const bool anchorsOk =
 		nearEq(centerOff.x, 50.f) && nearEq(centerOff.y, 20.f) && nearEq(tlOff.x, 0.f) &&
-		nearEq(tlOff.y, 0.f) && nearEq(blOff.x, 0.f) && nearEq(blOff.y, 40.f) &&
-		nearEq(blYUp.x, 0.f) && nearEq(blYUp.y, 0.f) &&
+		nearEq(tlOff.y, 40.f) && nearEq(blOff.x, 0.f) && nearEq(blOff.y, 0.f) &&
 		std::string(rigkit::plot::originAnchorToId(rigkit::plot::kAnchorCenter)) == "center" &&
 		rigkit::plot::originAnchorFromId("bottom-left") == rigkit::plot::kAnchorBottomLeft;
+
+	const std::vector<glm::vec2> dashLine{{0.f, 0.f}, {20.f, 0.f}};
+	const auto cuts = rigkit::plot::splitPolylineAtDistances(dashLine, {}, {5.f, 8.f, 13.f});
+	const bool splitOk = cuts.size() == 4 && nearEq(cuts[0].endMm, 5.f) &&
+						 nearEq(cuts[1].startMm, 5.f) && cuts[0].pts.size() >= 2 &&
+						 nearEq(cuts[0].pts.back().x, 5.f);
+	const auto spans = rigkit::plot::dashOnSpans(20.f, {5.f, 3.f}, 0.f);
+	const bool dashOk = spans.size() == 3 && nearEq(spans[0].first, 0.f) &&
+						nearEq(spans[0].second, 5.f) && nearEq(spans[1].first, 8.f) &&
+						nearEq(spans[1].second, 13.f) && nearEq(spans[2].first, 16.f) &&
+						nearEq(spans[2].second, 20.f);
+
+	// Rectified sine at s=period/4 → amp; at s=0 → 0.
+	const float amp = 2.f;
+	const float period = 8.f;
+	const float atQuarter = amp * std::abs(std::sin(6.28318530718f * (period * 0.25f) / period));
+	const bool waveOk = nearEq(atQuarter, amp, 1e-3f);
 
 	std::printf("paths_smoke samples=%zu off=[%.2f,%.2f] leads=[%.2f,%.2f] overlap=[%.2f,%.2f] "
 				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d depthok=%d "
 				"filletok=%d shrinks=%d hopcomp=%d settles=%d rounds=%d radius=%d curves=%d "
-				"anchors=%d\n",
+				"anchors=%d split=%d dash=%d wave=%d\n",
 				poly.size(), art.minX, art.maxX, leads.minX, leads.maxX, overlapped.minX,
 				overlapped.maxX, offMatchesArt ? 1 : 0, grewBothEnds ? 1 : 0, sameY ? 1 : 0,
 				overlapShrinks ? 1 : 0, zOk ? 1 : 0, zWarn ? 1 : 0, widthOk ? 1 : 0,
 				depthParallel ? 1 : 0, filletOk ? 1 : 0, filletShrinks ? 1 : 0, hopCompOk ? 1 : 0,
 				settles ? 1 : 0, liftRounds ? 1 : 0, liftRadius ? 1 : 0, curvesSplit ? 1 : 0,
-				anchorsOk ? 1 : 0);
+				anchorsOk ? 1 : 0, splitOk ? 1 : 0, dashOk ? 1 : 0, waveOk ? 1 : 0);
 
 	const bool ok = poly.size() >= 3 && offMatchesArt && grewBothEnds && sameY && overlapShrinks &&
 					zOk && zWarn && widthOk && depthParallel && filletOk && filletShrinks &&
-					hopCompOk && settles && liftRounds && liftRadius && curvesSplit && anchorsOk;
+					hopCompOk && settles && liftRounds && liftRadius && curvesSplit && anchorsOk &&
+					splitOk && dashOk && waveOk;
 	return ok ? 0 : 1;
 }

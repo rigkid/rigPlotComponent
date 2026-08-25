@@ -1,5 +1,12 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Per-layer dirty flag that tells the bed presenter when to re-bake a path bag.
+ * @details Data only: the CPU flatten and the vertex buffer live in `BedPathGpuPresenter`.
+ * Call `markPathGpuCacheDirty` after any path edit, import, or generate.
+ */
+
 #include <entt/entt.hpp>
 #include <vector>
 #include "ecs/PropertyReflection.h"

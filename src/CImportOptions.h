@@ -1,5 +1,10 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Per-format import/place options and the place-mode enum they store.
+ */
+
 #include <vector>
 #include "ecs/PropertyReflection.h"
 
@@ -15,7 +20,7 @@ enum class ImportPlaceMode : int {
 /**
  * @brief Per-format import/place options on the plot-doc entity — data only.
  * @details Honored by PlotDoc::importSvg / importDxf / importGcode when placing.
- * Mode ints match @ref ImportPlaceMode.
+ * Mode ints match @ref rigkit::ecs::ImportPlaceMode.
  */
 struct CImportOptions {
 	int svgPlaceMode = static_cast<int>(ImportPlaceMode::Replace);

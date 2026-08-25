@@ -1,5 +1,12 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Register the plot POD codecs that save and load plot data in a `.rig` document.
+ * @details The registry is only forward declared here, so plot components stay free of
+ * rigProject headers. Register during pack setup, before any document loads.
+ */
+
 namespace rigkit {
 namespace project {
 class ComponentSerializerRegistry;

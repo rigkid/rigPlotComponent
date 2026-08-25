@@ -23,21 +23,21 @@ const std::vector<PaperPreset>& builtinPaperPresets() {
 	return k;
 }
 
-bool applyPaperPreset(std::size_t index, ecs::CPlotDoc& meta) {
+bool applyPaperPreset(std::size_t index, glm::vec2& sizeMM) {
 	const auto& presets = builtinPaperPresets();
 	if (index >= presets.size()) {
 		return false;
 	}
 	const auto& p = presets[index];
-	meta.sizeMM = {p.w, p.h};
+	sizeMM = {p.w, p.h};
 	return true;
 }
 
-std::size_t findPaperPresetIndex(const ecs::CPlotDoc& meta) {
+std::size_t findPaperPresetIndex(const glm::vec2& sizeMM) {
 	const auto& presets = builtinPaperPresets();
 	for (std::size_t i = 0; i < presets.size(); ++i) {
 		const auto& p = presets[i];
-		if (nearEq(meta.sizeMM.x, p.w) && nearEq(meta.sizeMM.y, p.h)) {
+		if (nearEq(sizeMM.x, p.w) && nearEq(sizeMM.y, p.h)) {
 			return i;
 		}
 	}

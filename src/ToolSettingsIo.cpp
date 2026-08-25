@@ -1,10 +1,12 @@
 #include "ToolSettingsIo.h"
+#include "core/TypeJson.h"
 
 namespace rigkit {
 namespace plot {
 
 void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 	j["presetName"] = t.presetName;
+	j["color"] = colorToJson(t.color);
 	j["toolDownZ"] = t.toolDownZ;
 	j["toolUpZ"] = t.toolUpZ;
 	j["drawSpeed"] = t.drawSpeed;
@@ -15,8 +17,10 @@ void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 	j["toolTipWidthMm"] = t.toolTipWidthMm;
 	j["toolMaxWidthMm"] = t.toolMaxWidthMm;
 	j["toolTaperHeightMm"] = t.toolTaperHeightMm;
-	j["toolTaperCurvePow"] = t.toolTaperCurvePow;
-	j["toolTaperBulge"] = t.toolTaperBulge;
+	j["toolTaperP1x"] = t.toolTaperP1x;
+	j["toolTaperP1y"] = t.toolTaperP1y;
+	j["toolTaperP2x"] = t.toolTaperP2x;
+	j["toolTaperP2y"] = t.toolTaperP2y;
 	j["smoothLeads"] = t.smoothLeads;
 	j["leadInMm"] = t.leadInMm;
 	j["leadOutMm"] = t.leadOutMm;
@@ -38,6 +42,9 @@ void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 
 void toolSettingsFromJson(const json& j, ecs::CToolSettings& t) {
 	t.presetName = j.value("presetName", t.presetName);
+	if (j.contains("color")) {
+		t.color = colorFromJson(j["color"], t.color);
+	}
 	t.toolDownZ = j.value("toolDownZ", t.toolDownZ);
 	t.toolUpZ = j.value("toolUpZ", t.toolUpZ);
 	t.drawSpeed = j.value("drawSpeed", t.drawSpeed);
@@ -49,8 +56,10 @@ void toolSettingsFromJson(const json& j, ecs::CToolSettings& t) {
 	t.toolTipWidthMm = j.value("toolTipWidthMm", t.toolTipWidthMm);
 	t.toolMaxWidthMm = j.value("toolMaxWidthMm", t.toolMaxWidthMm);
 	t.toolTaperHeightMm = j.value("toolTaperHeightMm", t.toolTaperHeightMm);
-	t.toolTaperCurvePow = j.value("toolTaperCurvePow", t.toolTaperCurvePow);
-	t.toolTaperBulge = j.value("toolTaperBulge", t.toolTaperBulge);
+	t.toolTaperP1x = j.value("toolTaperP1x", t.toolTaperP1x);
+	t.toolTaperP1y = j.value("toolTaperP1y", t.toolTaperP1y);
+	t.toolTaperP2x = j.value("toolTaperP2x", t.toolTaperP2x);
+	t.toolTaperP2y = j.value("toolTaperP2y", t.toolTaperP2y);
 
 	t.smoothLeads = j.value("smoothLeads", t.smoothLeads);
 	t.leadInMm = j.value("leadInMm", t.leadInMm);

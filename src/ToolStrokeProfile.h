@@ -27,17 +27,64 @@ struct StrokeSample {
 };
 
 /**
- * @brief Unit side profile along taper depth: power curve + optional mid bulge.
- * @details Endpoints stay 0 and 1 for the power term; bulge adds a parabolic
- * hump (4u(1-u)) so the mid can exceed 1 (sides bow past Max Width) or go
- * concave when negative.
+ * @brief Cubic Bézier through P0(0,0), P1(x1,y1), P2(x2,y2), P3(1,1).
+ * @details Evaluated as y for a given x, the way a CSS timing function is:
+ * invert x(t) then read y(t). Clamping the x controls to 0..1 keeps x(t)
+ * monotonic, so there is exactly one y per x. y is deliberately unclamped —
+ * above 1 the brush sides bow out past Max Width, below 0 they pinch inside
+ * the tip.
  */
-inline float taperShape01(float t, float pow, float bulge) {
-	t = std::clamp(t, 0.f, 1.f);
-	const float p = std::max(1e-3f, pow);
-	const float u = std::pow(t, p);
-	const float bump = 4.f * u * (1.f - u);
-	return u + bulge * bump;
+inline float bezierShape01(float x, float x1, float y1, float x2, float y2) {
+	x1 = std::clamp(x1, 0.f, 1.f);
+	x2 = std::clamp(x2, 0.f, 1.f);
+	x = std::clamp(x, 0.f, 1.f);
+	if (x <= 0.f) {
+		return 0.f;
+	}
+	if (x >= 1.f) {
+		return 1.f;
+	}
+	// Bernstein form with the two fixed endpoints folded in (c0 = 0, c3 = 1).
+	auto curve = [](float c1, float c2, float t) {
+		const float mt = 1.f - t;
+		return 3.f * mt * mt * t * c1 + 3.f * mt * t * t * c2 + t * t * t;
+	};
+	auto slope = [](float c1, float c2, float t) {
+		const float mt = 1.f - t;
+		return 3.f * mt * mt * c1 + 6.f * mt * t * (c2 - c1) + 3.f * t * t * (1.f - c2);
+	};
+
+	float t = x; // x(t) never strays far from t, so this is a good seed.
+	for (int i = 0; i < 8; ++i) {
+		const float err = curve(x1, x2, t) - x;
+		if (std::abs(err) < 1e-6f) {
+			break;
+		}
+		const float d = slope(x1, x2, t);
+		if (std::abs(d) < 1e-6f) {
+			break; // Flat spot: Newton cannot help, fall through to bisection.
+		}
+		t = std::clamp(t - err / d, 0.f, 1.f);
+	}
+	if (std::abs(curve(x1, x2, t) - x) > 1e-5f) {
+		float lo = 0.f;
+		float hi = 1.f;
+		for (int i = 0; i < 32; ++i) {
+			t = 0.5f * (lo + hi);
+			if (curve(x1, x2, t) < x) {
+				lo = t;
+			} else {
+				hi = t;
+			}
+		}
+	}
+	return curve(y1, y2, t);
+}
+
+/** @brief Unit side profile at depth fraction @p t, from the tool's Bézier handles. */
+inline float taperShape01(const ecs::CToolSettings& tool, float t) {
+	return bezierShape01(t, tool.toolTaperP1x, tool.toolTaperP1y, tool.toolTaperP2x,
+						 tool.toolTaperP2y);
 }
 
 /**
@@ -51,7 +98,7 @@ inline float widthAtZ(const ecs::CToolSettings& tool, float z) {
 	const float maxW = std::max(tip, tool.toolMaxWidthMm);
 	const float H = std::max(0.f, tool.toolTaperHeightMm);
 	if (H <= 1e-6f) {
-		return tip; // constant-width pen (legacy toolWidth / penWidth)
+		return tip; // constant-width pen
 	}
 	const float dirUp = (tool.toolUpZ >= tool.toolDownZ) ? 1.f : -1.f;
 	const float depth = dirUp * (tool.toolContactZ - z);
@@ -59,7 +106,7 @@ inline float widthAtZ(const ecs::CToolSettings& tool, float z) {
 		return tip;
 	}
 	const float t = std::clamp(depth / H, 0.f, 1.f);
-	const float shaped = taperShape01(t, tool.toolTaperCurvePow, tool.toolTaperBulge);
+	const float shaped = taperShape01(tool, t);
 	return std::max(0.f, tip + (maxW - tip) * shaped);
 }
 

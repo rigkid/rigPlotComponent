@@ -1,5 +1,7 @@
 #include "PathFlatten.h"
+#include <algorithm>
 #include <cmath>
+#include "PathEllipticArc.h"
 
 namespace rigkit {
 namespace plot {
@@ -100,7 +102,8 @@ std::vector<float> flattenPathWithDepth(const ecs::CPath& path, const std::vecto
 		if (cmd.type == ecs::CPath::Cmd::Close) {
 			continue;
 		}
-		anchorZ.push_back(zi < zOffsets.size() ? zOffsets[zi] : (anchorZ.empty() ? 0.f : anchorZ.back()));
+		anchorZ.push_back(zi < zOffsets.size() ? zOffsets[zi]
+											   : (anchorZ.empty() ? 0.f : anchorZ.back()));
 		++zi;
 	}
 	if (anchorZ.empty()) {
@@ -164,6 +167,19 @@ std::vector<float> flattenPathWithDepth(const ecs::CPath& path, const std::vecto
 			curZ = z1;
 			break;
 		}
+		case Cmd::ArcTo: {
+			const float z1 = anchor < anchorZ.size() ? anchorZ[anchor] : curZ;
+			++anchor;
+			std::vector<glm::vec2> pts;
+			path::flatten(path::fromCommand(cur, cmd), tol, pts);
+			const float n = pts.empty() ? 1.f : static_cast<float>(pts.size());
+			for (size_t i = 0; i < pts.size(); ++i) {
+				emit(curZ + (z1 - curZ) * (static_cast<float>(i + 1) / n));
+			}
+			cur = cmd.p;
+			curZ = z1;
+			break;
+		}
 		case Cmd::Close:
 			if (hasStart && glm::length(cur - start) > 1e-5f) {
 				emit(startZ);
@@ -216,6 +232,10 @@ std::vector<std::vector<glm::vec2>> flattenPathContours(const ecs::CPath& path, 
 			break;
 		case Cmd::QuadTo:
 			subdivideQuad(cur, cmd.c1, cmd.p, tol, curPoly, 0);
+			cur = cmd.p;
+			break;
+		case Cmd::ArcTo:
+			path::flatten(path::fromCommand(cur, cmd), tol, curPoly);
 			cur = cmd.p;
 			break;
 		case Cmd::Close:
@@ -276,6 +296,183 @@ PathTravelStats measurePaths(const ecs::CPaths& paths, float flattenTolMm) {
 		haveTip = true;
 	}
 	return s;
+}
+
+namespace {
+
+bool pointAtDistance(const std::vector<glm::vec2>& poly, const std::vector<float>& z, float d,
+					 glm::vec2& outP, float& outZ) {
+	if (poly.size() < 2) {
+		return false;
+	}
+	const bool haveZ = z.size() == poly.size();
+	float acc = 0.f;
+	for (size_t i = 0; i + 1 < poly.size(); ++i) {
+		const float len = glm::length(poly[i + 1] - poly[i]);
+		if (acc + len >= d - 1e-6f || i + 2 == poly.size()) {
+			const float t = len < 1e-12f ? 0.f : std::clamp((d - acc) / len, 0.f, 1.f);
+			outP = glm::mix(poly[i], poly[i + 1], t);
+			outZ = haveZ ? glm::mix(z[i], z[i + 1], t) : 0.f;
+			return true;
+		}
+		acc += len;
+	}
+	outP = poly.back();
+	outZ = haveZ ? z.back() : 0.f;
+	return true;
+}
+
+} // namespace
+
+PolylineSplit extractPolylineSpan(const std::vector<glm::vec2>& poly,
+								  const std::vector<float>& zOffsets, float startMm, float endMm) {
+	PolylineSplit out;
+	if (poly.size() < 2 || endMm <= startMm + 1e-5f) {
+		return out;
+	}
+	const bool haveZ = zOffsets.size() == poly.size();
+	float acc = 0.f;
+	bool started = false;
+	auto push = [&](const glm::vec2& p, float z) {
+		if (!out.pts.empty() && glm::length(out.pts.back() - p) < 1e-6f) {
+			return;
+		}
+		out.pts.push_back(p);
+		if (haveZ) {
+			out.z.push_back(z);
+		}
+	};
+
+	glm::vec2 startP{};
+	float startZ = 0.f;
+	if (!pointAtDistance(poly, zOffsets, startMm, startP, startZ)) {
+		return out;
+	}
+
+	for (size_t i = 0; i + 1 < poly.size(); ++i) {
+		const glm::vec2 a = poly[i];
+		const glm::vec2 b = poly[i + 1];
+		const float len = glm::length(b - a);
+		const float next = acc + len;
+		if (next < startMm - 1e-6f) {
+			acc = next;
+			continue;
+		}
+		if (!started) {
+			push(startP, startZ);
+			started = true;
+		}
+		if (next <= endMm + 1e-6f) {
+			push(b, haveZ ? zOffsets[i + 1] : 0.f);
+			acc = next;
+			continue;
+		}
+		glm::vec2 endP{};
+		float endZ = 0.f;
+		pointAtDistance(poly, zOffsets, endMm, endP, endZ);
+		push(endP, endZ);
+		break;
+	}
+	out.startMm = startMm;
+	out.endMm = endMm;
+	return out;
+}
+
+std::vector<PolylineSplit> splitPolylineAtDistances(const std::vector<glm::vec2>& poly,
+													 const std::vector<float>& zOffsets,
+													 const std::vector<float>& distances) {
+	std::vector<PolylineSplit> out;
+	if (poly.size() < 2) {
+		return out;
+	}
+	float total = 0.f;
+	for (size_t i = 1; i < poly.size(); ++i) {
+		total += glm::length(poly[i] - poly[i - 1]);
+	}
+	if (total < 1e-5f) {
+		return out;
+	}
+	std::vector<float> cuts;
+	cuts.push_back(0.f);
+	for (float d : distances) {
+		if (d > 1e-5f && d < total - 1e-5f) {
+			cuts.push_back(d);
+		}
+	}
+	cuts.push_back(total);
+	std::sort(cuts.begin(), cuts.end());
+	cuts.erase(std::unique(cuts.begin(), cuts.end(),
+						   [](float a, float b) { return std::abs(a - b) < 1e-5f; }),
+			   cuts.end());
+	for (size_t i = 0; i + 1 < cuts.size(); ++i) {
+		auto piece = extractPolylineSpan(poly, zOffsets, cuts[i], cuts[i + 1]);
+		if (piece.pts.size() >= 2) {
+			out.push_back(std::move(piece));
+		}
+	}
+	return out;
+}
+
+std::vector<std::pair<float, float>> dashOnSpans(float pathLenMm,
+												 const std::vector<float>& pattern,
+												 float offsetMm) {
+	std::vector<std::pair<float, float>> spans;
+	if (pathLenMm < 1e-5f || pattern.empty()) {
+		return spans;
+	}
+	std::vector<float> p;
+	p.reserve(pattern.size() * 2);
+	for (float v : pattern) {
+		if (v < 0.f) {
+			return {};
+		}
+		p.push_back(v);
+	}
+	if (p.size() % 2 == 1) {
+		p.insert(p.end(), pattern.begin(), pattern.end());
+	}
+	float period = 0.f;
+	for (float v : p) {
+		period += v;
+	}
+	if (period < 1e-6f) {
+		return spans;
+	}
+	float offset = std::fmod(offsetMm, period);
+	if (offset < 0.f) {
+		offset += period;
+	}
+	size_t slot = 0;
+	float acc = 0.f;
+	while (slot < p.size() && acc + p[slot] <= offset + 1e-6f) {
+		acc += p[slot];
+		++slot;
+	}
+	float intoSlot = offset - acc;
+	float s = 0.f;
+	while (s < pathLenMm - 1e-5f) {
+		if (slot >= p.size()) {
+			slot = 0;
+		}
+		const float slotLeft = p[slot] - intoSlot;
+		if (slotLeft < 1e-6f) {
+			++slot;
+			intoSlot = 0.f;
+			continue;
+		}
+		const float take = std::min(slotLeft, pathLenMm - s);
+		if ((slot % 2) == 0 && take > 1e-5f) {
+			spans.push_back({s, s + take});
+		}
+		s += take;
+		if (take >= slotLeft - 1e-6f) {
+			++slot;
+			intoSlot = 0.f;
+		} else {
+			intoSlot += take;
+		}
+	}
+	return spans;
 }
 
 } // namespace plot

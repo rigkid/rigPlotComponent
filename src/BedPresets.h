@@ -17,10 +17,10 @@ struct BedPresets {
 	static std::string presetsDirectory();
 	static std::vector<std::string> listPresetNames();
 
-	/** @brief Write all bed zones + snippets from @p ecs to beds/<name>.json. */
+	/** @brief Write all bed zones + snippets from @p ecs to `beds/<name>.json`. */
 	static bool savePreset(MEcs& ecs, const std::string& presetName);
 
-	/** @brief Replace bed zones + snippets from beds/<name>.json. Keeps documents. */
+	/** @brief Replace bed zones + snippets from `beds/<name>.json`. Keeps documents. */
 	static bool loadPreset(MEcs& ecs, const std::string& presetName);
 
 	static bool deletePreset(const std::string& presetName);
