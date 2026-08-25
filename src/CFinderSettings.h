@@ -191,9 +191,9 @@ struct CompositeFinderSettings {
 
 /**
  * @brief Per-layer finder selection + settings bag — data only.
- * @details Holds tuning for the full ofx plotter finder set so switching type
- * (and future fulfillments) does not lose fields. Algorithms that run today
- * live in rigPlotFinders; the rest stay POD until ported.
+ * @details Holds tuning for every finder type so switching does not lose fields.
+ * Algorithms that run today live in rigPlotFinders; the rest stay POD until
+ * ported.
  */
 struct CFinderSettings {
 	int brushIndex = 0;

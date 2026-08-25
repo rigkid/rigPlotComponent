@@ -17,11 +17,15 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Mask input for an FBO composite pass (ofxCompositorKit MaskSource).
+ * @brief Mask input for an FBO composite pass.
  * @details PathIndex matches CPlotLayer / SoftMaskOps. PaintedFbo and SubtreeAlpha
  * are reserved for later GPU mask sources.
  */
 enum class CompositeMaskSource : int { None = 0, PathIndex = 1, PaintedFbo = 2, SubtreeAlpha = 3 };
+
+inline constexpr const char* kCompositeMaskSourceNames[] = {"None", "Path Index", "Painted Fbo",
+															 "Subtree Alpha"};
+inline constexpr int kCompositeMaskSourceCount = 4;
 
 /**
  * @brief `rig.render.blend` modes. Integer values are shader uniforms — do not reorder.
@@ -86,7 +90,8 @@ struct CCompositePass {
 
 	std::vector<sProp> GetProperties() {
 		return {
-			{0, "Mask Source", EPT_INT, &maskSource},
+			{0, "Mask Source", EPT_ENUM, &maskSource, kCompositeMaskSourceNames,
+			 kCompositeMaskSourceCount},
 			{1, "Mask Path", EPT_INT, &maskPathIndex},
 			{2, "Blend Mode", EPT_ENUM, &blendMode, kBlendModeNames, kBlendModeCount},
 			{3, "Dirty", EPT_BOOL, &dirty},

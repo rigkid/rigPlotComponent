@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "author": "Rigkid",
   "license": "MIT Rigkid Contributors",
-  "description": "Plotter domain POD components (CPaths bags, layers, zones, pen). DATA ONLY. General CPath lives in rigComponent.",
+  "description": "Plotter domain POD components (CPaths bags, layers, artboards, pen, bed). DATA ONLY. General CPath lives in rigComponent.",
   "dependencies": [
     {
       "name": "rigComponent",

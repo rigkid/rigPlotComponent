@@ -53,7 +53,7 @@ struct CArtboardFixture {
 	std::vector<sProp> GetProperties() {
 		return {{0, "Min Z", EPT_FLOAT, &zMin},
 				{1, "Height (Z)", EPT_FLOAT, &height},
-				{2, "Origin Height", EPT_INT, &originHeight, plot::kOriginAnchorHeightLabels,
+				{2, "Origin Height", EPT_ENUM, &originHeight, plot::kOriginAnchorHeightLabels,
 				 plot::kOriginAnchorHeightCount},
 				{3, "Model Path", EPT_STRING, &modelPath},
 				{4, "Model Visible", EPT_BOOL, &modelVisible},

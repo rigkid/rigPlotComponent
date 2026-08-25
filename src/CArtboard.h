@@ -86,9 +86,13 @@ struct CArtboard {
 				{4, "Y (mm)", EPT_FLOAT, &pos.y},
 				{5, "W (mm)", EPT_FLOAT, &size.x},
 				{6, "H (mm)", EPT_FLOAT, &size.y},
-				{7, "Origin", EPT_INT, &originAnchor, plot::kOriginAnchorLabels,
+				{7, "Origin", EPT_ENUM, &originAnchor, plot::kOriginAnchorLabels,
 				 plot::kOriginAnchorCount},
-				{8, "Visible", EPT_BOOL, &visible}};
+				{8, "Visible", EPT_BOOL, &visible},
+				{9, "Color", EPT_COLOR, &color},
+				{10, "Show Grid", EPT_BOOL, &showGrid},
+				{11, "Show Margins", EPT_BOOL, &showMargins},
+				{12, "Grid Step", EPT_FLOAT, &gridStepMm}};
 	}
 };
 

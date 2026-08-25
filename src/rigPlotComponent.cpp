@@ -36,10 +36,7 @@
 
 namespace rigkit {
 
-rigPlotComponent::rigPlotComponent() : IPack("rigPlotComponent") {
-	
-
-}
+rigPlotComponent::rigPlotComponent() : IPack("rigPlotComponent") {}
 
 bool rigPlotComponent::init() {
 	spdlog::info("[rigPlotComponent] init (data-only)");

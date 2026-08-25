@@ -20,7 +20,7 @@ namespace ecs {
  * - workzone set: `offsetX/Y/Z` are **zone-local mm** from the doc origin cell;
  *   the document rides with the zone. `originHeight` is the zone envelope cell
  *   (min / center / max Z) that local 0 sits on; `offsetZ` is extra from there.
- * `workspaceId` resolves against `CArtboard::id` (former `zoneId`).
+ * `workspaceId` resolves against `CArtboard::id`.
  */
 struct CPlotDoc {
 	std::string name = "Untitled";
@@ -48,7 +48,7 @@ struct CPlotDoc {
 				{5, "Place X (mm)", EPT_FLOAT, &offsetX},
 				{6, "Place Y (mm)", EPT_FLOAT, &offsetY},
 				{7, "Place Z (mm)", EPT_FLOAT, &offsetZ},
-				{8, "Origin Height", EPT_INT, &originHeight, plot::kOriginAnchorHeightLabels,
+				{8, "Origin Height", EPT_ENUM, &originHeight, plot::kOriginAnchorHeightLabels,
 				 plot::kOriginAnchorHeightCount}};
 	}
 };

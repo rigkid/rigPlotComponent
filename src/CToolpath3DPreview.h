@@ -19,7 +19,6 @@ struct CToolpath3DPreview {
 	bool showDraw = true;
 	bool showZones = true;
 	bool showModels = true;
-	/// Kept for `.rig` compat; paper / envelope overlays are no longer drawn.
 	bool showPaper = false;
 	bool showEnvelope = false;
 

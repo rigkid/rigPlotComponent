@@ -11,11 +11,14 @@
 namespace rigkit {
 namespace ecs {
 
-/** @brief How Place/import commits layers for a format (0 = Replace, 1 = Append). */
+/** @brief How Place/import commits layers for a format. */
 enum class ImportPlaceMode : int {
 	Replace = 0, ///< Clear existing layers, then commit.
 	Append = 1,	 ///< Keep existing layers, append new ones.
 };
+
+inline constexpr const char* kImportPlaceModeNames[] = {"Replace", "Append"};
+inline constexpr int kImportPlaceModeCount = 2;
 
 /**
  * @brief Per-format import/place options on the plot-doc entity — data only.
@@ -32,9 +35,12 @@ struct CImportOptions {
 	}
 
 	std::vector<sProp> GetProperties() {
-		return {{0, "SVG Place Mode", EPT_INT, &svgPlaceMode},
-				{1, "DXF Place Mode", EPT_INT, &dxfPlaceMode},
-				{2, "G-code Place Mode", EPT_INT, &gcodePlaceMode}};
+		return {{0, "SVG Place Mode", EPT_ENUM, &svgPlaceMode, kImportPlaceModeNames,
+				 kImportPlaceModeCount},
+				{1, "DXF Place Mode", EPT_ENUM, &dxfPlaceMode, kImportPlaceModeNames,
+				 kImportPlaceModeCount},
+				{2, "G-code Place Mode", EPT_ENUM, &gcodePlaceMode, kImportPlaceModeNames,
+				 kImportPlaceModeCount}};
 	}
 };
 

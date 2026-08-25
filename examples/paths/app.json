@@ -2,8 +2,8 @@
   "name": "paths",
   "version": "0.1.0",
   "license": "MIT",
-  "description": "rigPlotComponent hero — CPath/CPaths",
-  "window": { "width": 800, "height": 600, "title": "rigPlotComponent — paths" },
+  "description": "rigPlotComponent example — tumbling star and icosahedron as CPaths",
+  "window": { "width": 1120, "height": 760, "samples": 0, "title": "rigPlotComponent — paths" },
   "dependencies": [
     {
       "name": "rigComponent",
@@ -23,6 +23,11 @@
     {
       "name": "rigPlotComponent",
       "url": "https://github.com/rigkid/rigPlotComponent.git",
+      "ref": "main"
+    },
+    {
+      "name": "rigVaseRenderer",
+      "url": "https://github.com/rigkid/rigVaseRenderer.git",
       "ref": "main"
     }
   ]

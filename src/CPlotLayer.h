@@ -16,8 +16,11 @@
 namespace rigkit {
 namespace ecs {
 
-/** @brief Soft layer mask source (SvgKit PathEntity mask lane). */
+/** @brief Soft layer mask source. */
 enum class PlotMaskSource : int { None = 0, PathIndex = 1 };
+
+inline constexpr const char* kPlotMaskSourceNames[] = {"None", "Path Index"};
+inline constexpr int kPlotMaskSourceCount = 2;
 
 /**
  * @brief Plot layer metadata (POD colour + optional path mask).
@@ -42,7 +45,8 @@ struct CPlotLayer {
 				{2, "Visible", EPT_BOOL, &visible},
 				{3, "Locked", EPT_BOOL, &locked},
 				{4, "Color", EPT_COLOR, &color},
-				{5, "Mask Source", EPT_INT, &maskSource},
+				{5, "Mask Source", EPT_ENUM, &maskSource, kPlotMaskSourceNames,
+				 kPlotMaskSourceCount},
 				{6, "Mask Path", EPT_INT, &maskPathIndex},
 				{7, "Invert Mask", EPT_BOOL, &invertMask},
 				{8, "Tool Preset", EPT_STRING, &toolPreset}};

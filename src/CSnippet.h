@@ -32,6 +32,7 @@ struct CSnippet {
 	std::string path;
 	InjectionMode mode = InjectionMode::Detour;
 	InjectionWhen when = InjectionWhen::Interval;
+	/// Interval: millimetres of counted motion between fires. 0 = every paint stroke.
 	float intervalMm = 500.f;
 	std::string zoneId;
 	/// Land on a ZonePosition instead of the zone origin (local 0).
@@ -39,6 +40,7 @@ struct CSnippet {
 	/// ZonePosition to land on when `useZonePosition` is set.
 	int positionIndex = 0;
 	bool countTravel = false;
+	/** @brief Interval: fire at the next stroke end after intervalMm, not every stroke. */
 	bool betweenStrokes = false;
 	/** @brief Interval: also fire once before the first path. */
 	bool startAtZero = false;
