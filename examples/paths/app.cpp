@@ -1,11 +1,17 @@
 #include "app.h"
 
+#include <GLFW/glfw3.h>
+#include <glm/gtc/quaternion.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
+#include "CCamera.h"
+#include "COrbitDrive.h"
+#include "CTransform.h"
+#include "OrbitNav.h"
 #include "core/RigKitEngine.h"
 #include "core/pack/MPack.h"
 #include "ecs/SystemRegistry.h"
@@ -14,18 +20,12 @@
 #include "packs/rigComponent/src/rig.h"
 #include "packs/rigComponent/src/rigComponent.h"
 #include "packs/rigPlotComponent/src/CArtboard.h"
-#include "packs/rigPlotComponent/src/CBed.h"
-#include "packs/rigPlotComponent/src/CBedView.h"
-#include "packs/rigPlotComponent/src/CBorderSettings.h"
-#include "packs/rigPlotComponent/src/CCropmarkSettings.h"
 #include "packs/rigPlotComponent/src/CPaths.h"
 #include "packs/rigPlotComponent/src/CPlotDoc.h"
 #include "packs/rigPlotComponent/src/CPlotLayer.h"
 #include "packs/rigPlotComponent/src/PathFlatten.h"
 #include "packs/rigPlotComponent/src/rigPlotComponent.h"
 #include "packs/rigSystems/src/rigSystems.h"
-#include "Vase.h"
-#include "rigVaseRenderer.h"
 
 namespace {
 
@@ -34,16 +34,18 @@ using rigkit::ecs::CPath;
 using rigkit::ecs::CPaths;
 
 constexpr float kPi = 3.14159265f;
-constexpr float kSheetW = 210.f;
-constexpr float kSheetH = 148.f;
-constexpr float kMarginPx = 48.f;
-constexpr glm::vec4 kInkFrame{0.16f, 0.24f, 0.36f, 1.f};
-constexpr glm::vec4 kInkStar{0.78f, 0.28f, 0.16f, 1.f};
-constexpr glm::vec4 kInkSolid{0.10f, 0.42f, 0.40f, 1.f};
-constexpr glm::vec2 kStarC{58.f, 72.f};
-constexpr glm::vec2 kSolidC{148.f, 72.f};
-constexpr float kStarR = 36.f;
-constexpr float kSolidR = 40.f;
+constexpr float kCardW = 148.f;
+constexpr float kCardH = 210.f;
+constexpr float kCorner = 10.f;
+constexpr float kHalfT = 0.45f;
+constexpr float kFlatten = 0.12f;
+
+constexpr glm::vec4 kStockFront{0.11f, 0.12f, 0.20f, 1.f};
+constexpr glm::vec4 kStockBack{0.07f, 0.06f, 0.11f, 1.f};
+constexpr glm::vec4 kGold{0.86f, 0.70f, 0.34f, 1.f};
+constexpr glm::vec4 kPale{0.94f, 0.88f, 0.68f, 1.f};
+constexpr glm::vec4 kCopper{0.86f, 0.36f, 0.22f, 1.f};
+constexpr glm::vec4 kMoon{0.70f, 0.76f, 0.84f, 1.f};
 
 void moveTo(CPath& path, glm::vec2 p) {
 	path.commands.push_back({Cmd::MoveTo, p, {}, {}});
@@ -99,8 +101,21 @@ CPath circle(glm::vec2 center, float radius) {
 	return path;
 }
 
-void resetBag(CPaths& bag) {
-	bag.clear();
+CPath star2d(glm::vec2 c, float rOut, float rIn, int points, float rot) {
+	CPath path;
+	const int n = std::max(3, points);
+	for (int i = 0; i < n * 2; ++i) {
+		const float a = rot - kPi * 0.5f + static_cast<float>(i) * (kPi / static_cast<float>(n));
+		const float r = (i % 2 == 0) ? rOut : rIn;
+		const glm::vec2 p{c.x + std::cos(a) * r, c.y + std::sin(a) * r};
+		if (i == 0) {
+			moveTo(path, p);
+		} else {
+			lineTo(path, p);
+		}
+	}
+	closePath(path);
+	return path;
 }
 
 void pushPath(CPaths& bag, CPath path, float widthMm, std::vector<float> dash = {},
@@ -117,11 +132,104 @@ void pushPath(CPaths& bag, CPath path, float widthMm, std::vector<float> dash = 
 	}
 }
 
-void pushCropL(CPaths& bag, glm::vec2 corner, glm::vec2 inward, float length, float widthMm) {
-	const glm::vec2 a = corner + glm::vec2{inward.x * length, 0.f};
-	const glm::vec2 b = corner + glm::vec2{0.f, inward.y * length};
-	pushPath(bag, line(a, corner), widthMm);
-	pushPath(bag, line(corner, b), widthMm);
+CPath glyphPath(char c, glm::vec2 o, float w, float h) {
+	auto p = [&](float u, float v) { return glm::vec2{o.x + u * w, o.y + v * h}; };
+	CPath path;
+	auto stroke = [&](std::initializer_list<glm::vec2> pts) {
+		bool first = true;
+		for (const auto& q : pts) {
+			if (first) {
+				moveTo(path, q);
+				first = false;
+			} else {
+				lineTo(path, q);
+			}
+		}
+	};
+	switch (c) {
+	case 'A':
+		stroke({p(0.08f, 0.08f), p(0.50f, 0.92f), p(0.92f, 0.08f)});
+		stroke({p(0.28f, 0.38f), p(0.72f, 0.38f)});
+		break;
+	case 'E':
+		stroke({p(0.82f, 0.92f), p(0.18f, 0.92f), p(0.18f, 0.08f), p(0.82f, 0.08f)});
+		stroke({p(0.18f, 0.50f), p(0.68f, 0.50f)});
+		break;
+	case 'H':
+		stroke({p(0.18f, 0.08f), p(0.18f, 0.92f)});
+		stroke({p(0.82f, 0.08f), p(0.82f, 0.92f)});
+		stroke({p(0.18f, 0.50f), p(0.82f, 0.50f)});
+		break;
+	case 'I':
+		stroke({p(0.50f, 0.08f), p(0.50f, 0.92f)});
+		stroke({p(0.28f, 0.08f), p(0.72f, 0.08f)});
+		stroke({p(0.28f, 0.92f), p(0.72f, 0.92f)});
+		break;
+	case 'R':
+		stroke({p(0.18f, 0.08f), p(0.18f, 0.92f), p(0.68f, 0.92f), p(0.84f, 0.78f), p(0.84f, 0.64f),
+				p(0.68f, 0.50f), p(0.18f, 0.50f)});
+		stroke({p(0.52f, 0.50f), p(0.84f, 0.08f)});
+		break;
+	case 'S':
+		stroke({p(0.80f, 0.82f), p(0.68f, 0.92f), p(0.28f, 0.92f), p(0.16f, 0.80f), p(0.22f, 0.64f),
+				p(0.78f, 0.40f), p(0.84f, 0.24f), p(0.70f, 0.08f), p(0.28f, 0.08f), p(0.16f, 0.18f)});
+		break;
+	case 'T':
+		stroke({p(0.10f, 0.92f), p(0.90f, 0.92f)});
+		stroke({p(0.50f, 0.92f), p(0.50f, 0.08f)});
+		break;
+	case 'V':
+		stroke({p(0.10f, 0.92f), p(0.50f, 0.08f), p(0.90f, 0.92f)});
+		break;
+	case 'X':
+		stroke({p(0.14f, 0.08f), p(0.86f, 0.92f)});
+		stroke({p(0.86f, 0.08f), p(0.14f, 0.92f)});
+		break;
+	default:
+		break;
+	}
+	return path;
+}
+
+void pushText(CPaths& bag, const char* text, glm::vec2 center, float glyphH, float widthMm,
+			  const glm::vec4& ink) {
+	const float glyphW = glyphH * 0.62f;
+	const float gap = glyphH * 0.18f;
+	size_t n = std::strlen(text);
+	float span = 0.f;
+	for (size_t i = 0; i < n; ++i) {
+		span += (text[i] == ' ') ? glyphW * 0.45f : glyphW + gap;
+	}
+	if (n > 0) {
+		span -= gap;
+	}
+	float x = center.x - span * 0.5f;
+	const float y = center.y - glyphH * 0.5f;
+	for (size_t i = 0; i < n; ++i) {
+		if (text[i] == ' ') {
+			x += glyphW * 0.45f;
+			continue;
+		}
+		auto path = glyphPath(text[i], {x, y}, glyphW, glyphH);
+		if (!path.commands.empty()) {
+			pushPath(bag, std::move(path), widthMm, {}, ink);
+		}
+		x += glyphW + gap;
+	}
+}
+
+CPath wave(float x0, float x1, float y, float amp, float periods, int samples) {
+	CPath path;
+	for (int i = 0; i <= samples; ++i) {
+		const float t = static_cast<float>(i) / static_cast<float>(samples);
+		const glm::vec2 p{x0 + (x1 - x0) * t, y + amp * std::sin(t * periods * 2.f * kPi)};
+		if (i == 0) {
+			moveTo(path, p);
+		} else {
+			lineTo(path, p);
+		}
+	}
+	return path;
 }
 
 glm::vec3 spin(glm::vec3 p, float yaw, float pitch) {
@@ -135,7 +243,7 @@ glm::vec3 spin(glm::vec3 p, float yaw, float pitch) {
 
 glm::vec4 shade(const glm::vec4& base, float z) {
 	const float t = std::clamp(z * 0.5f + 0.5f, 0.f, 1.f);
-	const float k = 0.38f + 0.62f * t;
+	const float k = 0.40f + 0.60f * t;
 	return {base.r * k, base.g * k, base.b * k, base.a};
 }
 
@@ -196,13 +304,6 @@ std::vector<EdgeSeg> projectEdges(const std::vector<glm::vec3>& local,
 	return segs;
 }
 
-void writeProjected(CPaths& bag, const std::vector<glm::vec3>& local,
-					const std::vector<std::pair<int, int>>& edges, glm::vec2 center, float radius,
-					float yaw, float pitch, const glm::vec4& ink, float widthMm) {
-	resetBag(bag);
-	pushEdges(bag, projectEdges(local, edges, center, radius, yaw, pitch, ink), widthMm);
-}
-
 struct SolidTopo {
 	std::vector<glm::vec3> verts;
 	std::vector<std::pair<int, int>> edges;
@@ -241,16 +342,292 @@ const SolidTopo& icosaTopo() {
 	return t;
 }
 
-void writeStar(CPaths& bag, glm::vec2 center, float radius, float t, const glm::vec4& ink) {
-	const auto& topo = starTopo();
-	writeProjected(bag, topo.verts, topo.edges, center, radius, t * 0.55f, 0.4f + t * 0.31f, ink,
-				   0.95f);
+void writeBag(CPaths& bag, const std::vector<EdgeSeg>& segs, float widthMm) {
+	if (bag.paths.size() != segs.size()) {
+		bag.clear();
+		pushEdges(bag, segs, widthMm);
+		return;
+	}
+	bag.pathColors.resize(segs.size());
+	bag.pathStrokeWidths.assign(segs.size(), widthMm);
+	for (size_t i = 0; i < segs.size(); ++i) {
+		auto& cmds = bag.paths[i].commands;
+		if (cmds.size() < 2) {
+			bag.clear();
+			pushEdges(bag, segs, widthMm);
+			return;
+		}
+		cmds[0].p = segs[i].a;
+		cmds[1].p = segs[i].b;
+		bag.pathColors[i] = segs[i].color;
+	}
 }
 
-void writeIcosahedron(CPaths& bag, glm::vec2 center, float radius, float t, const glm::vec4& ink) {
-	const auto& topo = icosaTopo();
-	writeProjected(bag, topo.verts, topo.edges, center, radius, t * 0.38f, 0.55f + t * 0.22f, ink,
-				   0.85f);
+void addLayer(rigkit::MEcs& ecs, int index, const std::string& name, const glm::vec4& color,
+			  CPaths bag) {
+	auto layer = ecs.createEntity("layer-" + name);
+	rigkit::ecs::CPlotLayer meta;
+	meta.index = index;
+	meta.name = name;
+	meta.color = color;
+	ecs.addComponent<rigkit::ecs::CPlotLayer>(layer, meta);
+	ecs.addComponent<CPaths>(layer, bag);
+	ecs.addComponent<rigkit::ecs::CPlotDocRef>(layer, rigkit::ecs::CPlotDocRef{1});
+}
+
+CPaths buildFront() {
+	CPaths bag;
+	const glm::vec2 c{kCardW * 0.5f, kCardH * 0.5f + 6.f};
+	pushPath(bag, roundedRect({5.f, 5.f}, {kCardW - 10.f, kCardH - 10.f}, kCorner - 1.f), 1.15f, {},
+			 kGold);
+	pushPath(bag, roundedRect({10.f, 10.f}, {kCardW - 20.f, kCardH - 20.f}, kCorner - 3.f), 0.45f, {},
+			 kPale);
+	pushPath(bag, roundedRect({14.5f, 14.5f}, {kCardW - 29.f, kCardH - 29.f}, 5.f), 0.28f, {2.2f, 1.4f},
+			 kGold);
+
+	const glm::vec2 corners[] = {{18.f, 18.f},
+								 {kCardW - 18.f, 18.f},
+								 {18.f, kCardH - 18.f},
+								 {kCardW - 18.f, kCardH - 18.f}};
+	const glm::vec2 inward[] = {{1.f, 1.f}, {-1.f, 1.f}, {1.f, -1.f}, {-1.f, -1.f}};
+	for (int i = 0; i < 4; ++i) {
+		for (int k = 0; k < 3; ++k) {
+			const float len = 7.f + static_cast<float>(k) * 2.2f;
+			pushPath(bag, line(corners[i], corners[i] + glm::vec2{inward[i].x * len, 0.f}), 0.32f,
+					 {}, kGold);
+			pushPath(bag, line(corners[i], corners[i] + glm::vec2{0.f, inward[i].y * len}), 0.32f,
+					 {}, kGold);
+		}
+	}
+
+	for (int i = 0; i < 24; ++i) {
+		const float a = static_cast<float>(i) * (2.f * kPi / 24.f);
+		const float ca = std::cos(a);
+		const float sa = std::sin(a);
+		pushPath(bag, line(c + glm::vec2{ca, sa} * 36.f, c + glm::vec2{ca, sa} * 54.f), 0.22f, {},
+				 kGold);
+	}
+	pushPath(bag, star2d(c, 32.f, 14.f, 8, 0.f), 0.55f, {}, kPale);
+	pushPath(bag, circle(c, 38.f), 0.28f, {1.6f, 1.2f}, kGold);
+
+	for (int i = 0; i < 7; ++i) {
+		const float t = (static_cast<float>(i) - 3.f) / 3.f;
+		const float a = kPi * 0.5f + t * 0.72f;
+		const glm::vec2 p{c.x + std::cos(a) * 62.f, c.y + 8.f + std::sin(a) * 58.f};
+		pushPath(bag, star2d(p, 5.2f, 2.2f, 5, t * 0.2f), 0.32f, {}, kPale);
+	}
+
+	pushText(bag, "XVII", {c.x, kCardH - 28.f}, 9.5f, 0.55f, kGold);
+	pushText(bag, "THE STAR", {c.x, 28.f}, 7.2f, 0.48f, kPale);
+	pushPath(bag, wave(28.f, kCardW - 28.f, 40.f, 1.8f, 2.2f, 28), 0.32f, {}, kGold);
+	pushPath(bag, wave(32.f, kCardW - 32.f, 44.5f, 1.4f, 2.6f, 28), 0.24f, {}, kPale);
+	pushPath(bag, wave(36.f, kCardW - 36.f, 48.5f, 1.1f, 3.0f, 28), 0.22f, {}, kGold);
+	return bag;
+}
+
+CPaths buildBack() {
+	CPaths bag;
+	const glm::vec2 c{kCardW * 0.5f, kCardH * 0.5f};
+	pushPath(bag, roundedRect({5.f, 5.f}, {kCardW - 10.f, kCardH - 10.f}, kCorner - 1.f), 1.15f, {},
+			 kGold);
+	pushPath(bag, roundedRect({11.f, 11.f}, {kCardW - 22.f, kCardH - 22.f}, kCorner - 3.5f), 0.40f,
+			 {}, kGold);
+
+	for (int row = 0; row < 8; ++row) {
+		for (int col = 0; col < 5; ++col) {
+			const float x = 28.f + static_cast<float>(col) * 23.f + ((row & 1) ? 11.5f : 0.f);
+			const float y = 30.f + static_cast<float>(row) * 20.f;
+			if (glm::length(glm::vec2{x, y} - c) < 28.f) {
+				continue;
+			}
+			if (x < 16.f || x > kCardW - 16.f || y < 22.f || y > kCardH - 22.f) {
+				continue;
+			}
+			pushPath(bag, star2d({x, y}, 5.4f, 2.3f, 8, 0.f), 0.22f, {}, kGold);
+		}
+	}
+
+	pushPath(bag, circle(c, 26.f), 0.55f, {}, kPale);
+	pushPath(bag, circle(c, 21.f), 0.28f, {1.8f, 1.3f}, kGold);
+	pushPath(bag, star2d(c, 16.f, 7.f, 8, kPi / 8.f), 0.40f, {}, kPale);
+	return bag;
+}
+
+struct StrokeRun {
+	std::vector<glm::vec2> pts;
+	glm::vec4 color{1.f};
+	float widthMm = 0.5f;
+};
+
+void flattenBag(std::vector<StrokeRun>& out, const CPaths& bag, const glm::vec4& layerColor) {
+	out.clear();
+	for (size_t i = 0; i < bag.paths.size(); ++i) {
+		glm::vec4 color = layerColor;
+		if (i < bag.pathColors.size() && bag.pathColors[i].a > 0.f) {
+			color = bag.pathColors[i];
+		}
+		const float widthMm = bag.strokeWidth(i, 0.5f);
+		const auto contours = rigkit::plot::flattenPathContours(bag.paths[i], kFlatten);
+		auto pushPoly = [&](const std::vector<glm::vec2>& mm) {
+			if (mm.size() < 2) {
+				return;
+			}
+			StrokeRun run;
+			run.color = color;
+			run.widthMm = widthMm;
+			run.pts = mm;
+			out.push_back(std::move(run));
+		};
+		for (const auto& contour : contours) {
+			if (!bag.isDashed(i)) {
+				pushPoly(contour);
+				continue;
+			}
+			float total = 0.f;
+			for (size_t p = 1; p < contour.size(); ++p) {
+				total += glm::length(contour[p] - contour[p - 1]);
+			}
+			for (const auto& span :
+				 rigkit::plot::dashOnSpans(total, bag.pathDash[i], bag.dashOffset(i))) {
+				const auto piece =
+					rigkit::plot::extractPolylineSpan(contour, {}, span.first, span.second);
+				pushPoly(piece.pts);
+			}
+		}
+	}
+}
+
+void flattenEdges(std::vector<StrokeRun>& out, const std::vector<EdgeSeg>& segs, float widthMm) {
+	out.clear();
+	out.reserve(segs.size());
+	for (const auto& s : segs) {
+		StrokeRun run;
+		run.color = s.color;
+		run.widthMm = widthMm;
+		run.pts = {s.a, s.b};
+		out.push_back(std::move(run));
+	}
+}
+
+struct CardSpin {
+	glm::quat rot = glm::angleAxis(0.35f, glm::vec3{0.f, 1.f, 0.f});
+	glm::vec3 omega{0.f};
+	bool dragging = false;
+	float lastX = 0.f;
+	float lastY = 0.f;
+};
+
+CardSpin g_spin;
+
+glm::quat cardRotation() {
+	return g_spin.rot;
+}
+
+void spinCard(const glm::vec3& worldAxis, float angle) {
+	if (angle < 1e-8f) {
+		return;
+	}
+	const float len = glm::length(worldAxis);
+	if (len < 1e-8f) {
+		return;
+	}
+	g_spin.rot = glm::normalize(glm::angleAxis(angle, worldAxis / len) * g_spin.rot);
+}
+
+void dragCard(rigkit::MEcs& ecs, entt::entity cam, float x, float y, float viewH, float dt) {
+	const float dx = x - g_spin.lastX;
+	const float dy = y - g_spin.lastY;
+	g_spin.lastX = x;
+	g_spin.lastY = y;
+	const float pixels = std::sqrt(dx * dx + dy * dy);
+	if (pixels < 1e-4f) {
+		g_spin.omega = {0.f, 0.f, 0.f};
+		return;
+	}
+
+	float fovY = 38.f;
+	glm::mat3 camWorld{1.f};
+	if (cam != entt::null && ecs.hasComponent<rigkit::ecs::CCamera>(cam) &&
+		ecs.hasComponent<rigkit::ecs::CTransform>(cam)) {
+		fovY = ecs.getComponent<rigkit::ecs::CCamera>(cam).fovYDegrees;
+		camWorld = glm::mat3(ecs.getComponent<rigkit::ecs::CTransform>(cam).localMatrix());
+	}
+	// Picture-plane axis is perpendicular to the stroke, so a diagonal
+	// drag tilts on a diagonal. Sign follows the cursor (y-down screen).
+	const glm::vec3 viewAxis{dy, dx, 0.f};
+	const glm::vec3 worldAxis = camWorld * viewAxis;
+	const float angle =
+		pixels * (2.f * std::tan(glm::radians(fovY) * 0.5f)) / std::max(viewH, 1.f);
+	spinCard(worldAxis, angle);
+	if (dt > 1e-5f) {
+		g_spin.omega = (worldAxis / glm::length(worldAxis)) * (angle / dt);
+	}
+}
+
+void coastCard(float dt) {
+	const float speed = glm::length(g_spin.omega);
+	if (speed < 0.012f) {
+		g_spin.omega = {0.f, 0.f, 0.f};
+		return;
+	}
+	spinCard(g_spin.omega, speed * dt);
+	g_spin.omega *= std::exp(-0.25f * dt);
+}
+
+glm::vec3 cardToWorld(glm::vec2 mm, float z, bool mirrorX) {
+	glm::vec3 local{mm.x - kCardW * 0.5f, mm.y - kCardH * 0.5f, z};
+	if (mirrorX) {
+		local.x = -local.x;
+	}
+	return cardRotation() * local;
+}
+
+bool projectCard(const rigkit::ecs::CCamera& cam, const rigkit::ecs::CTransform& xf, glm::vec2 mm,
+				 float z, float viewW, float viewH, bool mirrorX, glm::vec2& outPx) {
+	return rigkit::ecs::CCamera::projectToViewport(cam, xf, cardToWorld(mm, z, mirrorX), viewW,
+												  viewH, outPx);
+}
+
+void emitProjected(const std::vector<StrokeRun>& runs, const rigkit::ecs::CCamera& cam,
+				   const rigkit::ecs::CTransform& xf, float viewW, float viewH, float z,
+				   bool mirrorX, float pxPerMm, std::vector<glm::vec2>& pts,
+				   std::vector<glm::vec4>& cols, std::vector<float>& widths) {
+	for (const auto& run : runs) {
+		const float wpx = std::max(1.1f, run.widthMm * pxPerMm);
+		for (size_t i = 1; i < run.pts.size(); ++i) {
+			glm::vec2 a;
+			glm::vec2 b;
+			if (!projectCard(cam, xf, run.pts[i - 1], z, viewW, viewH, mirrorX, a) ||
+				!projectCard(cam, xf, run.pts[i], z, viewW, viewH, mirrorX, b)) {
+				continue;
+			}
+			if (glm::length(b - a) < 0.4f) {
+				continue;
+			}
+			pts.push_back(a);
+			pts.push_back(b);
+			cols.push_back(run.color);
+			cols.push_back(run.color);
+			widths.push_back(wpx);
+		}
+	}
+}
+
+void uploadColored(IRenderer& r, GpuMeshId& id, const std::vector<glm::vec2>& pts,
+				   const std::vector<glm::vec4>& cols) {
+	if (!id) {
+		id = r.createGpuMesh(true);
+	}
+	if (!id || pts.size() < 2) {
+		return;
+	}
+	GpuMeshData data;
+	data.positions = pts.data();
+	data.positionCount = pts.size();
+	data.colors = cols.data();
+	data.colorCount = cols.size();
+	data.mode = GpuMeshMode::Lines;
+	r.updateGpuMesh(id, data);
 }
 
 int g_fpsShown = 0;
@@ -261,8 +638,6 @@ using Stroke = std::vector<glm::vec2>;
 using Glyph = std::vector<Stroke>;
 
 const Glyph* fpsGlyph(char c) {
-	// Unit box, y-down. Stroke digits so 2 and 0 stay readable — the old 3x5
-	// pixel cells were 6x10 px and lost those two shapes.
 	static const Glyph g0 = {{{0.18f, 0.10f},
 							  {0.82f, 0.10f},
 							  {0.90f, 0.20f},
@@ -447,230 +822,51 @@ void drawFps(IRenderer& r, int instantFps, float dt) {
 	}
 }
 
-float framebufferScale(int designW, int fbW) {
-	if (designW < 1 || fbW < 1) {
-		return 1.f;
-	}
-	return std::max(1.f, static_cast<float>(fbW) / static_cast<float>(designW));
-}
-
-float flattenTolMm(float scalePxPerMm, float dpi) {
-	const float pxPerMm = scalePxPerMm * std::max(dpi, 1.f);
-	if (pxPerMm < 1.f) {
-		return 0.04f;
-	}
-	// ~0.2 framebuffer pixels of chord error so 4K corners stay smooth.
-	return std::clamp(0.2f / pxPerMm, 0.012f, 0.06f);
-}
-
-std::vector<rigkit::vase::Run> g_frameRuns;
-std::vector<rigkit::vase::Run> g_motionRuns;
-GpuMeshId g_frameMesh;
+std::vector<StrokeRun> g_frontRuns;
+std::vector<StrokeRun> g_backRuns;
+std::vector<StrokeRun> g_starRuns;
+std::vector<StrokeRun> g_solidRuns;
+std::vector<glm::vec2> g_cardOutline;
+GpuMeshId g_inkMesh;
 GpuMeshId g_motionMesh;
-bool g_frameMeshDirty = true;
-int g_cacheDw = 0;
-int g_cacheDh = 0;
-int g_cacheFw = 0;
-int g_cacheFh = 0;
+entt::entity g_cam = entt::null;
+float g_wheel = 0.f;
 
-void flattenBag(std::vector<rigkit::vase::Run>& out, const CPaths& bag, const glm::vec4& layerColor,
-				const rigkit::ecs::CBedView& view, float tolMm) {
-	out.clear();
-	for (size_t i = 0; i < bag.paths.size(); ++i) {
-		glm::vec4 color = layerColor;
-		if (i < bag.pathColors.size() && bag.pathColors[i].a > 0.f) {
-			color = bag.pathColors[i];
+void onScroll(GLFWwindow*, double, double yoff) {
+	g_wheel += static_cast<float>(yoff);
+}
+
+void drawFaceFill(IRenderer& r, const rigkit::ecs::CCamera& cam, const rigkit::ecs::CTransform& xf,
+				  float viewW, float viewH, float z, bool mirrorX, const glm::vec4& stock) {
+	std::vector<glm::vec2> poly;
+	poly.reserve(g_cardOutline.size());
+	for (const auto& p : g_cardOutline) {
+		glm::vec2 px;
+		if (!projectCard(cam, xf, p, z, viewW, viewH, mirrorX, px)) {
+			return;
 		}
-		const float widthPx = std::max(1.f, bag.strokeWidth(i, 1.f) * view.scalePxPerMm);
-		const auto contours = rigkit::plot::flattenPathContours(bag.paths[i], tolMm);
-		auto pushPoly = [&](const std::vector<glm::vec2>& mm) {
-			rigkit::vase::Run run;
-			run.color = color;
-			run.width = widthPx;
-			run.points.reserve(mm.size());
-			for (const auto& p : mm) {
-				run.points.push_back(view.mmToPx(p));
-			}
-			if (run.points.size() >= 2) {
-				out.push_back(std::move(run));
-			}
-		};
-		for (const auto& contour : contours) {
-			if (!bag.isDashed(i)) {
-				pushPoly(contour);
-				continue;
-			}
-			float total = 0.f;
-			for (size_t p = 1; p < contour.size(); ++p) {
-				total += glm::length(contour[p] - contour[p - 1]);
-			}
-			for (const auto& span :
-				 rigkit::plot::dashOnSpans(total, bag.pathDash[i], bag.dashOffset(i))) {
-				const auto piece =
-					rigkit::plot::extractPolylineSpan(contour, {}, span.first, span.second);
-				pushPoly(piece.pts);
-			}
-		}
+		poly.push_back(px);
+	}
+	if (poly.size() >= 3) {
+		r.drawPolygon(poly, Paint::fill(stock));
 	}
 }
 
-void appendEdgeRuns(std::vector<rigkit::vase::Run>& out, const std::vector<EdgeSeg>& segs,
-					const rigkit::ecs::CBedView& view, float widthMm) {
-	const float widthPx = std::max(1.f, widthMm * view.scalePxPerMm);
-	out.reserve(out.size() + segs.size());
-	for (const auto& s : segs) {
-		rigkit::vase::Run run;
-		run.color = s.color;
-		run.width = widthPx;
-		run.points = {view.mmToPx(s.a), view.mmToPx(s.b)};
-		out.push_back(std::move(run));
-	}
-}
-
-void runsToLines(const std::vector<rigkit::vase::Run>& runs, std::vector<glm::vec2>& pts,
-				 std::vector<glm::vec4>& cols) {
-	pts.clear();
-	cols.clear();
-	size_t segs = 0;
-	for (const auto& run : runs) {
-		if (run.points.size() >= 2) {
-			segs += run.points.size() - 1;
-		}
-	}
-	pts.reserve(segs * 2);
-	cols.reserve(segs * 2);
-	for (const auto& run : runs) {
-		for (size_t i = 1; i < run.points.size(); ++i) {
-			if (glm::length(run.points[i] - run.points[i - 1]) < 1e-4f) {
-				continue;
-			}
-			pts.push_back(run.points[i - 1]);
-			pts.push_back(run.points[i]);
-			cols.push_back(run.color);
-			cols.push_back(run.color);
-		}
-	}
-}
-
-void uploadRuns(IRenderer& r, GpuMeshId& id, const std::vector<rigkit::vase::Run>& runs,
-				bool dynamic) {
-	if (!id) {
-		id = r.createGpuMesh(dynamic);
-	}
-	if (!id) {
-		return;
-	}
-	std::vector<glm::vec2> pts;
-	std::vector<glm::vec4> cols;
-	runsToLines(runs, pts, cols);
-	if (pts.size() < 2) {
-		return;
-	}
-	GpuMeshData data;
-	data.positions = pts.data();
-	data.positionCount = pts.size();
-	data.colors = cols.data();
-	data.colorCount = cols.size();
-	data.mode = GpuMeshMode::Lines;
-	r.updateGpuMesh(id, data);
-}
-
-void drawMesh(IRenderer& r, GpuMeshId id) {
-	if (!id) {
-		return;
-	}
-	r.drawGpuMesh(id, Paint::stroke({1.f, 1.f, 1.f, 1.f}, 1.6f));
-}
-
-void addLayer(rigkit::MEcs& ecs, int index, const std::string& name, const glm::vec4& color,
-			  CPaths bag) {
-	auto layer = ecs.createEntity("layer-" + name);
-	rigkit::ecs::CPlotLayer meta;
-	meta.index = index;
-	meta.name = name;
-	meta.color = color;
-	ecs.addComponent<rigkit::ecs::CPlotLayer>(layer, meta);
-	ecs.addComponent<CPaths>(layer, bag);
-	ecs.addComponent<rigkit::ecs::CPlotDocRef>(layer, rigkit::ecs::CPlotDocRef{1});
-}
-
-int presentWidth(rigkit::RigKitEngine& engine, int fallback) {
-	int dw = 0, dh = 0, fw = 0, fh = 0;
-	engine.getPresentSize(dw, dh, fw, fh);
-	(void)dh;
-	(void)fw;
-	(void)fh;
-	return dw > 80 ? dw : fallback;
-}
-
-int presentHeight(rigkit::RigKitEngine& engine, int fallback) {
-	int dw = 0, dh = 0, fw = 0, fh = 0;
-	engine.getPresentSize(dw, dh, fw, fh);
-	(void)dw;
-	(void)fw;
-	(void)fh;
-	return dh > 80 ? dh : fallback;
-}
-
-void layoutSheet(rigkit::MEcs& ecs, float winW, float winH, float dpi) {
-	const float scale = std::min((winW - kMarginPx * 2.f) / kSheetW, (winH - kMarginPx * 2.f) / kSheetH);
-	const float paperW = kSheetW * scale;
-	const float paperH = kSheetH * scale;
-	const float paperX = (winW - paperW) * 0.5f;
-	const float paperY = (winH - paperH) * 0.5f;
-
-	rigkit::ecs::CBedView view;
-	view.scalePxPerMm = scale;
-	view.originPx = {paperX, paperY + paperH};
-	view.yUp = true;
-	for (auto [e, bedView] : ecs.view<rigkit::ecs::CBedView>().each()) {
-		(void)e;
-		bedView = view;
-	}
-	for (auto [e, rect] : ecs.view<rigkit::ecs::CRectangle>().each()) {
-		const std::string name = ecs.entityName(e);
-		if (name == "paper") {
-			rect.x = paperX;
-			rect.y = paperY;
-			rect.width = paperW;
-			rect.height = paperH;
-		} else if (name == "paper-shadow") {
-			rect.x = paperX + 10.f;
-			rect.y = paperY + 12.f;
-			rect.width = paperW;
-			rect.height = paperH;
-		}
-	}
-	const float tol = flattenTolMm(scale, dpi);
-	for (auto [e, layer, bag] : ecs.view<rigkit::ecs::CPlotLayer, CPaths>().each()) {
-		(void)e;
-		if (layer.name == "Frame") {
-			flattenBag(g_frameRuns, bag, layer.color, view, tol);
-			g_frameMeshDirty = true;
-		}
-	}
-}
-
-void syncSheet(rigkit::MEcs& ecs, rigkit::RigKitEngine& engine, int fallbackW, int fallbackH) {
-	int dw = 0, dh = 0, fw = 0, fh = 0;
-	engine.getPresentSize(dw, dh, fw, fh);
-	if (dw == g_cacheDw && dh == g_cacheDh && fw == g_cacheFw && fh == g_cacheFh &&
-		!g_frameRuns.empty()) {
-		return;
-	}
-	g_cacheDw = dw;
-	g_cacheDh = dh;
-	g_cacheFw = fw;
-	g_cacheFh = fh;
-	const float winW = static_cast<float>(dw > 80 ? dw : fallbackW);
-	const float winH = static_cast<float>(dh > 80 ? dh : fallbackH);
-	layoutSheet(ecs, winW, winH, framebufferScale(dw, fw));
+void drawFaceInk(const std::vector<StrokeRun>& pattern, const std::vector<StrokeRun>& motion,
+				 const rigkit::ecs::CCamera& cam, const rigkit::ecs::CTransform& xf, float viewW,
+				 float viewH, float z, bool mirrorX, float pxPerMm, std::vector<glm::vec2>& inkPts,
+				 std::vector<glm::vec4>& inkCols, std::vector<glm::vec2>& motPts,
+				 std::vector<glm::vec4>& motCols) {
+	std::vector<float> unused;
+	emitProjected(pattern, cam, xf, viewW, viewH, z, mirrorX, pxPerMm, inkPts, inkCols, unused);
+	unused.clear();
+	emitProjected(motion, cam, xf, viewW, viewH, z, mirrorX, pxPerMm, motPts, motCols, unused);
 }
 
 } // namespace
 
 void PathsApp::setup() {
-	m_engine->setClearColor(0.11f, 0.12f, 0.14f, 1.0f);
+	m_engine->setClearColor(0.05f, 0.055f, 0.07f, 1.0f);
 
 	auto* packs = m_engine->getPackManager();
 	if (!packs) {
@@ -679,7 +875,6 @@ void PathsApp::setup() {
 	packs->registerPack<rigkit::rigComponent>();
 	packs->registerPack<rigkit::rigSystems>();
 	packs->registerPack<rigkit::rigPlotComponent>();
-	packs->registerPack<rigkit::rigVaseRenderer>();
 	packs->initAll();
 	packs->setupAll();
 
@@ -688,129 +883,128 @@ void PathsApp::setup() {
 		return;
 	}
 
-	const float winW = static_cast<float>(presentWidth(*m_engine, window().width));
-	const float winH = static_cast<float>(presentHeight(*m_engine, window().height));
-
 	rigkit::ecs::CArtboard board;
-	board.id = "sheet";
-	board.name = "Sheet";
-	board.size = {210.f, 148.f};
+	board.id = "card";
+	board.name = "The Star";
+	board.size = {kCardW, kCardH};
 	board.originAnchor = rigkit::plot::kAnchorBottomLeft;
-	board.color = {0.96f, 0.93f, 0.86f, 1.f};
+	board.color = kStockFront;
 	board.visible = true;
 
-	rigkit::ecs::CCropmarkSettings crops;
-	crops.enabled = true;
-	crops.lengthMm = 8.f;
-	crops.insetMm = 5.f;
-	crops.outward = false;
-
-	rigkit::ecs::CBorderSettings border;
-	border.enabled = true;
-	border.insetMm = 10.f;
-	border.loopCount = 2;
-	border.loopSpacingMm = 3.f;
-
-	const float marginPx = 48.f;
-	const float scale = std::min((winW - marginPx * 2.f) / board.size.x,
-								 (winH - marginPx * 2.f) / board.size.y);
-	const float paperW = board.size.x * scale;
-	const float paperH = board.size.y * scale;
-	const float paperX = (winW - paperW) * 0.5f;
-	const float paperY = (winH - paperH) * 0.5f;
-
-	rigkit::ecs::CBedView view;
-	view.scalePxPerMm = scale;
-	view.originPx = {paperX, paperY + paperH};
-	view.yUp = true;
-
 	rigkit::ecs::CPlotDoc doc;
-	doc.name = "paths";
+	doc.name = "the-star";
 	doc.docId = 1;
 	doc.workspaceId = board.id;
 
 	auto docEntity = ecs->createEntity("plot-doc");
 	ecs->addComponent<rigkit::ecs::CPlotDoc>(docEntity, doc);
-	ecs->addComponent<rigkit::ecs::CCropmarkSettings>(docEntity, crops);
-	ecs->addComponent<rigkit::ecs::CBorderSettings>(docEntity, border);
-
-	auto bedEntity = ecs->createEntity("bed");
-	ecs->addComponent<rigkit::ecs::CBed>(bedEntity, rigkit::ecs::CBed{});
-	ecs->addComponent<rigkit::ecs::CBedView>(bedEntity, view);
 
 	auto boardEntity = ecs->createEntity("artboard");
 	ecs->addComponent<rigkit::ecs::CArtboard>(boardEntity, board);
 
-	const glm::vec4 inkFrame = kInkFrame;
-	const glm::vec4 inkStar = kInkStar;
-	const glm::vec4 inkSolid = kInkSolid;
-
-	const glm::vec2 starC = kStarC;
-	const glm::vec2 solidC = kSolidC;
-	const float starR = kStarR;
-	const float solidR = kSolidR;
-
-	CPaths frame;
-	if (border.enabled) {
-		for (int i = 0; i < border.loopCount; ++i) {
-			const float inset = border.insetMm + static_cast<float>(i) * border.loopSpacingMm;
-			const float radius = std::max(2.f, 6.f - static_cast<float>(i) * 1.5f);
-			pushPath(frame,
-					 roundedRect({inset, inset},
-								 {board.size.x - inset * 2.f, board.size.y - inset * 2.f}, radius),
-					 i == 0 ? 1.15f : 0.7f);
-		}
-	}
-	if (crops.enabled) {
-		const float inset = crops.insetMm;
-		const float len = crops.lengthMm;
-		const float sign = crops.outward ? -1.f : 1.f;
-		pushCropL(frame, {inset, inset}, {sign, sign}, len, 0.85f);
-		pushCropL(frame, {board.size.x - inset, inset}, {-sign, sign}, len, 0.85f);
-		pushCropL(frame, {inset, board.size.y - inset}, {sign, -sign}, len, 0.85f);
-		pushCropL(frame, {board.size.x - inset, board.size.y - inset}, {-sign, -sign}, len, 0.85f);
-	}
-	pushPath(frame, roundedRect({16.f, 16.f}, {board.size.x - 32.f, board.size.y - 32.f}, 2.f),
-			 0.45f, {3.f, 2.f});
-	pushPath(frame, circle(starC, starR + 4.f), 0.4f, {2.f, 1.6f});
-	pushPath(frame, circle(solidC, solidR + 4.f), 0.4f, {2.f, 1.6f});
-
+	CPaths front = buildFront();
+	CPaths back = buildBack();
 	CPaths star;
-	writeStar(star, starC, starR, 0.f, inkStar);
 	CPaths solid;
-	writeIcosahedron(solid, solidC, solidR, 0.f, inkSolid);
+	const auto& starT = starTopo();
+	const auto& icosa = icosaTopo();
+	writeBag(star,
+			 projectEdges(starT.verts, starT.edges, {kCardW * 0.5f, kCardH * 0.5f + 6.f}, 30.f, 0.f,
+						  0.4f, kCopper),
+			 0.95f);
+	writeBag(solid,
+			 projectEdges(icosa.verts, icosa.edges, {kCardW * 0.5f, kCardH * 0.5f}, 18.f, 0.f, 0.5f,
+						  kMoon),
+			 0.75f);
 
-	addLayer(*ecs, 0, "Frame", inkFrame, frame);
-	addLayer(*ecs, 1, "Star", inkStar, std::move(star));
-	addLayer(*ecs, 2, "Solid", inkSolid, std::move(solid));
-	int dw = 0, dh = 0, fw = 0, fh = 0;
-	m_engine->getPresentSize(dw, dh, fw, fh);
-	g_cacheDw = dw;
-	g_cacheDh = dh;
-	g_cacheFw = fw;
-	g_cacheFh = fh;
-	flattenBag(g_frameRuns, frame, inkFrame, view,
-			   flattenTolMm(view.scalePxPerMm, framebufferScale(dw, fw)));
+	addLayer(*ecs, 0, "Front", kGold, front);
+	addLayer(*ecs, 1, "Star", kCopper, std::move(star));
+	addLayer(*ecs, 2, "Back", kGold, back);
+	addLayer(*ecs, 3, "Solid", kMoon, std::move(solid));
 
-	rig::makeRect(*ecs, paperX, paperY, paperW, paperH,
-				  rig::fill(board.color.r, board.color.g, board.color.b, board.color.a), "paper");
-	rig::makeRect(*ecs, paperX + 10.f, paperY + 12.f, paperW, paperH,
-				  rig::fill(0.05f, 0.05f, 0.06f, 1.f), "paper-shadow");
+	flattenBag(g_frontRuns, front, kGold);
+	flattenBag(g_backRuns, back, kGold);
+	g_cardOutline = rigkit::plot::flattenPath(roundedRect({0.f, 0.f}, {kCardW, kCardH}, kCorner),
+											  kFlatten);
+
+	g_cam = rig::makeOrbitCamera(*ecs, {0.f, 0.f, 0.f}, 320.f, 0.18f, true, "orbit");
+	auto& orbit = ecs->getComponent<rigkit::ecs::COrbitDrive>(g_cam);
+	orbit.enabled = false;
+	orbit.target = {0.f, 0.f, 0.f};
+	orbit.yaw = 0.f;
+	rig::orbitApply(*ecs, g_cam);
+	auto& cam = ecs->getComponent<rigkit::ecs::CCamera>(g_cam);
+	cam.nearClip = 2.f;
+	cam.farClip = 2500.f;
+	cam.fovYDegrees = 38.f;
+
+	if (GLFWwindow* win = m_engine->getWindow()) {
+		glfwSetScrollCallback(win, onScroll);
+	}
 
 	auto* engine = m_engine;
 	ecs->registerSystem("SExamplePresent", rigkit::SystemPhase::Draw, [engine](rigkit::MEcs& e) {
 		auto* r = e.getPresentRenderer();
-		if (!r || !engine) {
+		if (!r || !engine || g_cam == entt::null ||
+			!e.hasComponent<rigkit::ecs::CCamera>(g_cam) ||
+			!e.hasComponent<rigkit::ecs::CTransform>(g_cam)) {
 			return;
 		}
-		syncSheet(e, *engine, 1120, 760);
-		if (g_frameMeshDirty) {
-			uploadRuns(*r, g_frameMesh, g_frameRuns, false);
-			g_frameMeshDirty = false;
+		int dw = 0, dh = 0, fw = 0, fh = 0;
+		engine->getPresentSize(dw, dh, fw, fh);
+		const float viewW = static_cast<float>(dw > 80 ? dw : 1120);
+		const float viewH = static_cast<float>(dh > 80 ? dh : 760);
+		const auto& cam = e.getComponent<rigkit::ecs::CCamera>(g_cam);
+		const auto& xf = e.getComponent<rigkit::ecs::CTransform>(g_cam);
+		glm::vec2 top;
+		glm::vec2 bot;
+		const bool haveScale =
+			projectCard(cam, xf, {kCardW * 0.5f, kCardH}, kHalfT, viewW, viewH, false, top) &&
+			projectCard(cam, xf, {kCardW * 0.5f, 0.f}, kHalfT, viewW, viewH, false, bot);
+		const float pxPerMm = haveScale ? std::max(0.4f, glm::length(top - bot) / kCardH) : 2.f;
+		const glm::vec3 frontN = cardRotation() * glm::vec3{0.f, 0.f, 1.f};
+		const bool frontFirst = glm::dot(frontN, xf.position) > 0.f;
+
+		auto drawFace = [&](bool front) {
+			const float z = front ? kHalfT : -kHalfT;
+			const bool mirror = !front;
+			drawFaceFill(*r, cam, xf, viewW, viewH, z, mirror, front ? kStockFront : kStockBack);
+		};
+		if (frontFirst) {
+			drawFace(false);
+			drawFace(true);
+		} else {
+			drawFace(true);
+			drawFace(false);
 		}
-		drawMesh(*r, g_frameMesh);
-		uploadRuns(*r, g_motionMesh, g_motionRuns, true);
-		drawMesh(*r, g_motionMesh);
+
+		std::vector<glm::vec2> inkPts;
+		std::vector<glm::vec4> inkCols;
+		std::vector<glm::vec2> motPts;
+		std::vector<glm::vec4> motCols;
+		auto emitFace = [&](bool front) {
+			const float z = front ? kHalfT : -kHalfT;
+			const bool mirror = !front;
+			drawFaceInk(front ? g_frontRuns : g_backRuns, front ? g_starRuns : g_solidRuns, cam, xf,
+						viewW, viewH, z, mirror, pxPerMm, inkPts, inkCols, motPts, motCols);
+		};
+		if (frontFirst) {
+			emitFace(false);
+			emitFace(true);
+		} else {
+			emitFace(true);
+			emitFace(false);
+		}
+
+		r->resetMatrix();
+		uploadColored(*r, g_inkMesh, inkPts, inkCols);
+		uploadColored(*r, g_motionMesh, motPts, motCols);
+		if (g_inkMesh) {
+			r->drawGpuMesh(g_inkMesh, Paint::stroke(kGold, std::max(1.2f, 0.45f * pxPerMm)));
+		}
+		if (g_motionMesh) {
+			r->drawGpuMesh(g_motionMesh, Paint::stroke(kCopper, std::max(1.4f, 0.85f * pxPerMm)));
+		}
 		drawFps(*r, engine->getCurrentFrameRate(), engine->getDeltaTime());
 	});
 }
@@ -821,50 +1015,60 @@ void PathsApp::update(float dt) {
 	if (!ecs) {
 		return;
 	}
-	const rigkit::ecs::CBedView* view = nullptr;
-	for (auto [e, bedView] : ecs->view<rigkit::ecs::CBedView>().each()) {
-		(void)e;
-		view = &bedView;
-		break;
+
+	if (GLFWwindow* win = m_engine->getWindow()) {
+		double mx = 0.0;
+		double my = 0.0;
+		glfwGetCursorPos(win, &mx, &my);
+		const float x = static_cast<float>(mx);
+		const float y = static_cast<float>(my);
+		int ww = 0;
+		int wh = 0;
+		glfwGetWindowSize(win, &ww, &wh);
+		const bool down = glfwGetMouseButton(win, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+		if (down) {
+			if (!g_spin.dragging) {
+				g_spin.dragging = true;
+				g_spin.lastX = x;
+				g_spin.lastY = y;
+				g_spin.omega = {0.f, 0.f, 0.f};
+			} else {
+				dragCard(*ecs, g_cam, x, y, static_cast<float>(std::max(wh, 1)), dt);
+			}
+		} else {
+			if (g_spin.dragging) {
+				g_spin.dragging = false;
+			}
+			coastCard(dt);
+		}
+
+		if (std::fabs(g_wheel) > 1e-4f && ecs->hasComponent<rigkit::ecs::COrbitDrive>(g_cam)) {
+			auto& orbit = ecs->getComponent<rigkit::ecs::COrbitDrive>(g_cam);
+			orbit.target = {0.f, 0.f, 0.f};
+			orbit.radius *= g_wheel > 0.f ? 0.9f : 1.1f;
+			orbit.radius = std::clamp(orbit.radius, 180.f, 720.f);
+			rig::orbitApply(*ecs, g_cam);
+		}
+		g_wheel = 0.f;
 	}
+
 	const auto& star = starTopo();
 	const auto& icosa = icosaTopo();
+	const glm::vec2 starC{kCardW * 0.5f, kCardH * 0.5f + 6.f};
+	const glm::vec2 solidC{kCardW * 0.5f, kCardH * 0.5f};
 	auto starSegs =
-		projectEdges(star.verts, star.edges, kStarC, kStarR, m_turn * 0.55f, 0.4f + m_turn * 0.31f,
-					 kInkStar);
-	auto solidSegs = projectEdges(icosa.verts, icosa.edges, kSolidC, kSolidR, m_turn * 0.38f,
-								  0.55f + m_turn * 0.22f, kInkSolid);
-	g_motionRuns.clear();
-	if (view) {
-		appendEdgeRuns(g_motionRuns, starSegs, *view, 0.95f);
-		appendEdgeRuns(g_motionRuns, solidSegs, *view, 0.85f);
-	}
-	auto writeBag = [](CPaths& bag, const std::vector<EdgeSeg>& segs, float widthMm) {
-		if (bag.paths.size() != segs.size()) {
-			resetBag(bag);
-			pushEdges(bag, segs, widthMm);
-			return;
-		}
-		bag.pathColors.resize(segs.size());
-		bag.pathStrokeWidths.assign(segs.size(), widthMm);
-		for (size_t i = 0; i < segs.size(); ++i) {
-			auto& cmds = bag.paths[i].commands;
-			if (cmds.size() < 2) {
-				resetBag(bag);
-				pushEdges(bag, segs, widthMm);
-				return;
-			}
-			cmds[0].p = segs[i].a;
-			cmds[1].p = segs[i].b;
-			bag.pathColors[i] = segs[i].color;
-		}
-	};
+		projectEdges(star.verts, star.edges, starC, 30.f, m_turn * 0.55f, 0.4f + m_turn * 0.31f,
+					 kCopper);
+	auto solidSegs = projectEdges(icosa.verts, icosa.edges, solidC, 18.f, m_turn * 0.38f,
+								  0.55f + m_turn * 0.22f, kMoon);
+	flattenEdges(g_starRuns, starSegs, 0.95f);
+	flattenEdges(g_solidRuns, solidSegs, 0.75f);
 	for (auto [e, layer, bag] : ecs->view<rigkit::ecs::CPlotLayer, CPaths>().each()) {
 		(void)e;
 		if (layer.name == "Star") {
 			writeBag(bag, starSegs, 0.95f);
 		} else if (layer.name == "Solid") {
-			writeBag(bag, solidSegs, 0.85f);
+			writeBag(bag, solidSegs, 0.75f);
 		}
 	}
 }
