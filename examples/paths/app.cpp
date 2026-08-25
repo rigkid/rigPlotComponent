@@ -465,8 +465,9 @@ float flattenTolMm(float scalePxPerMm, float dpi) {
 
 std::vector<rigkit::vase::Run> g_frameRuns;
 std::vector<rigkit::vase::Run> g_motionRuns;
-rigkit::vase::Cache g_frameCache;
-rigkit::vase::Cache g_motionCache;
+GpuMeshId g_frameMesh;
+GpuMeshId g_motionMesh;
+bool g_frameMeshDirty = true;
 int g_cacheDw = 0;
 int g_cacheDh = 0;
 int g_cacheFw = 0;
@@ -526,13 +527,59 @@ void appendEdgeRuns(std::vector<rigkit::vase::Run>& out, const std::vector<EdgeS
 	}
 }
 
-void drawRuns(IRenderer& r, const std::vector<rigkit::vase::Run>& runs, rigkit::vase::Cache& cache) {
-	if (runs.empty()) {
+void runsToLines(const std::vector<rigkit::vase::Run>& runs, std::vector<glm::vec2>& pts,
+				 std::vector<glm::vec4>& cols) {
+	pts.clear();
+	cols.clear();
+	size_t segs = 0;
+	for (const auto& run : runs) {
+		if (run.points.size() >= 2) {
+			segs += run.points.size() - 1;
+		}
+	}
+	pts.reserve(segs * 2);
+	cols.reserve(segs * 2);
+	for (const auto& run : runs) {
+		for (size_t i = 1; i < run.points.size(); ++i) {
+			if (glm::length(run.points[i] - run.points[i - 1]) < 1e-4f) {
+				continue;
+			}
+			pts.push_back(run.points[i - 1]);
+			pts.push_back(run.points[i]);
+			cols.push_back(run.color);
+			cols.push_back(run.color);
+		}
+	}
+}
+
+void uploadRuns(IRenderer& r, GpuMeshId& id, const std::vector<rigkit::vase::Run>& runs,
+				bool dynamic) {
+	if (!id) {
+		id = r.createGpuMesh(dynamic);
+	}
+	if (!id) {
 		return;
 	}
-	rigkit::vase::Options opt;
-	opt.cap = rigkit::vase::Cap::Round;
-	rigkit::vase::draw(r, runs, opt, cache);
+	std::vector<glm::vec2> pts;
+	std::vector<glm::vec4> cols;
+	runsToLines(runs, pts, cols);
+	if (pts.size() < 2) {
+		return;
+	}
+	GpuMeshData data;
+	data.positions = pts.data();
+	data.positionCount = pts.size();
+	data.colors = cols.data();
+	data.colorCount = cols.size();
+	data.mode = GpuMeshMode::Lines;
+	r.updateGpuMesh(id, data);
+}
+
+void drawMesh(IRenderer& r, GpuMeshId id) {
+	if (!id) {
+		return;
+	}
+	r.drawGpuMesh(id, Paint::stroke({1.f, 1.f, 1.f, 1.f}, 1.6f));
 }
 
 void addLayer(rigkit::MEcs& ecs, int index, const std::string& name, const glm::vec4& color,
@@ -599,6 +646,7 @@ void layoutSheet(rigkit::MEcs& ecs, float winW, float winH, float dpi) {
 		(void)e;
 		if (layer.name == "Frame") {
 			flattenBag(g_frameRuns, bag, layer.color, view, tol);
+			g_frameMeshDirty = true;
 		}
 	}
 }
@@ -756,8 +804,13 @@ void PathsApp::setup() {
 			return;
 		}
 		syncSheet(e, *engine, 1120, 760);
-		drawRuns(*r, g_frameRuns, g_frameCache);
-		drawRuns(*r, g_motionRuns, g_motionCache);
+		if (g_frameMeshDirty) {
+			uploadRuns(*r, g_frameMesh, g_frameRuns, false);
+			g_frameMeshDirty = false;
+		}
+		drawMesh(*r, g_frameMesh);
+		uploadRuns(*r, g_motionMesh, g_motionRuns, true);
+		drawMesh(*r, g_motionMesh);
 		drawFps(*r, engine->getCurrentFrameRate(), engine->getDeltaTime());
 	});
 }
@@ -786,14 +839,32 @@ void PathsApp::update(float dt) {
 		appendEdgeRuns(g_motionRuns, starSegs, *view, 0.95f);
 		appendEdgeRuns(g_motionRuns, solidSegs, *view, 0.85f);
 	}
+	auto writeBag = [](CPaths& bag, const std::vector<EdgeSeg>& segs, float widthMm) {
+		if (bag.paths.size() != segs.size()) {
+			resetBag(bag);
+			pushEdges(bag, segs, widthMm);
+			return;
+		}
+		bag.pathColors.resize(segs.size());
+		bag.pathStrokeWidths.assign(segs.size(), widthMm);
+		for (size_t i = 0; i < segs.size(); ++i) {
+			auto& cmds = bag.paths[i].commands;
+			if (cmds.size() < 2) {
+				resetBag(bag);
+				pushEdges(bag, segs, widthMm);
+				return;
+			}
+			cmds[0].p = segs[i].a;
+			cmds[1].p = segs[i].b;
+			bag.pathColors[i] = segs[i].color;
+		}
+	};
 	for (auto [e, layer, bag] : ecs->view<rigkit::ecs::CPlotLayer, CPaths>().each()) {
 		(void)e;
 		if (layer.name == "Star") {
-			resetBag(bag);
-			pushEdges(bag, starSegs, 0.95f);
+			writeBag(bag, starSegs, 0.95f);
 		} else if (layer.name == "Solid") {
-			resetBag(bag);
-			pushEdges(bag, solidSegs, 0.85f);
+			writeBag(bag, solidSegs, 0.85f);
 		}
 	}
 }
