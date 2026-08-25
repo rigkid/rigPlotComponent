@@ -523,6 +523,9 @@ glm::quat cardRotation() {
 	return g_spin.rot;
 }
 
+bool projectCard(const rigkit::ecs::CCamera& cam, const rigkit::ecs::CTransform& xf, glm::vec2 mm,
+				 float z, float viewW, float viewH, bool mirrorX, glm::vec2& outPx);
+
 void spinCard(const glm::vec3& worldAxis, float angle) {
 	if (angle < 1e-8f) {
 		return;
@@ -534,30 +537,62 @@ void spinCard(const glm::vec3& worldAxis, float angle) {
 	g_spin.rot = glm::normalize(glm::angleAxis(angle, worldAxis / len) * g_spin.rot);
 }
 
-void dragCard(rigkit::MEcs& ecs, entt::entity cam, float x, float y, float viewH, float dt) {
-	const float dx = x - g_spin.lastX;
-	const float dy = y - g_spin.lastY;
+glm::vec3 arcballPoint(float mx, float my, float cx, float cy, float radius) {
+	const float x = (mx - cx) / radius;
+	const float y = (cy - my) / radius;
+	const float d2 = x * x + y * y;
+	if (d2 > 1.f) {
+		const float inv = 1.f / std::sqrt(d2);
+		return {x * inv, y * inv, 0.f};
+	}
+	return {x, y, std::sqrt(1.f - d2)};
+}
+
+void dragCard(rigkit::MEcs& ecs, entt::entity cam, float x, float y, float viewW, float viewH,
+			  float dt) {
+	const float prevX = g_spin.lastX;
+	const float prevY = g_spin.lastY;
 	g_spin.lastX = x;
 	g_spin.lastY = y;
-	const float pixels = std::sqrt(dx * dx + dy * dy);
-	if (pixels < 1e-4f) {
+	if (std::fabs(x - prevX) < 1e-4f && std::fabs(y - prevY) < 1e-4f) {
 		g_spin.omega = {0.f, 0.f, 0.f};
 		return;
 	}
 
-	float fovY = 38.f;
 	glm::mat3 camWorld{1.f};
+	glm::vec2 center{viewW * 0.5f, viewH * 0.5f};
+	float radius = 0.42f * std::min(viewW, viewH);
 	if (cam != entt::null && ecs.hasComponent<rigkit::ecs::CCamera>(cam) &&
 		ecs.hasComponent<rigkit::ecs::CTransform>(cam)) {
-		fovY = ecs.getComponent<rigkit::ecs::CCamera>(cam).fovYDegrees;
-		camWorld = glm::mat3(ecs.getComponent<rigkit::ecs::CTransform>(cam).localMatrix());
+		const auto& camPod = ecs.getComponent<rigkit::ecs::CCamera>(cam);
+		const auto& xf = ecs.getComponent<rigkit::ecs::CTransform>(cam);
+		camWorld = glm::mat3(xf.localMatrix());
+		glm::vec2 top;
+		glm::vec2 bot;
+		glm::vec2 mid;
+		if (projectCard(camPod, xf, {kCardW * 0.5f, kCardH * 0.5f}, 0.f, viewW, viewH, false,
+						mid)) {
+			center = mid;
+		}
+		if (projectCard(camPod, xf, {kCardW * 0.5f, kCardH}, 0.f, viewW, viewH, false, top) &&
+			projectCard(camPod, xf, {kCardW * 0.5f, 0.f}, 0.f, viewW, viewH, false, bot)) {
+			radius = std::max(48.f, 0.55f * glm::length(top - bot));
+		}
 	}
-	// Picture-plane axis is perpendicular to the stroke, so a diagonal
-	// drag tilts on a diagonal. Sign follows the cursor (y-down screen).
-	const glm::vec3 viewAxis{dy, dx, 0.f};
-	const glm::vec3 worldAxis = camWorld * viewAxis;
-	const float angle =
-		pixels * (2.f * std::tan(glm::radians(fovY) * 0.5f)) / std::max(viewH, 1.f);
+
+	const glm::vec3 a = arcballPoint(prevX, prevY, center.x, center.y, radius);
+	const glm::vec3 b = arcballPoint(x, y, center.x, center.y, radius);
+	const glm::vec3 axisView = glm::cross(a, b);
+	const float axisLen = glm::length(axisView);
+	const float angle = std::atan2(axisLen, glm::clamp(glm::dot(a, b), -1.f, 1.f));
+	if (axisLen < 1e-8f || angle < 1e-8f) {
+		g_spin.omega = {0.f, 0.f, 0.f};
+		return;
+	}
+	// View X right, Y up, Z toward the camera. Camera local +Z looks backward.
+	const glm::vec3 worldAxis = axisView.x * glm::vec3(camWorld[0]) +
+								axisView.y * glm::vec3(camWorld[1]) -
+								axisView.z * glm::vec3(camWorld[2]);
 	spinCard(worldAxis, angle);
 	if (dt > 1e-5f) {
 		g_spin.omega = (worldAxis / glm::length(worldAxis)) * (angle / dt);
@@ -1033,7 +1068,8 @@ void PathsApp::update(float dt) {
 				g_spin.lastY = y;
 				g_spin.omega = {0.f, 0.f, 0.f};
 			} else {
-				dragCard(*ecs, g_cam, x, y, static_cast<float>(std::max(wh, 1)), dt);
+				dragCard(*ecs, g_cam, x, y, static_cast<float>(std::max(ww, 1)),
+						 static_cast<float>(std::max(wh, 1)), dt);
 			}
 		} else {
 			if (g_spin.dragging) {
