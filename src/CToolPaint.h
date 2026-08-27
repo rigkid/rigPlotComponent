@@ -12,7 +12,7 @@ namespace ecs {
 /**
  * @brief Working Fill / Stroke for the vector editor.
  * @details Lives on the plot-doc entity. New shapes / pen / text read these colors.
- * Chip UI edits this POD; selection sync copies path ↔ tool paint.
+ * Chip UI edits this POD; selection sync copies path  <->  tool paint.
  */
 struct CToolPaint {
 	enum class Slot : uint8_t { Fill = 0, Stroke = 1 };

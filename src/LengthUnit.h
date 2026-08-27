@@ -13,7 +13,7 @@ namespace ecs {
 /**
  * @brief Display unit for length fields in the UI.
  * @details Storage stays millimetres everywhere (machine, G-code, `CBedView`).
- * Convert only at the spinner / label boundary — never in path math.
+ * Convert only at the spinner / label boundary - never in path math.
  */
 enum class LengthUnit : uint8_t {
 	Millimetre = 0,
@@ -22,7 +22,7 @@ enum class LengthUnit : uint8_t {
 	Point = 3
 };
 
-/** @brief Millimetres per display unit (multiply stored mm → display). */
+/** @brief Millimetres per display unit (multiply stored mm to display). */
 inline float mmPerUnit(LengthUnit u) {
 	switch (u) {
 	case LengthUnit::Centimetre:

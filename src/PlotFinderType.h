@@ -3,7 +3,7 @@
 /**
  * @file
  * @brief Enum naming the image-to-stroke finder algorithms.
- * @details The selection only — finder code lives in rigPlotFinders.
+ * @details The selection only - finder code lives in rigPlotFinders.
  */
 
 #include <cstdint>

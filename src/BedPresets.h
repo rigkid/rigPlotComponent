@@ -10,7 +10,7 @@ namespace plot {
 /**
  * @brief Save / load bed setups (zones + snippets) under data/settings/beds/.
  * @details Zone JSON matches the Artboard + ArtboardFixture / Snippet .rig
- * field shapes so the two formats cannot drift. File → Save also writes a
+ * field shapes so the two formats cannot drift. File to Save also writes a
  * last-session copy to settings (and OS config, so a clean rebuild keeps it).
  */
 struct BedPresets {

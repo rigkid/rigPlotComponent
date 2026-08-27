@@ -8,7 +8,7 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Paper bed camera in screen pixels — shared by GL preview and Kit overlay.
+ * @brief Paper bed camera in screen pixels - shared by GL preview and Kit overlay.
  * @details Default is Y-down (`screen = originPx + mm * scale`). Plotter sets
  * @ref yUp so machine +Y is screen-up (origin at the bottom of the envelope).
  */

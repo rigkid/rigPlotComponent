@@ -91,7 +91,7 @@ int main() {
 	const bool zWarn = !rigkit::plot::toolZEnvelopeWarning(tool, env).empty();
 	tool.toolUpZ = 5.f;
 
-	// Brush taper: tip at contact, mid-depth interpolate, full height → max.
+	// Brush taper: tip at contact, mid-depth interpolate, full height to max.
 	tool.toolContactZ = 0.f;
 	tool.toolTipWidthMm = 0.3f;
 	tool.toolMaxWidthMm = 2.0f;
@@ -188,7 +188,7 @@ int main() {
 			   rigkit::plot::leadInStandoffMm(hopT, settled.inScale, 195.f));
 
 	// After a lead-out the Travel Fillet is the same vertical-plane quarter
-	// circle as a square leave — rise then round into the hop, a C not an S.
+	// circle as a square leave - rise then round into the hop, a C not an S.
 	hop.toolDownZ = 0.f;
 	hop.toolUpZ = 20.f;
 	hop.leadHeightMm = 8.f;
@@ -252,7 +252,7 @@ int main() {
 	const size_t outFlat = rigkit::plot::previewLeadOutPath3D(curveT, cAt, cDir).points.size();
 	const bool curvesSplit = inCurved > inFlat && outCurved > outFlat;
 
-	// Center anchor sits mid-rect; offsets only — axes stay +X +Y.
+	// Center anchor sits mid-rect; offsets only - axes stay +X +Y.
 	const glm::vec2 boardSize{100.f, 40.f};
 	const glm::vec2 centerOff =
 		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorCenter, boardSize);
@@ -276,7 +276,7 @@ int main() {
 						nearEq(spans[1].second, 13.f) && nearEq(spans[2].first, 16.f) &&
 						nearEq(spans[2].second, 20.f);
 
-	// Rectified sine at s=period/4 → amp; at s=0 → 0.
+	// Rectified sine at s=period/4 to amp; at s=0 to 0.
 	const float amp = 2.f;
 	const float period = 8.f;
 	const float atQuarter = amp * std::abs(std::sin(6.28318530718f * (period * 0.25f) / period));

@@ -20,7 +20,7 @@ namespace plot {
 /**
  * @brief One circular arc, or a straight run when @ref isLine is true.
  * @details Units follow the source path (mm for machine paths). `center` is
- * absolute — G-code I/J offsets are `center - start`.
+ * absolute - G-code I/J offsets are `center - start`.
  */
 struct PathArc {
 	glm::vec2 start{0.f, 0.f};

@@ -180,7 +180,7 @@ std::string toolZEnvelopeWarning(const ecs::CToolSettings& tool, const Envelope&
 	}
 	std::ostringstream ss;
 	ss << "Tool Z outside machine envelope " << env.minZ << " .. " << env.maxZ
-	   << " mm (tool span " << zLo << " .. " << zHi << " — Tool Down " << tool.toolDownZ
+	   << " mm (tool span " << zLo << " .. " << zHi << " - Tool Down " << tool.toolDownZ
 	   << ", Tool Up " << tool.toolUpZ;
 	if (originZ != 0.f) {
 		ss << " + artboard Z " << originZ;

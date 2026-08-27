@@ -8,13 +8,13 @@ into them. No Update/Draw systems.
 
 | Piece | Role |
 |-------|------|
-| `CPaths` | Layer stroke bag — colours, dash, fill rule, travel / 3D hops |
+| `CPaths` | Layer stroke bag - colours, dash, fill rule, travel / 3D hops |
 | `CPlotLayer` | Order, visibility, colour, optional path mask |
 | `CArtboard` / `CArtboardFixture` | Named board on the bed; fixture extras make a workzone |
 | `CPlotDoc` / `CBed` / `CBedView` | Document session, bed singleton, mm / px view |
 | `CToolSettings` | Feeds, Z, smooth leads, travel fillet, taper |
 | `CPaintLibrary` / `CGradient` | Doc-owned paints that path indices point into |
-| Path helpers | Flatten, dash, bounds, arcs, envelope — pure over POD |
+| Path helpers | Flatten, dash, bounds, arcs, envelope - pure over POD |
 
 Commands stay on general `CPath`. This pack owns the bag and the plotter
 session around it. **rigPlotter** orchestrates; **rigSvg** / **rigGCode** /
@@ -22,7 +22,7 @@ session around it. **rigPlotter** orchestrates; **rigSvg** / **rigGCode** /
 
 ## Example
 
-[paths](examples/paths/) — an A5 sheet of layered `CPaths` on a `CArtboard`
+[paths](examples/paths/) - an A5 sheet of layered `CPaths` on a `CArtboard`
 (tumbling pentagram + projected icosahedron). The example presents with
 **rigVaseRenderer** GPU SDF; this pack only supplies the data.
 

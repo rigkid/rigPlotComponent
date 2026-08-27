@@ -66,7 +66,7 @@ bool lineIntersect(glm::vec2 p0, glm::vec2 d0, glm::vec2 p1, glm::vec2 d1, glm::
  * @brief Centre of the one circle tangent to @p tangent at @p anchor that also
  * passes through @p other.
  * @details Where the normal at the anchor meets the perpendicular bisector of
- * the chord. Parallel means the chord lies along the tangent — a straight run.
+ * the chord. Parallel means the chord lies along the tangent - a straight run.
  */
 bool circleCenter(glm::vec2 anchor, glm::vec2 tangent, glm::vec2 other, glm::vec2& center) {
 	const glm::vec2 chord = other - anchor;

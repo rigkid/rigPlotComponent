@@ -7,7 +7,7 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Border generator tuning on the plot doc entity — data only.
+ * @brief Border generator tuning on the plot doc entity - data only.
  */
 struct CBorderSettings {
 	bool enabled = true;

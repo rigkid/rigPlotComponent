@@ -21,7 +21,7 @@ inline constexpr const char* kImportPlaceModeNames[] = {"Replace", "Append"};
 inline constexpr int kImportPlaceModeCount = 2;
 
 /**
- * @brief Per-format import/place options on the plot-doc entity — data only.
+ * @brief Per-format import/place options on the plot-doc entity - data only.
  * @details Honored by PlotDoc::importSvg / importDxf / importGcode when placing.
  * Mode ints match @ref rigkit::ecs::ImportPlaceMode.
  */

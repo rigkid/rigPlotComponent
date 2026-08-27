@@ -9,7 +9,7 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Machine tool / feed settings — data only.
+ * @brief Machine tool / feed settings - data only.
  * @details Covers the tool Z heights and feeds, the optional smooth lead
  * in / lead out motion, and a tapered brush width profile driven by plunge
  * depth (thinner at the tip, fatter at deeper penetration).
@@ -60,7 +60,7 @@ struct CToolSettings {
 	/// lengths and to half the stroke per side.
 	float leadOverlapMm = 0.f;
 	/// Ceiling on lead-curve / feed-easing subdivisions. Curve quality itself is
-	/// driven by @ref leadTolMm — a straight ramp (curve power 1) collapses to
+	/// driven by @ref leadTolMm - a straight ramp (curve power 1) collapses to
 	/// one move regardless of this ceiling.
 	int leadSteps = 32;
 	/// How far a lead-curve chord may stray from the true power curve (mm).
@@ -99,7 +99,7 @@ struct CToolSettings {
 	bool feedEasing = false;
 	float easeInMm = 5.f;          ///< Distance at move start to ramp F up.
 	float easeOutMm = 5.f;         ///< Distance at move end to ramp F down.
-	float easeMinFeedFrac = 0.25f; ///< Floor as a fraction of cruise feed (0.05–1).
+	float easeMinFeedFrac = 0.25f; ///< Floor as a fraction of cruise feed (0.05-1).
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Preset Name", EPT_STRING, &presetName},

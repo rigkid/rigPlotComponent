@@ -54,7 +54,7 @@ inline void writeWorkzone(MEcs& ecs, entt::entity e, const WorkzoneSnap& snap) {
 	writeWorkzone(ecs, e, snap.board, snap.fixture);
 }
 
-/** @brief Find a workzone by `CArtboard::id`, or null. Empty id → null. */
+/** @brief Find a workzone by `CArtboard::id`, or null. Empty id to null. */
 entt::entity findZoneById(const MEcs& ecs, const std::string& zoneId);
 
 /** @brief True when @p board has no parent (or the parent entity is missing). */
@@ -70,8 +70,8 @@ entt::entity firstRootZone(const MEcs& ecs);
 
 /**
  * @brief Resolve a **zone** parent id (bed tree), not a document Place.
- * @details Empty or `"machine"` → first root's `id`. Do not call this on
- * `CPlotDoc::workspaceId` — that empty token is unattached machine mm.
+ * @details Empty or `"machine"` to first root's `id`. Do not call this on
+ * `CPlotDoc::workspaceId` - that empty token is unattached machine mm.
  */
 std::string resolveWorkspaceId(const MEcs& ecs, const std::string& workspaceId);
 
@@ -109,7 +109,7 @@ bool wouldCreateParentCycle(MEcs& ecs, const std::string& childId, const std::st
 
 /**
  * @brief Recursively offset child zones (and their positions) by @p dx/@p dy/@p dz.
- * @details Absolute machine-mm storage — children ride when the parent moves.
+ * @details Absolute machine-mm storage - children ride when the parent moves.
  */
 void rideChildZones(MEcs& ecs, const std::string& parentId, float dx, float dy, float dz = 0.f,
 					int depth = 0);

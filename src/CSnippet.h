@@ -3,7 +3,7 @@
 /**
  * @file
  * @brief G-code snippet POD plus its injection mode and trigger enums.
- * @details Data only — which file to run, where it lands, and when it fires.
+ * @details Data only - which file to run, where it lands, and when it fires.
  * Splicing it into the output stream is a processor.
  */
 
@@ -21,7 +21,7 @@ enum class InjectionMode : uint8_t { Detour, Inline };
 enum class InjectionWhen : uint8_t { Interval, AtStart, AtEnd, MidStroke };
 
 /**
- * @brief Bed-level G-code snippet action (dip / wipe) — data only.
+ * @brief Bed-level G-code snippet action (dip / wipe) - data only.
  * @details One POD: file path + zone target + trigger. No separate rule /
  * resource-entry indirection. Bed-scoped (no CPlotDocRef).
  */

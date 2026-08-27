@@ -18,7 +18,7 @@ struct CPipelineStep {
 };
 
 /**
- * @brief Ordered prepare pipeline on the plot doc entity — data only.
+ * @brief Ordered prepare pipeline on the plot doc entity - data only.
  * @details Default steps: merge, sort, simplify.
  */
 struct CPlotPipeline {

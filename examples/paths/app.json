@@ -2,8 +2,8 @@
   "name": "paths",
   "version": "0.1.0",
   "license": "MIT",
-  "description": "The Star (XVII) — portrait card of CPaths, orbit camera, 2D-projected solids",
-  "window": { "width": 1120, "height": 760, "samples": 0, "title": "The Star — XVII" },
+  "description": "The Star (XVII) - portrait card of CPaths, orbit camera, 2D-projected solids",
+  "window": { "width": 1120, "height": 760, "samples": 0, "title": "The Star - XVII" },
   "dependencies": [
     {
       "name": "rigComponent",

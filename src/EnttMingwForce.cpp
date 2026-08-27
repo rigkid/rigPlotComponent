@@ -2,8 +2,8 @@
  * @file EnttMingwForce.cpp
  * @brief Force-emit EnTT view / libstdc++ tuple symbols for MinGW link.
  * @details Large TUs (notably PlotSerializers.cpp) can reference
- * `std::_Head_base<…, T const&, …>` from `registry.view<T>()` without emitting
- * definitions — a MinGW/GCC COMDAT quirk on very large objects. Keep this file
+ * `std::_Head_base<..., T const&, ...>` from `registry.view<T>()` without emitting
+ * definitions - a MinGW/GCC COMDAT quirk on very large objects. Keep this file
  * small so those instantiations are reliably defined, then call
  * @ref forcePlotEnttViewSymbols from an always-linked TU.
  */

@@ -3,7 +3,7 @@
 /**
  * @file
  * @brief Path edit selection POD plus its tool and hit-part enums.
- * @details Data only — what is selected and which tool is armed. Hit testing and
+ * @details Data only - what is selected and which tool is armed. Hit testing and
  * the edit operations are code elsewhere.
  */
 
@@ -39,7 +39,7 @@ enum class PathEditPart : uint8_t {
 	Segment = 4
 };
 
-/** @brief One selected path — layer index in PlotDoc::layerEntities() order. */
+/** @brief One selected path - layer index in PlotDoc::layerEntities() order. */
 struct PathSelRef {
 	int layerIndex = -1;
 	int pathIndex = -1;
@@ -51,7 +51,7 @@ struct PathSelRef {
 };
 
 /**
- * @brief Which layer path / command is under edit — data only.
+ * @brief Which layer path / command is under edit - data only.
  * @details Primary `layerIndex` / `pathIndex` is the focus for pen ops.
  * `pathIndices` + parallel `layerIndices` hold multi-select (same length).
  */

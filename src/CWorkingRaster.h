@@ -8,9 +8,9 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Greyscale working image for finders — data only.
+ * @brief Greyscale working image for finders - data only.
  * @details `grey` is w*h bytes (0 = black, 255 = white). Draw rect is mm for
- * pixel↔world mapping. No GPU / window handles.
+ * pixel <-> world mapping. No GPU / window handles.
  */
 struct CWorkingRaster {
 	int w = 0;

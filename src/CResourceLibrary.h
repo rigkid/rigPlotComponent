@@ -2,7 +2,7 @@
 
 /**
  * @file
- * @brief Doc-owned resource library POD — the file rows an app imports from.
+ * @brief Doc-owned resource library POD - the file rows an app imports from.
  * @details Data only: kind, path, and display name. No loaded geometry, no
  * thumbnails.
  */
@@ -17,7 +17,7 @@ namespace ecs {
 /// Source file type a library entry points at.
 enum class ResourceKind { Svg = 0, Dxf = 1, Gcode = 2, Obj = 3 };
 
-/** @brief One library row — path + display name; no GPU thumbs in POD. */
+/** @brief One library row - path + display name; no GPU thumbs in POD. */
 struct ResourceEntry {
 	ResourceKind kind = ResourceKind::Svg;
 	std::string path;

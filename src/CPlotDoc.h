@@ -14,9 +14,9 @@ namespace ecs {
 
 /**
  * @brief Plot-document session fields on the singleton doc entity.
- * @details Page trim lives on `CPage` (`rig.layout.page`) — same type
+ * @details Page trim lives on `CPage` (`rig.layout.page`) - same type
  * RigLayout uses. Workzones stay on separate entities (`CArtboard` +
- * `CArtboardFixture`). Placement is dual-mode — the envelope is a limit box,
+ * `CArtboardFixture`). Placement is dual-mode - the envelope is a limit box,
  * not a scene parent:
  * - `workspaceId` empty (or leftover `"machine"`): unattached; `offsetX/Y`
  *   are **machine mm** of the Doc Origin corner.

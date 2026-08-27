@@ -23,19 +23,19 @@ struct ZonePosition {
  * @details Pair with `CArtboard` on the same entity. Presence of this component
  * is what makes a board a fixture rather than a page. A workzone id lives on
  * `CArtboard::id`. `margins` are six face insets (safe volume) inside the
- * outer envelope — same channels as RigWorks page margins.
+ * outer envelope - same channels as RigWorks page margins.
  */
 struct CArtboardFixture {
 	float zMin = 0.f;   ///< Floor of the volume (machine Z)
-	float height = 0.f; ///< Z extent mm; 0 → Toolpath3D falls back to tool-up Z
-	/// RigWorks `rig.spatial.anchor.height` cell over [zMin, zMin+height] — the
+	float height = 0.f; ///< Z extent mm; 0 to Toolpath3D falls back to tool-up Z
+	/// RigWorks `rig.spatial.anchor.height` cell over [zMin, zMin+height] - the
 	/// Z the tool arrives at on a snippet detour. Max (fixture top) by default;
 	/// height 0 keeps the travel Z (no arrival move).
 	int originHeight = plot::kAnchorHeightMax;
 	BoxInsets margins{5.f, 5.f, 5.f, 5.f, 0.f, 0.f};
 	std::vector<ZonePosition> positions;
 
-	/** @brief Z of local 0 (machine mm) — the anchor height cell over [zMin, zMin+height]. */
+	/** @brief Z of local 0 (machine mm) - the anchor height cell over [zMin, zMin+height]. */
 	float originZ() const {
 		return plot::anchorOffsetZ(originHeight, zMin, zMin + height);
 	}

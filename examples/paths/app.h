@@ -7,7 +7,7 @@ class PathsApp : public rigkit::IApp {
 		window().width = 1120;
 		window().height = 760;
 		window().samples = 0;
-		window().title = "The Star — XVII";
+		window().title = "The Star - XVII";
 	}
 	void setup() override;
 	void update(float dt) override;

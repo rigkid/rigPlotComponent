@@ -26,18 +26,18 @@ std::string sanitizePresetStem(std::string name) {
 	return name.empty() ? "Tool" : name;
 }
 
-} // namespace
-
-std::string ToolPresets::presetsDirectory() {
+std::string shippedPresetsDirectory() {
 	return AppPaths::joinPath(AppPaths::getDataDir(), "settings/tools");
 }
 
-std::vector<std::string> ToolPresets::listPresetNames() {
-	std::vector<std::string> names;
-	const auto dir = presetsDirectory();
+std::string userPresetsDirectory() {
+	return AppPaths::joinPath(AppPaths::getUserDataDir(), "user/settings/tools");
+}
+
+void collectPresetStems(const std::string& dir, std::vector<std::string>& names) {
 	std::error_code ec;
 	if (!std::filesystem::exists(dir, ec)) {
-		return names;
+		return;
 	}
 	for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
 		if (!entry.is_regular_file(ec)) {
@@ -46,15 +46,39 @@ std::vector<std::string> ToolPresets::listPresetNames() {
 		if (entry.path().extension() != ".json") {
 			continue;
 		}
-		names.push_back(entry.path().stem().string());
+		const std::string stem = entry.path().stem().string();
+		if (std::find(names.begin(), names.end(), stem) == names.end()) {
+			names.push_back(stem);
+		}
 	}
+}
+
+std::string resolvePresetPath(const std::string& stem) {
+	const std::string user = AppPaths::joinPath(userPresetsDirectory(), stem + ".json");
+	std::error_code ec;
+	if (std::filesystem::is_regular_file(user, ec)) {
+		return user;
+	}
+	return AppPaths::joinPath(shippedPresetsDirectory(), stem + ".json");
+}
+
+} // namespace
+
+std::string ToolPresets::presetsDirectory() {
+	return userPresetsDirectory();
+}
+
+std::vector<std::string> ToolPresets::listPresetNames() {
+	std::vector<std::string> names;
+	collectPresetStems(userPresetsDirectory(), names);
+	collectPresetStems(shippedPresetsDirectory(), names);
 	std::sort(names.begin(), names.end());
 	return names;
 }
 
 bool ToolPresets::savePreset(ecs::CToolSettings& tool, const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
-	const auto dir = presetsDirectory();
+	const auto dir = userPresetsDirectory();
 	std::error_code ec;
 	std::filesystem::create_directories(dir, ec);
 
@@ -77,7 +101,7 @@ bool ToolPresets::savePreset(ecs::CToolSettings& tool, const std::string& preset
 
 bool ToolPresets::loadPreset(ecs::CToolSettings& tool, const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
-	const std::string path = AppPaths::joinPath(presetsDirectory(), stem + ".json");
+	const std::string path = resolvePresetPath(stem);
 	std::ifstream in(path);
 	if (!in) {
 		spdlog::warn("[ToolPresets] missing '{}'", path);
@@ -98,11 +122,15 @@ bool ToolPresets::loadPreset(ecs::CToolSettings& tool, const std::string& preset
 
 bool ToolPresets::deletePreset(const std::string& presetName) {
 	const std::string stem = sanitizePresetStem(presetName);
-	const std::string path = AppPaths::joinPath(presetsDirectory(), stem + ".json");
 	std::error_code ec;
-	const bool ok = std::filesystem::remove(path, ec);
+	const std::string user = AppPaths::joinPath(userPresetsDirectory(), stem + ".json");
+	if (std::filesystem::remove(user, ec)) {
+		return true;
+	}
+	const std::string shipped = AppPaths::joinPath(shippedPresetsDirectory(), stem + ".json");
+	const bool ok = std::filesystem::remove(shipped, ec);
 	if (!ok) {
-		spdlog::warn("[ToolPresets] delete failed '{}': {}", path, ec.message());
+		spdlog::warn("[ToolPresets] delete failed '{}': {}", shipped, ec.message());
 	}
 	return ok;
 }
@@ -111,7 +139,7 @@ bool ToolPresets::namedPresetDiffers(const ecs::CToolSettings& tool) {
 	if (tool.presetName.empty()) {
 		return false;
 	}
-	const std::string path = AppPaths::joinPath(presetsDirectory(), tool.presetName + ".json");
+	const std::string path = resolvePresetPath(tool.presetName);
 	std::ifstream in(path);
 	if (!in) {
 		return true;

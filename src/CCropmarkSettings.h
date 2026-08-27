@@ -7,7 +7,7 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Cropmark generator tuning on the plot doc entity — data only.
+ * @brief Cropmark generator tuning on the plot doc entity - data only.
  * @details Algorithms live in rigPlotGenerators. Frame defaults to paper size.
  */
 struct CCropmarkSettings {

@@ -28,7 +28,7 @@ inline constexpr const char* kCompositeMaskSourceNames[] = {"None", "Path Index"
 inline constexpr int kCompositeMaskSourceCount = 4;
 
 /**
- * @brief `rig.render.blend` modes. Integer values are shader uniforms — do not reorder.
+ * @brief `rig.render.blend` modes. Integer values are shader uniforms - do not reorder.
  */
 enum class BlendMode : int {
 	Normal = 0,
@@ -52,14 +52,14 @@ enum class BlendMode : int {
 	Disabled
 };
 
-/// Wire names — same order as BlendMode / `rig.render.blend.blendMode`.
+/// Wire names - same order as BlendMode / `rig.render.blend.blendMode`.
 inline constexpr const char* kBlendModeNames[] = {
 	"normal",		"multiply",		"screen",	   "overlay",	 "darken",
 	"lighten",		"color-dodge",	"color-burn",  "hard-light", "soft-light",
 	"difference",	"exclusion",	"hue",		   "saturation", "color",
 	"luminosity",	"add",			"subtract",	   "disabled"};
 
-/// GLSL `#define` identifiers — same order as kBlendModeNames.
+/// GLSL `#define` identifiers - same order as kBlendModeNames.
 inline constexpr const char* kBlendModeGlslNames[] = {
 	"BLEND_NORMAL",		 "BLEND_MULTIPLY",	   "BLEND_SCREEN",		"BLEND_OVERLAY",
 	"BLEND_DARKEN",		 "BLEND_LIGHTEN",	   "BLEND_COLOR_DODGE", "BLEND_COLOR_BURN",

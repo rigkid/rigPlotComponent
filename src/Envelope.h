@@ -10,7 +10,7 @@ namespace plot {
 
 /**
  * @brief Software work envelope in machine coordinates (mm).
- * @details Not GRBL $130–132 — used to clamp / soft-check outbound paths.
+ * @details Not GRBL $130-132 - used to clamp / soft-check outbound paths.
  * Root workzone rect + zMin/height express the same box.
  */
 struct Envelope {

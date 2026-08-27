@@ -2,7 +2,7 @@
 
 /**
  * @file
- * @brief Vector import IR — layers of `CPaths` before they reach the ECS.
+ * @brief Vector import IR - layers of `CPaths` before they reach the ECS.
  * @details Plain data. The format packs (rigSvg, rigDxf, rigGCode) fill it and
  * rigPlotter drains it; no parser lives here.
  */
@@ -29,7 +29,7 @@ struct PathSourceLayer {
 };
 
 /**
- * @brief Shared vector parse IR for SVG/DXF/G-code → layers of CPaths.
+ * @brief Shared vector parse IR for SVG/DXF/G-code to layers of CPaths.
  * @details Owned as plain data; filled by rigSvg / rigDxf / rigGCode; consumed by rigPlotter.
  * Gradients collected during SVG import live in `paints` (indices on each bag).
  */

@@ -4,7 +4,7 @@
  * @file
  * @brief Flatten `CPath` curves to polyline samples, then measure, cut, or dash them.
  * @details Present, G-code emit, and dash spans share these samples so a stroke plots the
- * way it looked on screen. Pure helpers over POD — no GPU upload and no ImGui here.
+ * way it looked on screen. Pure helpers over POD - no GPU upload and no ImGui here.
  */
 
 #include <glm/glm.hpp>
@@ -21,7 +21,7 @@ namespace plot {
  * @brief Flatten a CPath to polyline samples (present / G-code).
  * @param path Source commands.
  * @param tolMm Chord error for curves (mm or document units).
- * @details Compound paths (multiple MoveTo) concatenate contours — prefer
+ * @details Compound paths (multiple MoveTo) concatenate contours - prefer
  * flattenPathContours when stroking so subpaths are not joined.
  */
 std::vector<glm::vec2> flattenPath(const ecs::CPath& path, float tolMm = 0.25f);
@@ -29,7 +29,7 @@ std::vector<glm::vec2> flattenPath(const ecs::CPath& path, float tolMm = 0.25f);
 /**
  * @brief Flatten depth offsets in lockstep with flattenPath.
  * @param zOffsets One value per non-Close command anchor (pathZOffsets semantics).
- * Empty → returns empty (caller treats as flat toolDownZ).
+ * Empty to returns empty (caller treats as flat toolDownZ).
  * @return Parallel to flattenPath output; Z linearly interpolated along each
  * command segment so depth stays stable across flatten tolerances.
  */
@@ -86,7 +86,7 @@ PolylineSplit extractPolylineSpan(const std::vector<glm::vec2>& poly,
 
 /**
  * @brief On-spans for a dash pattern along a path of @p pathLenMm.
- * @details Odd-count patterns repeat doubled. Empty / zero-period → no spans.
+ * @details Odd-count patterns repeat doubled. Empty / zero-period to no spans.
  */
 std::vector<std::pair<float, float>> dashOnSpans(float pathLenMm,
 												 const std::vector<float>& pattern,

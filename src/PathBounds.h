@@ -4,7 +4,7 @@
  * @file
  * @brief Measure path bounds in millimetres and warn when a job leaves paper or machine.
  * @details `boundsWithLeads` is the footprint the head really travels, so use that one for
- * envelope checks — artwork can sit inside the bed while a lead drives past a limit.
+ * envelope checks - artwork can sit inside the bed while a lead drives past a limit.
  */
 
 #include <glm/glm.hpp>

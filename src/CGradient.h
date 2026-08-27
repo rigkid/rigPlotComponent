@@ -9,7 +9,7 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief One stop on a portable gradient — nested type of `rig.paint.gradient`.
+ * @brief One stop on a portable gradient - nested type of `rig.paint.gradient`.
  * @details Wire fields `t` / `rgba`. `intensity` is a host extension (HDR
  * authoring; SVG export bakes in linear light, then clamps to sRGB).
  */
@@ -24,7 +24,7 @@ struct CGradientStop {
  * @details Contract: `kind`, `stops` (`t`/`rgba`), optional `p0`/`p1`.
  * Host extensions: `name`, `interp`, `spread`, `angle`/`center`/`innerRadius`/
  * `outerRadius` (authoring stand-in for `p0`/`p1`). Indices into
- * CPaintLibrary.gradients — not entity refs yet.
+ * CPaintLibrary.gradients - not entity refs yet.
  */
 struct CGradient {
 	enum class Kind : uint8_t { Linear = 0, Radial };

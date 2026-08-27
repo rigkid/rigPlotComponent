@@ -89,7 +89,7 @@ void rigPlotComponent::setup() {
 			plot::registerProjectSerializers(doc->serializer().registry());
 			spdlog::info("[rigPlotComponent] registered plot codecs on rigProject");
 		} else {
-			spdlog::warn("[rigPlotComponent] rigProject not loaded — plot .rig codecs skipped");
+			spdlog::warn("[rigPlotComponent] rigProject not loaded - plot .rig codecs skipped");
 		}
 	}
 

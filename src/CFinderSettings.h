@@ -191,7 +191,7 @@ struct CompositeFinderSettings {
 };
 
 /**
- * @brief Per-layer finder selection + settings bag — data only.
+ * @brief Per-layer finder selection + settings bag - data only.
  * @details Holds tuning for every finder type so switching does not lose fields.
  * Algorithms live in rigPlotFinders.
  */

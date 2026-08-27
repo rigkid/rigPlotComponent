@@ -23,7 +23,7 @@ struct BoardBoxMm {
 };
 
 /**
- * @brief A named rect on the bed — artwork board or machine fixture.
+ * @brief A named rect on the bed - artwork board or machine fixture.
  * @details Storage is millimetres. Display unit lives on `CPlotDoc`.
  * Role-specific data is separate: `CArtboardFixture` (height, snippet
  * positions, OBJ prop). A workzone is this board plus `CArtboardFixture`
@@ -38,7 +38,7 @@ struct CArtboard {
 	int sortOrder = 0;
 	glm::vec2 pos{0.f, 0.f};	  ///< mm (document or machine space per role)
 	glm::vec2 size{210.f, 297.f}; ///< mm W/H
-	int originAnchor = 0;		  ///< 3×3 face cell — see OriginAnchor.h
+	int originAnchor = 0;		  ///< 3×3 face cell - see OriginAnchor.h
 	glm::vec4 color{1.f, 1.f, 1.f, 0.35f};
 	bool visible = true;
 	bool showGrid = false;
@@ -62,19 +62,19 @@ struct CArtboard {
 
 	/**
 	 * @brief Inner AABB after LRTB face insets.
-	 * @details Top insets from max Y, bottom from min Y — same as OriginAnchor.
+	 * @details Top insets from max Y, bottom from min Y - same as OriginAnchor.
 	 */
 	BoardBoxMm marginBounds(const BoxInsets& insets) const {
 		return {pos.x + insets.left, pos.y + insets.bottom, pos.x + size.x - insets.right,
 				pos.y + size.y - insets.top};
 	}
 
-	/** @brief World/machine mm → board-local mm (axes stay +X +Y). */
+	/** @brief World/machine mm to board-local mm (axes stay +X +Y). */
 	glm::vec2 toLocal(const glm::vec2& worldMm) const {
 		return worldMm - originMm();
 	}
 
-	/** @brief Board-local mm → world/machine mm. */
+	/** @brief Board-local mm to world/machine mm. */
 	glm::vec2 fromLocal(const glm::vec2& localMm) const {
 		return originMm() + localMm;
 	}

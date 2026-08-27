@@ -1,6 +1,6 @@
 # paths
 
-Example for **rigPlotComponent** — **The Star (XVII)** as a portrait A5 card
+Example for **rigPlotComponent** - **The Star (XVII)** as a portrait A5 card
 of layered `CPaths`. The card stands in world space with rounded corners.
 Front and back are inked faces; a tumbling pentagram and icosahedron are
 projected onto those faces as 2D strokes.

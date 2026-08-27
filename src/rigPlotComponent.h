@@ -4,7 +4,7 @@
 namespace rigkit {
 
 /**
- * @brief Plotter domain data pack — path bags, layers, artboards, pen, bed.
+ * @brief Plotter domain data pack - path bags, layers, artboards, pen, bed.
  * @details Data only. Systems and I/O live in rigPlotter and the format packs.
  */
 class rigPlotComponent : public IPack {

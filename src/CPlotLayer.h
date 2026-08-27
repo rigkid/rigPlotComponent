@@ -2,7 +2,7 @@
 
 /**
  * @file
- * @brief Plot layer POD — order, visibility, colour, and mask selection.
+ * @brief Plot layer POD - order, visibility, colour, and mask selection.
  * @details Data only. Mask evaluation and compositing run in the code packs that
  * read this component.
  */
@@ -25,7 +25,7 @@ inline constexpr int kPlotMaskSourceCount = 2;
 /**
  * @brief Plot layer metadata (POD colour + optional path mask).
  * @details Soft/CPU masks use maskSource + maskPathIndex. GPU bake+blit opts in
- * via CCompositePass (rigCompositor) — keep both in sync with LayerMaskOps.
+ * via CCompositePass (rigCompositor) - keep both in sync with LayerMaskOps.
  */
 struct CPlotLayer {
 	int index = 0;
@@ -36,7 +36,7 @@ struct CPlotLayer {
 	int maskSource = static_cast<int>(PlotMaskSource::None);
 	int maskPathIndex = -1; ///< Into this layer's CPaths when maskSource == PathIndex
 	bool invertMask = false;
-	/** @brief Host tool preset stem; empty = document CToolSettings. */
+	/** @brief Last catalog stem copied onto this layer; empty = document tool. */
 	std::string toolPreset;
 
 	std::vector<sProp> GetProperties() {
@@ -48,8 +48,7 @@ struct CPlotLayer {
 				{5, "Mask Source", EPT_ENUM, &maskSource, kPlotMaskSourceNames,
 				 kPlotMaskSourceCount},
 				{6, "Mask Path", EPT_INT, &maskPathIndex},
-				{7, "Invert Mask", EPT_BOOL, &invertMask},
-				{8, "Tool Preset", EPT_STRING, &toolPreset}};
+				{7, "Invert Mask", EPT_BOOL, &invertMask}};
 	}
 };
 

@@ -8,7 +8,7 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Bed singleton metadata — data only.
+ * @brief Bed singleton metadata - data only.
  * @details One entity per project. Workzones and snippets are bed-scoped (no
  * CPlotDocRef). `presetName` tracks the last loaded/saved bed preset stem.
  */

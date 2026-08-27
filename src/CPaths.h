@@ -32,7 +32,7 @@ struct CPaths {
 	/// 1 = pen-up travel only (injections / reposition); empty = all draw strokes.
 	std::vector<uint8_t> pathTravel;
 	/// 1 = follow authored XYZ (snippet G-code preview). No Smooth Leads / hop
-	/// fillets — export dumps that body verbatim, so preview must not invent
+	/// fillets - export dumps that body verbatim, so preview must not invent
 	/// approach curves around it.
 	std::vector<uint8_t> pathLiteral;
 	/// True 3-space commands for a path. Empty inner / missing slot = planar

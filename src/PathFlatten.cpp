@@ -192,7 +192,7 @@ std::vector<float> flattenPathWithDepth(const ecs::CPath& path, const std::vecto
 		}
 	}
 
-	// Contours are concatenated the same way as flattenPath — Close flushes a
+	// Contours are concatenated the same way as flattenPath - Close flushes a
 	// contour but we keep emitting into one array (matches flattenPath concat).
 	return out;
 }

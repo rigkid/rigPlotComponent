@@ -14,7 +14,7 @@ namespace plot {
 /**
  * @file ToolStrokeProfile.h
  * @brief Mark width from plunge depth, and per-sample stroke profiles.
- * @details The brush is thinner at the tip and fatter deeper — widthAtZ is the
+ * @details The brush is thinner at the tip and fatter deeper - widthAtZ is the
  * single place that answers "how wide is the mark at this Z". sampleStrokeProfile
  * walks a flattened polyline and returns {point, z, width} using the same lead
  * overlap Z the G-code emitter produces, so the bed preview and the machine
@@ -31,7 +31,7 @@ struct StrokeSample {
  * @brief Cubic Bézier through P0(0,0), P1(x1,y1), P2(x2,y2), P3(1,1).
  * @details Evaluated as y for a given x, the way a CSS timing function is:
  * invert x(t) then read y(t). Clamping the x controls to 0..1 keeps x(t)
- * monotonic, so there is exactly one y per x. y is deliberately unclamped —
+ * monotonic, so there is exactly one y per x. y is deliberately unclamped  - 
  * above 1 the brush sides bow out past Max Width, below 0 they pinch inside
  * the tip.
  */

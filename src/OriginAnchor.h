@@ -4,7 +4,7 @@
  * @file OriginAnchor.h
  * @brief 3×3 face (+ optional Z height) cuboid cell = local origin.
  * @details Matches `rig.spatial.anchor` `point` / `height`. Origin is an offset
- * into the bounds — axes stay +X +Y +Z. Never encode origin as axis invert.
+ * into the bounds - axes stay +X +Y +Z. Never encode origin as axis invert.
  */
 
 #include <glm/glm.hpp>
@@ -13,7 +13,7 @@
 namespace rigkit {
 namespace plot {
 
-/// 3×3 face cells — same order / ids as RigWorks `rig.spatial.anchor.point`.
+/// 3×3 face cells - same order / ids as RigWorks `rig.spatial.anchor.point`.
 inline constexpr int kAnchorTopLeft = 0;
 inline constexpr int kAnchorTopCenter = 1;
 inline constexpr int kAnchorTopRight = 2;
@@ -33,7 +33,7 @@ inline constexpr const char* kOriginAnchorIds[kOriginAnchorCount] = {
 	"top-left",		"top-center",  "top-right",		"middle-left", "center",
 	"middle-right", "bottom-left", "bottom-center", "bottom-right"};
 
-/// Z slice of the cuboid — RigWorks `rig.spatial.anchor.height`.
+/// Z slice of the cuboid - RigWorks `rig.spatial.anchor.height`.
 inline constexpr int kAnchorHeightMin = 0;
 inline constexpr int kAnchorHeightCenter = 1;
 inline constexpr int kAnchorHeightMax = 2;
@@ -125,7 +125,7 @@ inline int originAnchorHeightFromId(const std::string& id) {
 	return kAnchorHeightMin;
 }
 
-/** @brief Face 0..8 → axis signs (-1 / 0 / +1). Out of range → 99 (ignore). */
+/** @brief Face 0..8 to axis signs (-1 / 0 / +1). Out of range to 99 (ignore). */
 inline void originAnchorToAxes(int face, int& axisX, int& axisY) {
 	if (face < 0 || face >= kOriginAnchorCount) {
 		axisX = 99;
@@ -136,7 +136,7 @@ inline void originAnchorToAxes(int face, int& axisX, int& axisY) {
 	axisY = 1 - (face / 3);
 }
 
-/** @brief Axis signs → face 0..8, or -1 if either axis is not -1/0/+1. */
+/** @brief Axis signs to face 0..8, or -1 if either axis is not -1/0/+1. */
 inline int originAnchorFromAxes(int axisX, int axisY) {
 	if (axisX < -1 || axisX > 1 || axisY < -1 || axisY > 1) {
 		return -1;
@@ -144,7 +144,7 @@ inline int originAnchorFromAxes(int axisX, int axisY) {
 	return (1 - axisY) * 3 + (axisX + 1);
 }
 
-/** @brief Height 0..2 → axisZ (-1 min / 0 center / +1 max). Else 99. */
+/** @brief Height 0..2 to axisZ (-1 min / 0 center / +1 max). Else 99. */
 inline int originHeightToAxis(int height) {
 	if (height < 0 || height >= kOriginAnchorHeightCount) {
 		return 99;

@@ -9,7 +9,7 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief One live text run on a plot layer — data only.
+ * @brief One live text run on a plot layer - data only.
  * @details Field names align with `rig.media.text` / `CText` where cheap
  * (`text`, `fontPath`, `rgba`). `sizeMm` / `baselineMm` are plot-local.
  * Outlines are derived by TextOutlineOps (rigVectorEditor); never store font

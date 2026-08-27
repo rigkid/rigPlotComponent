@@ -1256,7 +1256,7 @@ bool serializeRaster(entt::registry& reg, entt::entity e, ordered_json& j) {
 		return false;
 	}
 	const auto& r = reg.get<ecs::CWorkingRaster>(e);
-	// Persist frame only — pixel bytes reload from source / regenerate.
+	// Persist frame only - pixel bytes reload from source / regenerate.
 	j["w"] = r.w;
 	j["h"] = r.h;
 	j["drawX"] = r.drawX;

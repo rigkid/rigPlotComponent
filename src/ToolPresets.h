@@ -8,9 +8,9 @@ namespace rigkit {
 namespace plot {
 
 /**
- * @brief Save / load tool settings under data/settings/tools/.
- * @details Reuses the same JSON field shapes as the ToolSettings .rig codec
- * so the two formats cannot drift. Host-scoped preset catalog.
+ * @brief Save / load tool settings under user/settings/tools/.
+ * @details Also lists shipped `data/settings/tools/` so factory files still
+ * appear. Reuses the ToolSettings .rig JSON field shapes. Host catalog.
  */
 struct ToolPresets {
 	static std::string presetsDirectory();
@@ -26,7 +26,7 @@ struct ToolPresets {
 
 	/**
 	 * @brief True when tool.presetName is set and differs from (or is missing as)
-	 * `tools/<name>.json`. Empty presetName → false.
+	 * `tools/<name>.json`. Empty presetName to false.
 	 */
 	static bool namedPresetDiffers(const ecs::CToolSettings& tool);
 };

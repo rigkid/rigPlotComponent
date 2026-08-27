@@ -10,12 +10,12 @@
 namespace rigkit {
 namespace plot {
 
-/** @brief Empty or leftover `"machine"` — not a workzone parent. */
+/** @brief Empty or leftover `"machine"` - not a workzone parent. */
 inline bool workspaceIsUnattached(const std::string& workspaceId) {
 	return workspaceId.empty() || workspaceId == kLegacyWorkspaceId;
 }
 
-/** @brief `"machine"` → empty. Does not attach to the first root. */
+/** @brief `"machine"` to empty. Does not attach to the first root. */
 inline void normalizeDocumentWorkspaceId(std::string& workspaceId) {
 	if (workspaceIsUnattached(workspaceId)) {
 		workspaceId.clear();
