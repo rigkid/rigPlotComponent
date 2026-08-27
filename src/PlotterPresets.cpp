@@ -1,4 +1,5 @@
 #include "PlotterPresets.h"
+
 #include <cmath>
 
 namespace rigkit {

@@ -1,8 +1,9 @@
 #pragma once
 
 #include <vector>
-#include "PlotFinderType.h"
+
 #include "ecs/PropertyReflection.h"
+#include "PlotFinderType.h"
 
 namespace rigkit {
 namespace ecs {
@@ -192,8 +193,7 @@ struct CompositeFinderSettings {
 /**
  * @brief Per-layer finder selection + settings bag — data only.
  * @details Holds tuning for every finder type so switching does not lose fields.
- * Algorithms that run today live in rigPlotFinders; the rest stay POD until
- * ported.
+ * Algorithms live in rigPlotFinders.
  */
 struct CFinderSettings {
 	int brushIndex = 0;

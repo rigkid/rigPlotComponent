@@ -13,9 +13,8 @@ namespace ecs {
 
 /**
  * @brief Image-to-stroke algorithm selection (plot finder).
- * @details Ordinals stay stable so `.rig` and settings bags do not shift as
- * fulfillments land in rigPlotFinders. UI and `finderImplemented` only expose
- * algorithms that run today.
+ * @details Ordinals stay stable so `.rig` and settings bags do not shift.
+ * Fulfillments live in rigPlotFinders.
  */
 enum class PlotFinderType : uint8_t {
 	SketchLines = 0,

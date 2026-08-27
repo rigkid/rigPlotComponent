@@ -1,5 +1,9 @@
 #include "rigPlotComponent.h"
-#include <spdlog/spdlog.h>
+
+#include "core/pack/MPack.h"
+#include "core/pack/PackRegistry.h"
+#include "core/RigKitEngine.h"
+#include "ecs/MEcs.h"
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
@@ -23,16 +27,14 @@
 #include "CSourcePlacement.h"
 #include "CTexts.h"
 #include "CToolPaint.h"
-#include "CToolSettings.h"
 #include "CToolpath3DPreview.h"
 #include "CToolpathStats.h"
+#include "CToolSettings.h"
 #include "CWorkingRaster.h"
 #include "PlotSerializers.h"
-#include "core/RigKitEngine.h"
-#include "core/pack/MPack.h"
-#include "core/pack/PackRegistry.h"
-#include "ecs/MEcs.h"
 #include "rigProject.h"
+
+#include <spdlog/spdlog.h>
 
 namespace rigkit {
 

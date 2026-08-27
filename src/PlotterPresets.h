@@ -6,9 +6,9 @@
  */
 
 #include <cstddef>
+#include <glm/glm.hpp>
 #include <string>
 #include <vector>
-#include <glm/glm.hpp>
 
 namespace rigkit {
 namespace plot {

@@ -2,9 +2,10 @@
 
 #include <string>
 #include <vector>
+
+#include "ecs/PropertyReflection.h"
 #include "DocEdgeInsets.h"
 #include "OriginAnchor.h"
-#include "ecs/PropertyReflection.h"
 
 namespace rigkit {
 namespace ecs {

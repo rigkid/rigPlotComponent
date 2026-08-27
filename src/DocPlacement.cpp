@@ -1,0 +1,202 @@
+#include "DocPlacement.h"
+
+#include "CArtboard.h"
+#include "CArtboardFixture.h"
+#include "CDocToMachine.h"
+#include "CPage.h"
+#include "OriginAnchor.h"
+
+namespace rigkit {
+namespace plot {
+namespace {
+
+struct CornerInset {
+	float ax = 0.f;
+	float ay = 0.f;
+};
+
+CornerInset docCornerInset(MEcs& ecs, uint32_t docId) {
+	glm::vec2 size{210.f, 297.f};
+	int anchor = kAnchorTopLeft;
+	for (auto e : ecs.view<ecs::CPlotDoc>()) {
+		if (ecs.getComponent<ecs::CPlotDoc>(e).docId != docId) {
+			continue;
+		}
+		if (ecs.hasComponent<ecs::CPage>(e)) {
+			const auto& page = ecs.getComponent<ecs::CPage>(e);
+			size = {page.width, page.height};
+			anchor = page.originAnchor;
+		}
+		break;
+	}
+	const glm::vec2 off = anchorOffsetMm(anchor, size);
+	return {off.x, off.y};
+}
+
+entt::entity plotDocEntity(MEcs& ecs, uint32_t docId) {
+	for (auto e : ecs.view<ecs::CPlotDoc>()) {
+		if (ecs.getComponent<ecs::CPlotDoc>(e).docId == docId) {
+			return e;
+		}
+	}
+	return entt::null;
+}
+
+entt::entity attachedZone(const MEcs& ecs, const std::string& workspaceId) {
+	if (workspaceIsUnattached(workspaceId)) {
+		return entt::null;
+	}
+	return findZoneById(ecs, workspaceId);
+}
+
+ecs::CDocToMachine readDocToMachine(MEcs& ecs, uint32_t docId) {
+	const entt::entity e = plotDocEntity(ecs, docId);
+	if (e != entt::null && ecs.hasComponent<ecs::CDocToMachine>(e)) {
+		return ecs.getComponent<ecs::CDocToMachine>(e);
+	}
+	return {};
+}
+
+void writeDocToMachine(MEcs& ecs, uint32_t docId, const ecs::CDocToMachine& t) {
+	const entt::entity e = plotDocEntity(ecs, docId);
+	if (e == entt::null) {
+		return;
+	}
+	ecs.registry().emplace_or_replace<ecs::CDocToMachine>(e, t);
+}
+
+glm::vec2 machineCornerFromCache(MEcs& ecs, uint32_t docId) {
+	const auto inset = docCornerInset(ecs, docId);
+	const auto t = readDocToMachine(ecs, docId);
+	return {t.originX + inset.ax, t.originY + inset.ay};
+}
+
+void writeMachineOffsetsFromCache(ecs::CPlotDoc& meta, MEcs& ecs) {
+	const glm::vec2 corner = machineCornerFromCache(ecs, meta.docId);
+	meta.offsetX = corner.x;
+	meta.offsetY = corner.y;
+}
+
+bool writeZoneOffsetsFromCache(ecs::CPlotDoc& meta, MEcs& ecs) {
+	const entt::entity we = attachedZone(ecs, meta.workspaceId);
+	if (we == entt::null) {
+		return false;
+	}
+	const auto& board = ecs.getComponent<ecs::CArtboard>(we);
+	const glm::vec2 anchor = board.originMm();
+	const auto inset = docCornerInset(ecs, meta.docId);
+	const auto t = readDocToMachine(ecs, meta.docId);
+	meta.offsetX = (t.originX - anchor.x) + inset.ax;
+	meta.offsetY = (t.originY - anchor.y) + inset.ay;
+	return true;
+}
+
+} // namespace
+
+bool syncDocToMachineFromPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId) {
+	normalizeDocumentWorkspaceId(meta.workspaceId);
+	const auto inset = docCornerInset(ecs, meta.docId);
+	ecs::CDocToMachine t = readDocToMachine(ecs, docId);
+
+	const entt::entity we = attachedZone(ecs, meta.workspaceId);
+	if (we == entt::null) {
+		t.originX = meta.offsetX - inset.ax;
+		t.originY = meta.offsetY - inset.ay;
+	} else {
+		const auto& board = ecs.getComponent<ecs::CArtboard>(we);
+		const glm::vec2 anchorMach = board.originMm();
+		t.originX = anchorMach.x + meta.offsetX - inset.ax;
+		t.originY = anchorMach.y + meta.offsetY - inset.ay;
+		if (ecs.hasComponent<ecs::CArtboardFixture>(we)) {
+			const auto& fix = ecs.getComponent<ecs::CArtboardFixture>(we);
+			t.originZ = fix.originZ() + meta.offsetZ;
+		}
+	}
+	writeDocToMachine(ecs, docId, t);
+	return true;
+}
+
+bool writePlacementFromDocToMachine(ecs::CPlotDoc& meta, MEcs& ecs) {
+	normalizeDocumentWorkspaceId(meta.workspaceId);
+	if (workspaceIsUnattached(meta.workspaceId)) {
+		writeMachineOffsetsFromCache(meta, ecs);
+		return true;
+	}
+	return writeZoneOffsetsFromCache(meta, ecs);
+}
+
+bool syncDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId) {
+	if (workspaceIsUnattached(zoneId)) {
+		return false;
+	}
+	bool any = false;
+	for (auto e : ecs.view<ecs::CPlotDoc>()) {
+		auto& meta = ecs.getComponent<ecs::CPlotDoc>(e);
+		if (meta.workspaceId != zoneId) {
+			continue;
+		}
+		any |= syncDocToMachineFromPlacement(meta, ecs, meta.docId);
+	}
+	return any;
+}
+
+bool reexpressDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId) {
+	if (workspaceIsUnattached(zoneId)) {
+		return false;
+	}
+	bool any = false;
+	for (auto e : ecs.view<ecs::CPlotDoc>()) {
+		auto& meta = ecs.getComponent<ecs::CPlotDoc>(e);
+		if (meta.workspaceId != zoneId) {
+			continue;
+		}
+		any |= writePlacementFromDocToMachine(meta, ecs);
+		any |= syncDocToMachineFromPlacement(meta, ecs, meta.docId);
+	}
+	return any;
+}
+
+void assignDocumentWorkzone(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId,
+							const std::string& zoneId) {
+	std::string next = zoneId;
+	normalizeDocumentWorkspaceId(next);
+	normalizeDocumentWorkspaceId(meta.workspaceId);
+	if (meta.workspaceId == next) {
+		return;
+	}
+	syncDocToMachineFromPlacement(meta, ecs, docId);
+	meta.workspaceId = next;
+	if (workspaceIsUnattached(meta.workspaceId)) {
+		writeMachineOffsetsFromCache(meta, ecs);
+	} else if (!writeZoneOffsetsFromCache(meta, ecs)) {
+		meta.workspaceId.clear();
+		writeMachineOffsetsFromCache(meta, ecs);
+	}
+	syncDocToMachineFromPlacement(meta, ecs, docId);
+}
+
+void nudgeDocumentPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, float deltaDocX,
+							float deltaDocY) {
+	normalizeDocumentWorkspaceId(meta.workspaceId);
+	meta.offsetX += deltaDocX;
+	meta.offsetY += deltaDocY;
+	syncDocToMachineFromPlacement(meta, ecs, docId);
+}
+
+void placeDocOriginAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, glm::vec2 machineMm) {
+	normalizeDocumentWorkspaceId(meta.workspaceId);
+	const auto inset = docCornerInset(ecs, meta.docId);
+	const entt::entity we = attachedZone(ecs, meta.workspaceId);
+	if (we == entt::null) {
+		meta.offsetX = machineMm.x + inset.ax;
+		meta.offsetY = machineMm.y + inset.ay;
+	} else {
+		const glm::vec2 anchor = ecs.getComponent<ecs::CArtboard>(we).originMm();
+		meta.offsetX = machineMm.x - anchor.x + inset.ax;
+		meta.offsetY = machineMm.y - anchor.y + inset.ay;
+	}
+	syncDocToMachineFromPlacement(meta, ecs, meta.docId);
+}
+
+} // namespace plot
+} // namespace rigkit

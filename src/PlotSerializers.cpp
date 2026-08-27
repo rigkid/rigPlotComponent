@@ -1,6 +1,7 @@
 #include "PlotSerializers.h"
-#include <functional>
-#include <string>
+
+#include "core/json.h"
+#include "core/TypeJson.h"
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
@@ -11,6 +12,7 @@
 #include "CFinderSettings.h"
 #include "CImportOptions.h"
 #include "CLayerEffects.h"
+#include "ComponentSerializerRegistry.h"
 #include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
 #include "CPaths.h"
@@ -22,17 +24,17 @@
 #include "CSourcePlacement.h"
 #include "CTexts.h"
 #include "CToolPaint.h"
-#include "CToolSettings.h"
 #include "CToolpath3DPreview.h"
 #include "CToolpathStats.h"
+#include "CToolSettings.h"
 #include "CWorkingRaster.h"
-#include "ComponentSerializerRegistry.h"
+#include "FaceInsets.h"
 #include "LengthUnit.h"
 #include "OriginAnchor.h"
-#include "FaceInsets.h"
 #include "ToolSettingsIo.h"
-#include "core/TypeJson.h"
-#include "core/json.h"
+
+#include <functional>
+#include <string>
 
 namespace rigkit {
 namespace plot {

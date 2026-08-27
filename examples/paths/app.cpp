@@ -1,19 +1,7 @@
 #include "app.h"
 
-#include <GLFW/glfw3.h>
-#include <glm/gtc/quaternion.hpp>
-#include <algorithm>
-#include <cmath>
-#include <cstdio>
-#include <cstring>
-#include <string>
-#include <vector>
-#include "CCamera.h"
-#include "COrbitDrive.h"
-#include "CTransform.h"
-#include "OrbitNav.h"
-#include "core/RigKitEngine.h"
 #include "core/pack/MPack.h"
+#include "core/RigKitEngine.h"
 #include "ecs/SystemRegistry.h"
 #include "rendering/IRenderer.h"
 #include "packs/rigComponent/src/PathEllipticArc.h"
@@ -26,6 +14,19 @@
 #include "packs/rigPlotComponent/src/PathFlatten.h"
 #include "packs/rigPlotComponent/src/rigPlotComponent.h"
 #include "packs/rigSystems/src/rigSystems.h"
+#include "CCamera.h"
+#include "COrbitDrive.h"
+#include "CTransform.h"
+#include "OrbitNav.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <GLFW/glfw3.h>
+#include <glm/gtc/quaternion.hpp>
+#include <string>
+#include <vector>
 
 namespace {
 

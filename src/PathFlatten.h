@@ -10,6 +10,7 @@
 #include <glm/glm.hpp>
 #include <utility>
 #include <vector>
+
 #include "CPath.h"
 #include "CPaths.h"
 

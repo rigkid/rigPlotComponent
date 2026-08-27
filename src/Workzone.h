@@ -9,6 +9,7 @@
 
 #include <string>
 #include <vector>
+
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CPlotDoc.h"
@@ -18,7 +19,12 @@
 namespace rigkit {
 namespace plot {
 
-/** @brief Reserved id — resolve to the first root, then persist the real id. */
+/**
+ * @brief Leftover id for "no workzone / machine frame".
+ * @details Zone `parentId` still maps this to the first root (bed tree).
+ * Documents do not: empty / `"machine"` means unattached machine mm, not a
+ * child of the envelope.
+ */
 inline constexpr const char* kLegacyWorkspaceId = "machine";
 
 /** @brief True when the entity has both artboard and fixture. */
@@ -63,27 +69,29 @@ entt::entity firstRootZone(MEcs& ecs);
 entt::entity firstRootZone(const MEcs& ecs);
 
 /**
- * @brief Resolve a document/parent id.
- * @details Empty or `"machine"` → first root's `id` (or empty if none).
+ * @brief Resolve a **zone** parent id (bed tree), not a document Place.
+ * @details Empty or `"machine"` → first root's `id`. Do not call this on
+ * `CPlotDoc::workspaceId` — that empty token is unattached machine mm.
  */
 std::string resolveWorkspaceId(const MEcs& ecs, const std::string& workspaceId);
 
-	/** @brief Envelope box implied by a workzone rect + zMin/height. */
+/** @brief Envelope box implied by a workzone rect + zMin/height. */
 Envelope envelopeFromZone(const ecs::CArtboard& board, const ecs::CArtboardFixture& fixture);
 
 /** @brief Outer envelope shrunk by fixture face margins (safe keep-in volume). */
 Envelope safeEnvelopeFromZone(const ecs::CArtboard& board, const ecs::CArtboardFixture& fixture);
 
 /** @brief Write envelope min/max into a workzone's rect and Z span. */
-void applyEnvelopeToZone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture, const Envelope& env);
+void applyEnvelopeToZone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture,
+						 const Envelope& env);
 
 /** @brief Union of all root envelopes. Returns false when there are no roots. */
 bool unionRootEnvelopes(const MEcs& ecs, Envelope& out);
 
-/** @brief Envelope of the zone a document is attached to, or first root. */
+/** @brief Envelope of an attached zone, or the union of root envelopes. */
 Envelope envelopeForDocument(const MEcs& ecs, const ecs::CPlotDoc& meta);
 
-/** @brief Attached workzone entity (`"machine"` / empty → first root). */
+/** @brief Attached workzone, or null when Place is unattached machine mm. */
 entt::entity attachedZoneEntity(const MEcs& ecs, const ecs::CPlotDoc& meta);
 
 /** @brief Default top-level envelope zone (name Machine, id `envelope`). */
@@ -112,7 +120,8 @@ void alignZoneInParent(ecs::CArtboard& child, ecs::CArtboardFixture& childFix,
 					   int axisX, int axisY, int axisZ = 99);
 
 /** @brief 3×3 face the child currently matches, or -1. */
-int alignedFaceInParent(const ecs::CArtboard& child, const ecs::CArtboard& parent, float eps = 0.5f);
+int alignedFaceInParent(const ecs::CArtboard& child, const ecs::CArtboard& parent,
+						float eps = 0.5f);
 
 /** @brief Height cell (0 min / 1 center / 2 max) the child matches, or -1. */
 int alignedHeightInParent(const ecs::CArtboardFixture& child, const ecs::CArtboardFixture& parent,
@@ -125,8 +134,8 @@ bool zoneOverflowsParent(const ecs::CArtboard& child, const ecs::CArtboardFixtur
 
 /** @brief Warning for one overflowing child, or empty. */
 std::string zoneOverflowWarning(const ecs::CArtboard& child, const ecs::CArtboardFixture& childFix,
-								const ecs::CArtboard& parent, const ecs::CArtboardFixture& parentFix,
-								float eps = 0.5f);
+								const ecs::CArtboard& parent,
+								const ecs::CArtboardFixture& parentFix, float eps = 0.5f);
 
 /** @brief All child-overflow warnings, joined with newlines. */
 std::string zoneOverflowWarnings(const MEcs& ecs, float eps = 0.5f);

@@ -1,11 +1,13 @@
 #include "PathBounds.h"
-#include <algorithm>
-#include <cmath>
-#include <limits>
-#include <sstream>
-#include <glm/glm.hpp>
+
 #include "PathFlatten.h"
 #include "ToolLeadMotion.h"
+
+#include <algorithm>
+#include <cmath>
+#include <glm/glm.hpp>
+#include <limits>
+#include <sstream>
 
 namespace rigkit {
 namespace plot {

@@ -1,11 +1,13 @@
 #include "ToolPresets.h"
+
+#include "core/json.h"
+#include "core/util/AppPaths.h"
+#include "ToolSettingsIo.h"
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <spdlog/spdlog.h>
-#include "ToolSettingsIo.h"
-#include "core/json.h"
-#include "core/util/AppPaths.h"
 
 namespace rigkit {
 namespace plot {

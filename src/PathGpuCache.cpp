@@ -1,5 +1,4 @@
 #include "CPathGpuCache.h"
-
 namespace rigkit {
 namespace ecs {
 

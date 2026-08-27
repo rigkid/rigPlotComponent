@@ -7,8 +7,6 @@
  * small so those instantiations are reliably defined, then call
  * @ref forcePlotEnttViewSymbols from an always-linked TU.
  */
-#include <entt/entt.hpp>
-
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
@@ -30,10 +28,12 @@
 #include "CSourcePlacement.h"
 #include "CTexts.h"
 #include "CToolPaint.h"
-#include "CToolSettings.h"
 #include "CToolpath3DPreview.h"
 #include "CToolpathStats.h"
+#include "CToolSettings.h"
 #include "CWorkingRaster.h"
+
+#include <entt/entt.hpp>
 
 namespace rigkit {
 namespace plot {

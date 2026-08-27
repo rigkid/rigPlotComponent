@@ -1,9 +1,9 @@
 #include "PathArcs.h"
-#include "PathEllipticArc.h"
 
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include "PathEllipticArc.h"
 
 namespace rigkit {
 namespace plot {

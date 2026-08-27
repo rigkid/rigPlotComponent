@@ -9,6 +9,7 @@
 
 #include <glm/glm.hpp>
 #include <string>
+
 #include "CPath.h"
 #include "CPaths.h"
 #include "CToolSettings.h"

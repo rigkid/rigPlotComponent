@@ -1,10 +1,12 @@
 #include "Workzone.h"
+
 #include <algorithm>
 #include <cmath>
 #include <sstream>
 
 namespace rigkit {
-namespace plot {namespace {
+namespace plot {
+namespace {
 
 std::vector<entt::entity> collectRoots(const MEcs& ecs) {
 	std::vector<entt::entity> roots;
@@ -108,7 +110,8 @@ Envelope safeEnvelopeFromZone(const ecs::CArtboard& board, const ecs::CArtboardF
 	return e;
 }
 
-void applyEnvelopeToZone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture, const Envelope& env) {
+void applyEnvelopeToZone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture,
+						 const Envelope& env) {
 	board.pos.x = env.minX;
 	board.pos.y = env.minY;
 	board.size.x = std::max(1.f, env.maxX - env.minX);
@@ -139,7 +142,10 @@ bool unionRootEnvelopes(const MEcs& ecs, Envelope& out) {
 }
 
 entt::entity attachedZoneEntity(const MEcs& ecs, const ecs::CPlotDoc& meta) {
-	return findZoneById(ecs, resolveWorkspaceId(ecs, meta.workspaceId));
+	if (meta.workspaceId.empty() || meta.workspaceId == kLegacyWorkspaceId) {
+		return entt::null;
+	}
+	return findZoneById(ecs, meta.workspaceId);
 }
 
 Envelope envelopeForDocument(const MEcs& ecs, const ecs::CPlotDoc& meta) {
@@ -152,7 +158,8 @@ Envelope envelopeForDocument(const MEcs& ecs, const ecs::CPlotDoc& meta) {
 	return env;
 }
 
-void defaultRootWorkzone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture, const Envelope& env) {
+void defaultRootWorkzone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture,
+						 const Envelope& env) {
 	board = {};
 	fixture = {};
 	board.id = "envelope";
@@ -306,8 +313,8 @@ bool zoneOverflowsParent(const ecs::CArtboard& child, const ecs::CArtboardFixtur
 }
 
 std::string zoneOverflowWarning(const ecs::CArtboard& child, const ecs::CArtboardFixture& childFix,
-								const ecs::CArtboard& parent, const ecs::CArtboardFixture& parentFix,
-								float eps) {
+								const ecs::CArtboard& parent,
+								const ecs::CArtboardFixture& parentFix, float eps) {
 	if (!zoneOverflowsParent(child, childFix, parent, parentFix, eps)) {
 		return {};
 	}
@@ -328,9 +335,9 @@ std::string zoneOverflowWarnings(const MEcs& ecs, float eps) {
 		if (pe == entt::null) {
 			continue;
 		}
-		const std::string w =
-			zoneOverflowWarning(board, reg.get<ecs::CArtboardFixture>(e),
-								reg.get<ecs::CArtboard>(pe), reg.get<ecs::CArtboardFixture>(pe), eps);
+		const std::string w = zoneOverflowWarning(board, reg.get<ecs::CArtboardFixture>(e),
+												  reg.get<ecs::CArtboard>(pe),
+												  reg.get<ecs::CArtboardFixture>(pe), eps);
 		if (w.empty()) {
 			continue;
 		}

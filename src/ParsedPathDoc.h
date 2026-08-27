@@ -7,10 +7,11 @@
  * rigPlotter drains it; no parser lives here.
  */
 
-#include <glm/glm.hpp>
 #include <cstdint>
+#include <glm/glm.hpp>
 #include <string>
 #include <vector>
+
 #include "CPaintLibrary.h"
 #include "CPaths.h"
 

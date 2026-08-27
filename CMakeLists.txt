@@ -40,6 +40,8 @@ add_library(${PACK_NAME} STATIC
 	src/BedPresets.h
 	src/Workzone.cpp
 	src/Workzone.h
+	src/DocPlacement.cpp
+	src/DocPlacement.h
 	src/ToolSettingsIo.cpp
 	src/ToolSettingsIo.h
 	src/ToolPresets.cpp

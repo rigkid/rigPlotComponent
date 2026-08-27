@@ -6,8 +6,9 @@
  */
 
 #include <vector>
-#include "CGradient.h"
+
 #include "ecs/PropertyReflection.h"
+#include "CGradient.h"
 
 namespace rigkit {
 namespace ecs {

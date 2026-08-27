@@ -5,8 +5,8 @@
  * @brief Read and write `CToolSettings` as JSON, using the same keys a `.rig` document uses.
  */
 
-#include "CToolSettings.h"
 #include "core/json.h"
+#include "CToolSettings.h"
 
 namespace rigkit {
 namespace plot {

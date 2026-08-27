@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+
 #include "LengthUnit.h"
 #include "OriginAnchor.h"
 #include "ecs/PropertyReflection.h"
@@ -15,12 +16,15 @@ namespace ecs {
  * @brief Plot-document session fields on the singleton doc entity.
  * @details Page trim lives on `CPage` (`rig.layout.page`) — same type
  * RigLayout uses. Workzones stay on separate entities (`CArtboard` +
- * `CArtboardFixture`). Placement is dual-mode:
- * - `workspaceId` empty or `"machine"`: attach to the first root envelope.
- * - workzone set: `offsetX/Y/Z` are **zone-local mm** from the doc origin cell;
- *   the document rides with the zone. `originHeight` is the zone envelope cell
- *   (min / center / max Z) that local 0 sits on; `offsetZ` is extra from there.
- * `workspaceId` resolves against `CArtboard::id`.
+ * `CArtboardFixture`). Placement is dual-mode — the envelope is a limit box,
+ * not a scene parent:
+ * - `workspaceId` empty (or leftover `"machine"`): unattached; `offsetX/Y`
+ *   are **machine mm** of the Doc Origin corner.
+ * - workzone set: `offsetX/Y/Z` are **zone-local mm** from the zone origin
+ *   cell; the document rides with that zone. `originHeight` is the zone
+ *   envelope cell (min / center / max Z) that local 0 sits on; `offsetZ` is
+ *   extra from there.
+ * `workspaceId` matches `CArtboard::id`. Empty does not become the first root.
  */
 struct CPlotDoc {
 	std::string name = "Untitled";
@@ -30,7 +34,7 @@ struct CPlotDoc {
 	uint32_t docId = 0;
 	int activeLayerIndex = 0;
 
-	/// Artboard id (`CArtboard::id`) this document is placed on. Empty / `"machine"` → first root.
+	/// Artboard id this document is placed on. Empty = unattached (machine mm).
 	std::string workspaceId;
 	/// Place X/Y/Z: machine mm of Doc Origin when unattached; zone-local mm from
 	/// the origin cell when attached. Z is from the `originHeight` envelope cell.

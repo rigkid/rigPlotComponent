@@ -1,18 +1,20 @@
 #include "BedPresets.h"
-#include <algorithm>
-#include <filesystem>
-#include <fstream>
-#include <spdlog/spdlog.h>
+
+#include "core/json.h"
+#include "core/TypeJson.h"
+#include "core/util/AppPaths.h"
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
 #include "CCode.h"
 #include "CSnippet.h"
-#include "Workzone.h"
 #include "OriginAnchor.h"
-#include "core/TypeJson.h"
-#include "core/json.h"
-#include "core/util/AppPaths.h"
+#include "Workzone.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <spdlog/spdlog.h>
 
 namespace rigkit {
 namespace plot {

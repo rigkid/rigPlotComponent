@@ -11,7 +11,7 @@ into them. No Update/Draw systems.
 | `CPaths` | Layer stroke bag — colours, dash, fill rule, travel / 3D hops |
 | `CPlotLayer` | Order, visibility, colour, optional path mask |
 | `CArtboard` / `CArtboardFixture` | Named board on the bed; fixture extras make a workzone |
-| `CPlotDoc` / `CBed` / `CBedView` | Document session, bed singleton, mm↔px view |
+| `CPlotDoc` / `CBed` / `CBedView` | Document session, bed singleton, mm / px view |
 | `CToolSettings` | Feeds, Z, smooth leads, travel fillet, taper |
 | `CPaintLibrary` / `CGradient` | Doc-owned paints that path indices point into |
 | Path helpers | Flatten, dash, bounds, arcs, envelope — pure over POD |

@@ -1,8 +1,9 @@
 #pragma once
 
-#include <glm/glm.hpp>
 #include <cstdint>
+#include <glm/glm.hpp>
 #include <vector>
+
 #include "CPaintLibrary.h"
 #include "CPath.h"
 #include "CPath3d.h"

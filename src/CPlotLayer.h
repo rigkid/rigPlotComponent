@@ -7,8 +7,8 @@
  * read this component.
  */
 
-#include <glm/glm.hpp>
 #include <cstdint>
+#include <glm/glm.hpp>
 #include <string>
 #include <vector>
 #include "ecs/PropertyReflection.h"

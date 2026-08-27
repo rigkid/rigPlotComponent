@@ -1,4 +1,5 @@
 #include "PathFlatten.h"
+
 #include <algorithm>
 #include <cmath>
 #include "PathEllipticArc.h"
