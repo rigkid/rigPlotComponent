@@ -1,7 +1,5 @@
 #include "PlotSerializers.h"
 
-#include "core/json.h"
-#include "core/TypeJson.h"
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
@@ -12,7 +10,6 @@
 #include "CFinderSettings.h"
 #include "CImportOptions.h"
 #include "CLayerEffects.h"
-#include "ComponentSerializerRegistry.h"
 #include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
 #include "CPaths.h"
@@ -24,14 +21,17 @@
 #include "CSourcePlacement.h"
 #include "CTexts.h"
 #include "CToolPaint.h"
+#include "CToolSettings.h"
 #include "CToolpath3DPreview.h"
 #include "CToolpathStats.h"
-#include "CToolSettings.h"
 #include "CWorkingRaster.h"
+#include "ComponentSerializerRegistry.h"
 #include "FaceInsets.h"
 #include "LengthUnit.h"
 #include "OriginAnchor.h"
 #include "ToolSettingsIo.h"
+#include "core/TypeJson.h"
+#include "core/json.h"
 
 #include <functional>
 #include <string>
@@ -384,6 +384,14 @@ int clampPlaceMode(int v) {
 			   : static_cast<int>(ecs::ImportPlaceMode::Replace);
 }
 
+int clampSvgLayerMode(int v) {
+	if (v == static_cast<int>(plot::PathImportMode::SingleLayer) ||
+		v == static_cast<int>(plot::PathImportMode::ColorsToLayers)) {
+		return v;
+	}
+	return static_cast<int>(plot::PathImportMode::AllLayers);
+}
+
 bool serializeImportOptions(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CImportOptions>(e)) {
 		return false;
@@ -392,6 +400,7 @@ bool serializeImportOptions(entt::registry& reg, entt::entity e, ordered_json& j
 	j["svgPlaceMode"] = clampPlaceMode(o.svgPlaceMode);
 	j["dxfPlaceMode"] = clampPlaceMode(o.dxfPlaceMode);
 	j["gcodePlaceMode"] = clampPlaceMode(o.gcodePlaceMode);
+	j["svgLayerMode"] = clampSvgLayerMode(o.svgLayerMode);
 	return true;
 }
 
@@ -400,6 +409,7 @@ bool deserializeImportOptions(entt::registry& reg, entt::entity e, const ordered
 	o.svgPlaceMode = clampPlaceMode(j.value("svgPlaceMode", o.svgPlaceMode));
 	o.dxfPlaceMode = clampPlaceMode(j.value("dxfPlaceMode", o.dxfPlaceMode));
 	o.gcodePlaceMode = clampPlaceMode(j.value("gcodePlaceMode", o.gcodePlaceMode));
+	o.svgLayerMode = clampSvgLayerMode(j.value("svgLayerMode", o.svgLayerMode));
 	reg.emplace_or_replace<ecs::CImportOptions>(e, o);
 	return true;
 }
@@ -560,7 +570,8 @@ void artboardToJson(const ecs::CArtboard& a, ordered_json& j) {
 	j["gridStepMm"] = a.gridStepMm;
 }
 
-void artboardFromJson(entt::registry& reg, entt::entity e, const ordered_json& j, ecs::CArtboard& a) {
+void artboardFromJson(entt::registry& reg, entt::entity e, const ordered_json& j,
+					  ecs::CArtboard& a) {
 	a.id = j.value("id", a.id);
 	a.parentId = j.value("parentId", a.parentId);
 	a.name = j.value("name", a.name);

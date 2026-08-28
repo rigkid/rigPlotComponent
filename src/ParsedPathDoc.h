@@ -7,8 +7,8 @@
  * rigPlotter drains it; no parser lives here.
  */
 
-#include <cstdint>
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -18,8 +18,15 @@
 namespace rigkit {
 namespace plot {
 
-/// How an imported drawing is split into plot layers.
-enum class PathImportMode : uint8_t { GroupsAsLayers, ColorsAsLayers, SingleLayer };
+/**
+ * @brief How an imported drawing is split into plot layers.
+ * @details SVG Place options: All Layers (groups), Single Layer, Colors to Layers.
+ */
+enum class PathImportMode : uint8_t {
+	AllLayers = 0,		///< Keep loader groups / layers as-is.
+	SingleLayer = 1,	///< Merge every path onto one layer.
+	ColorsToLayers = 2, ///< One layer per distinct stroke/fill colour.
+};
 
 /** @brief One imported layer before ECS commit (SvgKit ParsedPathDocument lane). */
 struct PathSourceLayer {
@@ -43,6 +50,13 @@ struct ParsedPathDoc {
 
 	bool empty() const { return layers.empty(); }
 };
+
+/**
+ * @brief Remap @p doc.layers for Place options (in place).
+ * @details AllLayers is a no-op. SingleLayer merges bags. ColorsToLayers regroups
+ * by stroke colour when stroked, else fill colour.
+ */
+void applyPathImportMode(ParsedPathDoc& doc, PathImportMode mode);
 
 } // namespace plot
 } // namespace rigkit
