@@ -642,8 +642,10 @@ inline glm::vec2 travelAimPoint(const ecs::CToolSettings& tool, glm::vec2 from,
 
 /** @brief Lead + fillet span a handover may sit beside the flown hop. */
 inline float hopHandoffMm(const ecs::CToolSettings& tool) {
+	// Same leftover as travelAimPoint (1e-3). A flat +1 mm slop is larger than
+	// a 0.6 mm fillet and hopAlreadyPassed then eats the whole corner.
 	return leadOutStandoffMm(tool, 1.f, 1e9f) + leadInStandoffMm(tool, 1.f, 1e9f) +
-		   std::max(0.f, tool.travelFilletMm) + 1.f;
+		   std::max(0.f, tool.travelFilletMm) + 1e-3f;
 }
 
 /**
@@ -695,9 +697,12 @@ inline int hopArcSteps(float radius, float tol) {
 	if (radius <= 1e-4f) {
 		return 1;
 	}
+	// Sagitta budget cannot be a large fraction of R or a 0.6 mm fillet with
+	// the default 0.05 mm lead tol collapses to two chords - a chamfer.
+	const float useTol = std::min(std::max(1e-4f, tol), radius * 0.02f);
 	constexpr float kQuarter = 1.57079632679f;
-	const float maxStep = 2.f * std::acos(std::clamp(1.f - tol / radius, -1.f, 1.f));
-	return std::clamp(static_cast<int>(std::ceil(kQuarter / std::max(1e-3f, maxStep))), 2, 32);
+	const float maxStep = 2.f * std::acos(std::clamp(1.f - useTol / radius, -1.f, 1.f));
+	return std::clamp(static_cast<int>(std::ceil(kQuarter / std::max(1e-3f, maxStep))), 8, 32);
 }
 
 /**

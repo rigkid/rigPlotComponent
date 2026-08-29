@@ -156,9 +156,11 @@ inline std::vector<StrokeSample> sampleStrokeProfile(const std::vector<glm::vec2
 
 /**
  * @brief Expand a stroke profile into a triangle strip (mm space).
- * @details Each vertex becomes a left/right pair offset by half-width along the
- * mitered normal. Sharp corners exceeding @p miterLimit fall back to a bevel.
- * Output is a triangle strip: L0,R0,L1,R1,... suitable for GL_TRIANGLE_STRIP.
+ * @details Each vertex is a left/right pair. Gentle turns stay one mitered
+ * pair. Sharper turns sweep the normal (round join) so the outer edge does
+ * not notch. Open ends get a half-circle of pairs (round cap). A contour
+ * whose first and last points coincide is treated as closed (join, no caps).
+ * Output is L0,R0,L1,R1,... for a triangle strip / indexed quads.
  */
 inline std::vector<glm::vec2> expandStrokeStrip(const std::vector<StrokeSample>& samples,
 												float miterLimit = 4.f) {
@@ -167,7 +169,6 @@ inline std::vector<glm::vec2> expandStrokeStrip(const std::vector<StrokeSample>&
 	if (n < 2) {
 		return strip;
 	}
-	strip.reserve(n * 2);
 
 	auto unitDir = [](glm::vec2 d) -> glm::vec2 {
 		const float len = glm::length(d);
@@ -176,45 +177,104 @@ inline std::vector<glm::vec2> expandStrokeStrip(const std::vector<StrokeSample>&
 		}
 		return d / len;
 	};
+	auto perp = [](glm::vec2 d) -> glm::vec2 { return {-d.y, d.x}; };
+	auto rotate = [](glm::vec2 v, float a) -> glm::vec2 {
+		const float c = std::cos(a);
+		const float s = std::sin(a);
+		return {v.x * c - v.y * s, v.x * s + v.y * c};
+	};
 
-	for (size_t i = 0; i < n; ++i) {
-		glm::vec2 dir;
-		if (i == 0) {
-			dir = unitDir(samples[1].point - samples[0].point);
-		} else if (i + 1 == n) {
-			dir = unitDir(samples[n - 1].point - samples[n - 2].point);
-		} else {
-			const glm::vec2 d0 = unitDir(samples[i].point - samples[i - 1].point);
-			const glm::vec2 d1 = unitDir(samples[i + 1].point - samples[i].point);
-			dir = unitDir(d0 + d1);
-			// Degenerate join (hairpin): fall back to outgoing direction.
-			if (glm::dot(dir, dir) < 1e-8f) {
-				dir = d1;
-			}
+	const bool closed = n >= 3 && glm::length(samples[0].point - samples[n - 1].point) < 1e-4f;
+	const size_t count = closed ? n - 1 : n;
+	if (count < 2) {
+		return strip;
+	}
+
+	constexpr int kCapSteps = 8;
+	constexpr float kRound = 0.25f; // ~14 deg - below this, one mitered pair
+	strip.reserve(count * 2 + static_cast<size_t>(kCapSteps) * 4 + 16);
+
+	auto emitPair = [&](glm::vec2 p, glm::vec2 normal, float half) {
+		strip.push_back(p - normal * half);
+		strip.push_back(p + normal * half);
+	};
+	auto dirAt = [&](size_t i, size_t j) {
+		return unitDir(samples[j].point - samples[i].point);
+	};
+	auto normalIn = [&](size_t i) -> glm::vec2 {
+		if (closed) {
+			return perp(dirAt((i + count - 1) % count, i));
 		}
-		const glm::vec2 normal{-dir.y, dir.x};
-		const float half = 0.5f * std::max(0.f, samples[i].widthMm);
+		if (i == 0) {
+			return perp(dirAt(0, 1));
+		}
+		return perp(dirAt(i - 1, i));
+	};
+	auto normalOut = [&](size_t i) -> glm::vec2 {
+		if (closed) {
+			return perp(dirAt(i, (i + 1) % count));
+		}
+		if (i + 1 == count) {
+			return perp(dirAt(count - 2, count - 1));
+		}
+		return perp(dirAt(i, i + 1));
+	};
 
-		// Miter scale: how much to stretch the normal to keep the outer edge
-		// continuous. Cap with bevel when the join is too sharp.
-		float scale = 1.f;
-		if (i > 0 && i + 1 < n) {
-			const glm::vec2 d0 = unitDir(samples[i].point - samples[i - 1].point);
-			const glm::vec2 d1 = unitDir(samples[i + 1].point - samples[i].point);
-			const glm::vec2 n0{-d0.y, d0.x};
-			const float denom = glm::dot(normal, n0);
+	if (!closed) {
+		const glm::vec2 n = normalIn(0);
+		const float half = 0.5f * std::max(0.f, samples[0].widthMm);
+		for (int s = kCapSteps; s >= 1; --s) {
+			const float a = 3.14159265f * static_cast<float>(s) / static_cast<float>(kCapSteps);
+			emitPair(samples[0].point, rotate(n, a), half);
+		}
+	}
+
+	for (size_t i = 0; i < count; ++i) {
+		const glm::vec2 p = samples[i].point;
+		const float half = 0.5f * std::max(0.f, samples[i].widthMm);
+		const glm::vec2 n0 = normalIn(i);
+		const glm::vec2 n1 = normalOut(i);
+		const bool join = closed || (i > 0 && i + 1 < count);
+		if (!join) {
+			emitPair(p, i == 0 ? n0 : n1, half);
+			continue;
+		}
+
+		const float cross = n0.x * n1.y - n0.y * n1.x;
+		const float angle = std::atan2(cross, glm::dot(n0, n1));
+		if (std::abs(angle) <= kRound) {
+			glm::vec2 n = unitDir(n0 + n1);
+			if (glm::dot(n, n) < 1e-8f) {
+				n = n1;
+			}
+			float scale = 1.f;
+			const float denom = glm::dot(n, n0);
 			if (std::abs(denom) > 1e-4f) {
 				scale = 1.f / denom;
 				if (std::abs(scale) > miterLimit) {
-					scale = (scale > 0.f ? 1.f : -1.f); // bevel ≈ unit normal
+					scale = 1.f;
 				}
 			}
+			emitPair(p, n, half * scale);
+		} else {
+			const int steps =
+				std::clamp(static_cast<int>(std::ceil(std::abs(angle) / kRound)), 1, 10);
+			for (int s = 0; s <= steps; ++s) {
+				const float t = static_cast<float>(s) / static_cast<float>(steps);
+				emitPair(p, rotate(n0, angle * t), half);
+			}
 		}
-
-		const glm::vec2 offset = normal * (half * scale);
-		strip.push_back(samples[i].point - offset);
-		strip.push_back(samples[i].point + offset);
 	}
+
+	if (!closed) {
+		const glm::vec2 n = normalOut(count - 1);
+		const float half = 0.5f * std::max(0.f, samples[count - 1].widthMm);
+		for (int s = 1; s <= kCapSteps; ++s) {
+			const float a = 3.14159265f * static_cast<float>(s) / static_cast<float>(kCapSteps);
+			emitPair(samples[count - 1].point, rotate(n, a), half);
+		}
+	}
+
 	return strip;
 }
 
