@@ -793,8 +793,9 @@ bool serializeSnippet(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["loopCount"] = r.loopCount;
 	j["onMmOverride"] = r.onMmOverride;
 	j["offMmOverride"] = r.offMmOverride;
-	// Document-owned body: embed when unlinked. External path is source of truth.
-	if (r.path.empty() && reg.all_of<ecs::CCode>(e)) {
+	// CCode is the live body. Path is a catalog / disk association, not a
+	// reason to omit the text.
+	if (reg.all_of<ecs::CCode>(e)) {
 		const auto& code = reg.get<ecs::CCode>(e);
 		j["text"] = code.text;
 		if (!code.language.empty()) {
@@ -826,7 +827,7 @@ bool deserializeSnippet(entt::registry& reg, entt::entity e, const ordered_json&
 	r.onMmOverride = j.value("onMmOverride", r.onMmOverride);
 	r.offMmOverride = j.value("offMmOverride", r.offMmOverride);
 	reg.emplace_or_replace<ecs::CSnippet>(e, r);
-	if (r.path.empty() && j.contains("text") && j["text"].is_string()) {
+	if (j.contains("text") && j["text"].is_string()) {
 		ecs::CCode code;
 		code.name = r.name.empty() ? "snippet.gcode" : r.name + ".gcode";
 		code.language = j.value("language", std::string{"gcode"});
@@ -1486,6 +1487,7 @@ bool serializeToolpath3D(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["showEnvelope"] = v.showEnvelope;
 	j["lineWidth"] = v.lineWidth;
 	j["speedHeatmap"] = v.speedHeatmap;
+	j["brushTouch"] = v.brushTouch;
 	j["hiddenWorkzoneIds"] = v.hiddenWorkzoneIds;
 	return true;
 }
@@ -1501,6 +1503,7 @@ bool deserializeToolpath3D(entt::registry& reg, entt::entity e, const ordered_js
 	v.showEnvelope = j.value("showEnvelope", v.showEnvelope);
 	v.lineWidth = j.value("lineWidth", v.lineWidth);
 	v.speedHeatmap = j.value("speedHeatmap", v.speedHeatmap);
+	v.brushTouch = j.value("brushTouch", v.brushTouch);
 	if (j.contains("hiddenWorkzoneIds") && j["hiddenWorkzoneIds"].is_array()) {
 		for (const auto& id : j["hiddenWorkzoneIds"]) {
 			if (id.is_string()) {

@@ -27,6 +27,10 @@ struct CToolpath3DPreview {
 	float lineWidth = 1.f;
 	/// Colour segments by programmed feed instead of the draw / travel role colours.
 	bool speedHeatmap = false;
+	/// Colour touching segments by mark width from the brush taper profile, so a
+	/// depth-modulated stroke and the lead touch fades read as a gradient. Speed
+	/// heatmap wins when both are on. Airborne travels keep the travel colour.
+	bool brushTouch = false;
 	/// Workzone ids hidden in Toolpath 3D. Missing from this list = shown.
 	std::vector<std::string> hiddenWorkzoneIds;
 
@@ -52,7 +56,8 @@ struct CToolpath3DPreview {
 				{2, "Show Draw", EPT_BOOL, &showDraw},
 				{3, "Show Models", EPT_BOOL, &showModels},
 				{4, "Line Width", EPT_FLOAT, &lineWidth},
-				{5, "Speed Heatmap", EPT_BOOL, &speedHeatmap}};
+				{5, "Speed Heatmap", EPT_BOOL, &speedHeatmap},
+				{6, "Brush Touch", EPT_BOOL, &brushTouch}};
 	}
 };
 

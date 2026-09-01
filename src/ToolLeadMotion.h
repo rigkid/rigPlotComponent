@@ -142,12 +142,13 @@ inline float leadHoverHeightMm(const ecs::CToolSettings& tool) {
 /**
  * @brief Absolute hover Z, leadHeightMm above @p baseZ toward the tool-up side.
  * @details Where the delicate part of the landing begins; toolUpZ itself only
- * clears obstacles and the paint reservoir.
+ * clears obstacles and the paint reservoir. Hop compensation shortens a lead's
+ * LENGTH only - the hover height stays authored, so a shortened lead steepens
+ * into a real curve instead of a long square drop onto a flat glide.
  */
-inline float leadHoverZ(const ecs::CToolSettings& tool, float baseZ, float scale = 1.f) {
+inline float leadHoverZ(const ecs::CToolSettings& tool, float baseZ) {
 	const float dirUp = (tool.toolUpZ >= baseZ) ? 1.f : -1.f;
-	const float h = std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - baseZ)) *
-					std::clamp(scale, 0.f, 1.f);
+	const float h = std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - baseZ));
 	return baseZ + dirUp * h;
 }
 
@@ -245,13 +246,32 @@ inline float leadOverlapInEffective(const ecs::CToolSettings& tool, float stroke
 	return std::min(o, std::max(0.f, strokeLenMm) * 0.5f);
 }
 
+// Hop compensation scales the lead's whole XY footprint - standoff AND overlap
+// - so a shrunken lead is the authored shape drawn smaller, not a lead whose
+// pre-touchdown run got eaten first. Eating the standoff alone turns a heavily
+// compensated lead into pure overlap, which rides every wiggle of the stroke
+// body while still metres in the air.
+
+/** @brief Overlap the lift-off actually keeps at @p scale. */
+inline float leadOverlapOutScaledMm(const ecs::CToolSettings& tool, float scale,
+									float strokeLenMm) {
+	return leadOverlapOutEffective(tool, strokeLenMm) * std::clamp(scale, 0.f, 1.f);
+}
+
+/** @brief Overlap the touchdown actually keeps at @p scale. */
+inline float leadOverlapInScaledMm(const ecs::CToolSettings& tool, float scale,
+								   float strokeLenMm) {
+	return leadOverlapInEffective(tool, strokeLenMm) * std::clamp(scale, 0.f, 1.f);
+}
+
 /** @brief How far past the stroke end a lead-out at @p scale leaves the tool. */
 inline float leadOutStandoffMm(const ecs::CToolSettings& tool, float scale, float strokeLenMm) {
 	if (!leadOutEnabled(tool)) {
 		return 0.f;
 	}
-	const float L = std::max(0.f, tool.leadOutMm) * std::clamp(scale, 0.f, 1.f);
-	return L - std::min(leadOverlapOutEffective(tool, strokeLenMm), L);
+	const float outside =
+		std::max(0.f, tool.leadOutMm) - leadOverlapOutEffective(tool, strokeLenMm);
+	return std::max(0.f, outside) * std::clamp(scale, 0.f, 1.f);
 }
 
 /** @brief How far before the stroke start a lead-in at @p scale takes the tool. */
@@ -259,8 +279,9 @@ inline float leadInStandoffMm(const ecs::CToolSettings& tool, float scale, float
 	if (!leadInEnabled(tool)) {
 		return 0.f;
 	}
-	const float L = std::max(0.f, tool.leadInMm) * std::clamp(scale, 0.f, 1.f);
-	return L - std::min(leadOverlapInEffective(tool, strokeLenMm), L);
+	const float outside =
+		std::max(0.f, tool.leadInMm) - leadOverlapInEffective(tool, strokeLenMm);
+	return std::max(0.f, outside) * std::clamp(scale, 0.f, 1.f);
 }
 
 /** @brief The two leads either side of one hop, and the points they leave behind. */
@@ -305,6 +326,32 @@ inline HopLeads settleHopLeads(const ecs::CToolSettings& tool, glm::vec2 end, gl
 		h.exit = end + dOut * leadOutStandoffMm(tool, h.outScale, outStrokeLenMm);
 		h.entry = wantsIn ? start - dIn * leadInStandoffMm(tool, h.inScale, inStrokeLenMm) : start;
 	}
+	// Two in-line strokes closer than their leads make the exit fly PAST the
+	// entry: the hop reverses every pass, the seesaw never lands, and the tool
+	// flies forward, doubles back, then forward again - a huge loop. Cap what
+	// the two standoffs claim along the end-to-start chord to the gap itself,
+	// so the leads may meet but never cross. Standoff is linear in the scale,
+	// so capping it is one multiply; the overlap shrinks along with it and the
+	// lead stays the authored shape drawn smaller.
+	const glm::vec2 chord = start - end;
+	const float gap = glm::length(chord);
+	const glm::vec2 g = unitOrFallback(chord);
+	const float outFrac = std::max(0.f, glm::dot(dOut, g));
+	const float inFrac = wantsIn ? std::max(0.f, glm::dot(dIn, g)) : 0.f;
+	const float outStand = leadOutStandoffMm(tool, h.outScale, outStrokeLenMm);
+	const float inStand = leadInStandoffMm(tool, h.inScale, inStrokeLenMm);
+	const float used = outFrac * outStand + inFrac * inStand;
+	if (used > gap) {
+		const float f = gap / std::max(1e-4f, used);
+		if (outFrac > 1e-3f) {
+			h.outScale *= f;
+		}
+		if (inFrac > 1e-3f) {
+			h.inScale *= f;
+		}
+		h.exit = end + dOut * leadOutStandoffMm(tool, h.outScale, outStrokeLenMm);
+		h.entry = wantsIn ? start - dIn * leadInStandoffMm(tool, h.inScale, inStrokeLenMm) : start;
+	}
 	return h;
 }
 
@@ -328,6 +375,16 @@ inline float settleLeadInScale(const ecs::CToolSettings& tool, glm::vec2 from, g
 		scale = pass == 0 ? want : 0.5f * (scale + want);
 		entry = start - dIn * leadInStandoffMm(tool, scale, strokeLenMm);
 	}
+	// Same crossing cap as settleHopLeads: an entry behind the arrival point
+	// sends the tool backward past where it already stands, then forward again.
+	// Standoff is linear in the scale, so the cap is one multiply.
+	const glm::vec2 chord = start - from;
+	const float gap = glm::length(chord);
+	const float inFrac = std::max(0.f, glm::dot(dIn, unitOrFallback(chord)));
+	const float used = inFrac * leadInStandoffMm(tool, scale, strokeLenMm);
+	if (used > gap) {
+		scale *= gap / std::max(1e-4f, used);
+	}
 	return scale;
 }
 
@@ -335,18 +392,17 @@ inline float settleLeadInScale(const ecs::CToolSettings& tool, glm::vec2 from, g
  * @brief Z offset of the landing curve @p s mm BEFORE touchdown.
  * @param curveL Lead length the approach used (`leadInMm * inScale`). The
  *        overlap zone may be shorter; @p s is still mm before touchdown.
- * @details Must match emitLeadIn / previewLeadInPath3D: hover height scales
- *        with @p curveL. Evaluating against full `leadInMm` after a shortened
- *        hop dumps the first body chord several mm below hover at draw feed.
+ * @details Must match emitLeadIn / previewLeadInPath3D: the curve length is
+ *        the scaled @p curveL but the hover height stays authored. Evaluating
+ *        against full `leadInMm` after a shortened hop dumps the first body
+ *        chord several mm below hover at draw feed.
  */
 inline float leadInDropOffsetZ(const ecs::CToolSettings& tool, float downZ, float s,
 							   float curveL) {
 	const float Lfull = std::max(1e-4f, std::max(0.f, tool.leadInMm));
 	const float L = curveL > 1e-4f ? curveL : Lfull;
-	const float scale = std::min(1.f, L / Lfull);
 	const float dirUp = (tool.toolUpZ >= downZ) ? 1.f : -1.f;
-	const float h =
-		std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - downZ)) * scale;
+	const float h = std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - downZ));
 	return dirUp * h *
 		   leadCurve01(std::clamp(s / L, 0.f, 1.f), std::max(1.f, tool.leadInCurvePow));
 }
@@ -356,10 +412,8 @@ inline float leadOutClimbOffsetZ(const ecs::CToolSettings& tool, float downZ, fl
 								 float curveL) {
 	const float Lfull = std::max(1e-4f, std::max(0.f, tool.leadOutMm));
 	const float L = curveL > 1e-4f ? curveL : Lfull;
-	const float scale = std::min(1.f, L / Lfull);
 	const float dirUp = (tool.toolUpZ >= downZ) ? 1.f : -1.f;
-	const float h =
-		std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - downZ)) * scale;
+	const float h = std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - downZ));
 	return dirUp * h *
 		   leadCurve01(std::clamp(s / L, 0.f, 1.f), std::max(1.f, tool.leadOutCurvePow));
 }
@@ -820,10 +874,11 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
 										 float leadScale = 1.f) {
 	const float safeZ = tool.toolUpZ;
 	const float downZ = tool.toolDownZ;
-	// Hover height rides the same scale as the length, so a shortened lead keeps
-	// the landing angle it was authored with instead of steepening into a drop.
+	// Only the length rides the compensation scale. The hover height stays
+	// authored, so a shortened lead steepens into a real curve that meets the
+	// small drop above it, instead of a long square fall onto a flat glide.
 	const float s = std::clamp(leadScale, 0.f, 1.f);
-	const float hoverZ = leadHoverZ(tool, downZ, s);
+	const float hoverZ = leadHoverZ(tool, downZ);
 	const float L = std::max(0.f, tool.leadInMm) * s;
 	const float p = std::max(1.f, tool.leadInCurvePow);
 	const float tol = leadTolEffective(tool);
@@ -831,7 +886,10 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
 	const glm::vec2 d = unitOrFallback(dir);
 	const float pathLen =
 		(strokePath && strokePath->size() >= 2) ? polylineLength(*strokePath) : 1e9f;
-	const float o = std::min(leadOverlapInEffective(tool, pathLen), L);
+	// The overlap rides the compensation scale with the rest of the lead, so
+	// the airborne part stays on the straight approach instead of tracing the
+	// stroke body's wiggles at height.
+	const float o = std::min(leadOverlapInScaledMm(tool, s, pathLen), L);
 	const float pre = L - o;
 	const bool usePath = strokePath && strokePath->size() >= 2 && o > 1e-4f;
 	const glm::vec2 touch = usePath ? pointAtArcLength(*strokePath, o) : start + d * o;
@@ -898,9 +956,9 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 										  float leadScale = 1.f) {
 	const float safeZ = tool.toolUpZ;
 	const float downZ = tool.toolDownZ;
-	// Hover height rides the same scale as the length - see previewLeadInPath3D.
+	// Only the length rides the compensation scale - see previewLeadInPath3D.
 	const float s = std::clamp(leadScale, 0.f, 1.f);
-	const float hoverZ = leadHoverZ(tool, downZ, s);
+	const float hoverZ = leadHoverZ(tool, downZ);
 	const float L = std::max(0.f, tool.leadOutMm) * s;
 	const float p = std::max(1.f, tool.leadOutCurvePow);
 	const float tol = leadTolEffective(tool);
@@ -908,7 +966,7 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 	const glm::vec2 d = unitOrFallback(dir);
 	const float pathLen =
 		(strokePath && strokePath->size() >= 2) ? polylineLength(*strokePath) : 1e9f;
-	const float e = std::min(leadOverlapOutEffective(tool, pathLen), L);
+	const float e = std::min(leadOverlapOutScaledMm(tool, s, pathLen), L);
 	const float post = L - e;
 	const bool usePath = strokePath && strokePath->size() >= 2 && e > 1e-4f;
 	const glm::vec2 climbStart =

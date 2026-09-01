@@ -156,8 +156,8 @@ json snippetToJson(const ecs::CSnippet& s, const ecs::CCode* code) {
 	j["countTravel"] = s.countTravel;
 	j["betweenStrokes"] = s.betweenStrokes;
 	j["loopCount"] = s.loopCount;
-	// Match .rig Snippet codec: embed body when unlinked.
-	if (s.path.empty() && code) {
+	// Match .rig Snippet codec: keep the live body even when a catalog path is set.
+	if (code) {
 		j["text"] = code->text;
 		if (!code->language.empty()) {
 			j["language"] = code->language;
@@ -185,7 +185,7 @@ ecs::CSnippet snippetFromJson(const json& j) {
 }
 
 void applySnippetCodeFromJson(MEcs& ecs, entt::entity e, const ecs::CSnippet& s, const json& j) {
-	if (!s.path.empty() || !j.contains("text") || !j["text"].is_string()) {
+	if (!j.contains("text") || !j["text"].is_string()) {
 		return;
 	}
 	ecs::CCode code;
