@@ -53,6 +53,7 @@ struct PotraceSettings {
 	float curveResolution = 0.5f;
 	bool traceHoles = true;
 	float traceScale = 1.f;
+	bool outputPolylines = true; ///< false keeps Potrace cubics (no flatten)
 };
 
 struct ContourSettings {

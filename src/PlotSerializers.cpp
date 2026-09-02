@@ -970,7 +970,8 @@ bool serializeFinder(entt::registry& reg, entt::entity e, ordered_json& j) {
 					{"opttolerance", s.potrace.opttolerance},
 					{"curveResolution", s.potrace.curveResolution},
 					{"traceHoles", s.potrace.traceHoles},
-					{"traceScale", s.potrace.traceScale}};
+					{"traceScale", s.potrace.traceScale},
+					{"outputPolylines", s.potrace.outputPolylines}};
 	j["contours"] = {{"cannyLow", s.contours.cannyLow},
 					 {"cannyHigh", s.contours.cannyHigh},
 					 {"minContourLen", s.contours.minContourLen}};
@@ -1112,6 +1113,7 @@ bool deserializeFinder(entt::registry& reg, entt::entity e, const ordered_json& 
 		s.potrace.curveResolution = p.value("curveResolution", s.potrace.curveResolution);
 		s.potrace.traceHoles = p.value("traceHoles", s.potrace.traceHoles);
 		s.potrace.traceScale = p.value("traceScale", s.potrace.traceScale);
+		s.potrace.outputPolylines = p.value("outputPolylines", s.potrace.outputPolylines);
 	}
 	if (j.contains("contours")) {
 		const auto& p = j["contours"];
