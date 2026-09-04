@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "CImages.h"
 #include "CPaintLibrary.h"
 #include "CPaths.h"
 
@@ -33,6 +34,7 @@ struct PathSourceLayer {
 	std::string name;
 	glm::vec4 layerColor{0.f, 0.f, 0.f, 1.f};
 	ecs::CPaths paths;
+	std::vector<ecs::ImageItem> images; ///< SVG `<image>` placements (document units)
 };
 
 /**

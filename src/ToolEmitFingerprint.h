@@ -46,6 +46,8 @@ inline uint32_t toolEmitFingerprint(const ecs::CToolSettings& t) {
 	h = mix(h, t.easeInMm);
 	h = mix(h, t.easeOutMm);
 	h = mix(h, t.easeMinFeedFrac);
+	h = mix(h, t.strokeDropMm);
+	h = mix(h, t.strokeDropDistanceMm);
 	h ^= t.smoothLeads ? 1u : 0u;
 	h ^= t.feedEasing ? 2u : 0u;
 	h ^= t.slowTravels ? 4u : 0u;

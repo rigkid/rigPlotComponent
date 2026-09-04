@@ -1,4 +1,6 @@
 #include "CPathGpuCache.h"
+#include "CFillCache.h"
+
 namespace rigkit {
 namespace ecs {
 
@@ -10,6 +12,9 @@ void markPathGpuCacheDirty(entt::registry& registry, entt::entity entity) {
 		cache->dirty = true;
 	} else {
 		registry.emplace<CPathGpuCache>(entity);
+	}
+	if (auto* fills = registry.try_get<CFillCache>(entity)) {
+		fills->dirty = true;
 	}
 }
 

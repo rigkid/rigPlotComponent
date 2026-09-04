@@ -7,7 +7,9 @@
 #include "CCode.h"
 #include "CCropmarkSettings.h"
 #include "CDocToMachine.h"
+#include "CFillLibrary.h"
 #include "CFinderSettings.h"
+#include "CGridSettings.h"
 #include "CImportOptions.h"
 #include "CLayerEffects.h"
 #include "CPaintLibrary.h"
@@ -19,6 +21,7 @@
 #include "CResourceLibrary.h"
 #include "CSnippet.h"
 #include "CSourcePlacement.h"
+#include "CImages.h"
 #include "CTexts.h"
 #include "CToolPaint.h"
 #include "CToolSettings.h"
@@ -179,6 +182,7 @@ bool serializePaths(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["pathStrokeWidths"] = bag.pathStrokeWidths;
 	j["pathFillPaint"] = bag.pathFillPaint;
 	j["pathStrokePaint"] = bag.pathStrokePaint;
+	j["pathFillStyle"] = bag.pathFillStyle;
 	j["pathZOffsets"] = bag.pathZOffsets;
 	j["pathTravel"] = bag.pathTravel;
 	j["pathLiteral"] = bag.pathLiteral;
@@ -219,6 +223,9 @@ bool deserializePaths(entt::registry& reg, entt::entity e, const ordered_json& j
 	}
 	if (j.contains("pathStrokePaint") && j["pathStrokePaint"].is_array()) {
 		bag.pathStrokePaint = j["pathStrokePaint"].get<std::vector<int32_t>>();
+	}
+	if (j.contains("pathFillStyle") && j["pathFillStyle"].is_array()) {
+		bag.pathFillStyle = j["pathFillStyle"].get<std::vector<int32_t>>();
 	}
 	if (j.contains("pathZOffsets") && j["pathZOffsets"].is_array()) {
 		bag.pathZOffsets = j["pathZOffsets"].get<std::vector<std::vector<float>>>();
@@ -289,6 +296,67 @@ ecs::CGradient gradientFromJson(const ordered_json& j) {
 		}
 	}
 	return g;
+}
+
+ordered_json fillStyleToJson(const ecs::FillStyle& s) {
+	ordered_json j;
+	j["name"] = s.name;
+	j["type"] = s.type == ecs::FillType::Hatch	 ? "hatch"
+			   : s.type == ecs::FillType::Inset ? "inset"
+												: "sfill";
+	j["angleDeg"] = s.angleDeg;
+	j["intervalMm"] = s.intervalMm;
+	j["roundMm"] = s.roundMm;
+	j["roundOutside"] = s.roundOutside;
+	j["roundInside"] = s.roundInside;
+	j["offsetOutsideMm"] = s.offsetOutsideMm;
+	j["offsetInsideMm"] = s.offsetInsideMm;
+	j["keepOutline"] = s.keepOutline;
+	return j;
+}
+
+ecs::FillStyle fillStyleFromJson(const ordered_json& j) {
+	ecs::FillStyle s;
+	s.name = j.value("name", s.name);
+	if (j.contains("type") && j["type"].is_string()) {
+		const auto t = j["type"].get<std::string>();
+		s.type = t == "hatch"  ? ecs::FillType::Hatch
+				 : t == "inset" ? ecs::FillType::Inset
+								: ecs::FillType::SFill;
+	}
+	s.angleDeg = j.value("angleDeg", s.angleDeg);
+	s.intervalMm = j.value("intervalMm", s.intervalMm);
+	s.roundMm = j.value("roundMm", s.roundMm);
+	s.roundOutside = j.value("roundOutside", s.roundOutside);
+	s.roundInside = j.value("roundInside", s.roundInside);
+	s.offsetOutsideMm = j.value("offsetOutsideMm", s.offsetOutsideMm);
+	s.offsetInsideMm = j.value("offsetInsideMm", s.offsetInsideMm);
+	s.keepOutline = j.value("keepOutline", s.keepOutline);
+	return s;
+}
+
+bool serializeFillLibrary(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CFillLibrary>(e)) {
+		return false;
+	}
+	const auto& lib = reg.get<ecs::CFillLibrary>(e);
+	ordered_json styles = ordered_json::array();
+	for (const auto& s : lib.styles) {
+		styles.push_back(fillStyleToJson(s));
+	}
+	j["styles"] = std::move(styles);
+	return true;
+}
+
+bool deserializeFillLibrary(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CFillLibrary lib;
+	if (j.contains("styles") && j["styles"].is_array()) {
+		for (const auto& s : j["styles"]) {
+			lib.styles.push_back(fillStyleFromJson(s));
+		}
+	}
+	reg.emplace_or_replace<ecs::CFillLibrary>(e, std::move(lib));
+	return true;
 }
 
 bool serializePaintLibrary(entt::registry& reg, entt::entity e, ordered_json& j) {
@@ -401,6 +469,7 @@ bool serializeImportOptions(entt::registry& reg, entt::entity e, ordered_json& j
 	j["dxfPlaceMode"] = clampPlaceMode(o.dxfPlaceMode);
 	j["gcodePlaceMode"] = clampPlaceMode(o.gcodePlaceMode);
 	j["svgLayerMode"] = clampSvgLayerMode(o.svgLayerMode);
+	j["svgFlipY"] = o.svgFlipY;
 	return true;
 }
 
@@ -410,6 +479,8 @@ bool deserializeImportOptions(entt::registry& reg, entt::entity e, const ordered
 	o.dxfPlaceMode = clampPlaceMode(j.value("dxfPlaceMode", o.dxfPlaceMode));
 	o.gcodePlaceMode = clampPlaceMode(j.value("gcodePlaceMode", o.gcodePlaceMode));
 	o.svgLayerMode = clampSvgLayerMode(j.value("svgLayerMode", o.svgLayerMode));
+	// Missing key stays false so older Y-down documents do not invert on export.
+	o.svgFlipY = j.value("svgFlipY", false);
 	reg.emplace_or_replace<ecs::CImportOptions>(e, o);
 	return true;
 }
@@ -631,6 +702,7 @@ bool serializePlotDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["offsetY"] = d.offsetY;
 	j["offsetZ"] = d.offsetZ;
 	j["originHeight"] = plot::originAnchorHeightToId(d.originHeight);
+	j["flattenTolMm"] = d.flattenTolMm;
 	return true;
 }
 
@@ -651,6 +723,7 @@ bool deserializePlotDoc(entt::registry& reg, entt::entity e, const ordered_json&
 	if (j.contains("originHeight") && j["originHeight"].is_string()) {
 		d.originHeight = plot::originAnchorHeightFromId(j["originHeight"].get<std::string>());
 	}
+	d.flattenTolMm = j.value("flattenTolMm", d.flattenTolMm);
 	reg.emplace_or_replace<ecs::CPlotDoc>(e, d);
 	return true;
 }
@@ -783,7 +856,8 @@ bool serializeSnippet(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["path"] = r.path;
 	j["mode"] = static_cast<int>(r.mode);
 	j["when"] = static_cast<int>(r.when);
-	j["intervalMm"] = r.intervalMm;
+	j["intervalMinMm"] = r.intervalMinMm;
+	j["intervalMaxMm"] = r.intervalMaxMm;
 	j["zoneId"] = r.zoneId;
 	j["useZonePosition"] = r.useZonePosition;
 	j["positionIndex"] = r.positionIndex;
@@ -816,7 +890,14 @@ bool deserializeSnippet(entt::registry& reg, entt::entity e, const ordered_json&
 	}
 	r.mode = static_cast<ecs::InjectionMode>(j.value("mode", static_cast<int>(r.mode)));
 	r.when = static_cast<ecs::InjectionWhen>(j.value("when", static_cast<int>(r.when)));
-	r.intervalMm = j.value("intervalMm", r.intervalMm);
+	if (j.contains("intervalMinMm") || j.contains("intervalMaxMm")) {
+		r.intervalMinMm = j.value("intervalMinMm", r.intervalMinMm);
+		r.intervalMaxMm = j.value("intervalMaxMm", r.intervalMaxMm);
+	} else {
+		const float mm = j.value("intervalMm", r.intervalMinMm);
+		r.intervalMinMm = mm;
+		r.intervalMaxMm = mm;
+	}
 	r.zoneId = j.value("zoneId", r.zoneId);
 	r.useZonePosition = j.value("useZonePosition", r.useZonePosition);
 	r.positionIndex = j.value("positionIndex", r.positionIndex);
@@ -925,7 +1006,7 @@ bool deserializeStats(entt::registry& reg, entt::entity e, const ordered_json& j
 }
 
 ecs::PlotFinderType clampFinderType(int raw) {
-	constexpr int kMax = static_cast<int>(ecs::PlotFinderType::CompositeFinder);
+	constexpr int kMax = static_cast<int>(ecs::PlotFinderType::PaintStrokes);
 	if (raw < 0 || raw > kMax) {
 		return ecs::PlotFinderType::ParallelHatch;
 	}
@@ -1059,6 +1140,14 @@ bool serializeFinder(entt::registry& reg, entt::entity e, ordered_json& j) {
 							{"midMaxBrightness", s.compositeFinder.midMaxBrightness},
 							{"useMidRegion", s.compositeFinder.useMidRegion},
 							{"useBrightRegion", s.compositeFinder.useBrightRegion}};
+	j["paintStrokes"] = {{"brushWidthMm", s.paintStrokes.brushWidthMm},
+						 {"strokeLenMin", s.paintStrokes.strokeLenMin},
+						 {"strokeLenMax", s.paintStrokes.strokeLenMax},
+						 {"angleJitterDeg", s.paintStrokes.angleJitterDeg},
+						 {"direction", s.paintStrokes.direction},
+						 {"fixedAngleDeg", s.paintStrokes.fixedAngleDeg},
+						 {"overlap", s.paintStrokes.overlap},
+						 {"orientation", s.paintStrokes.orientation}};
 	return true;
 }
 
@@ -1261,6 +1350,17 @@ bool deserializeFinder(entt::registry& reg, entt::entity e, const ordered_json& 
 		s.compositeFinder.useBrightRegion =
 			p.value("useBrightRegion", s.compositeFinder.useBrightRegion);
 	}
+	if (j.contains("paintStrokes")) {
+		const auto& p = j["paintStrokes"];
+		s.paintStrokes.brushWidthMm = p.value("brushWidthMm", s.paintStrokes.brushWidthMm);
+		s.paintStrokes.strokeLenMin = p.value("strokeLenMin", s.paintStrokes.strokeLenMin);
+		s.paintStrokes.strokeLenMax = p.value("strokeLenMax", s.paintStrokes.strokeLenMax);
+		s.paintStrokes.angleJitterDeg = p.value("angleJitterDeg", s.paintStrokes.angleJitterDeg);
+		s.paintStrokes.direction = p.value("direction", s.paintStrokes.direction);
+		s.paintStrokes.fixedAngleDeg = p.value("fixedAngleDeg", s.paintStrokes.fixedAngleDeg);
+		s.paintStrokes.overlap = p.value("overlap", s.paintStrokes.overlap);
+		s.paintStrokes.orientation = p.value("orientation", s.paintStrokes.orientation);
+	}
 	reg.emplace_or_replace<ecs::CFinderSettings>(e, s);
 	return true;
 }
@@ -1369,6 +1469,34 @@ bool deserializeBorder(entt::registry& reg, entt::entity e, const ordered_json& 
 	return true;
 }
 
+bool serializeGrid(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CGridSettings>(e)) {
+		return false;
+	}
+	const auto& c = reg.get<ecs::CGridSettings>(e);
+	j["enabled"] = c.enabled;
+	j["horizontal"] = c.horizontal;
+	j["vertical"] = c.vertical;
+	j["insetMm"] = c.insetMm;
+	j["spacingXMm"] = c.spacingXMm;
+	j["spacingYMm"] = c.spacingYMm;
+	j["asRects"] = c.asRects;
+	return true;
+}
+
+bool deserializeGrid(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CGridSettings c;
+	c.enabled = j.value("enabled", c.enabled);
+	c.horizontal = j.value("horizontal", c.horizontal);
+	c.vertical = j.value("vertical", c.vertical);
+	c.insetMm = j.value("insetMm", c.insetMm);
+	c.spacingXMm = j.value("spacingXMm", c.spacingXMm);
+	c.spacingYMm = j.value("spacingYMm", c.spacingYMm);
+	c.asRects = j.value("asRects", c.asRects);
+	reg.emplace_or_replace<ecs::CGridSettings>(e, c);
+	return true;
+}
+
 bool serializePathEdit(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CPathEditSelection>(e)) {
 		return false;
@@ -1413,8 +1541,8 @@ bool serializeTexts(entt::registry& reg, entt::entity e, ordered_json& j) {
 		ordered_json o;
 		o["text"] = t.text;
 		o["fontPath"] = t.fontPath;
-		o["sizeMm"] = t.sizeMm;
-		o["baselineMm"] = vec2ToJson(t.baselineMm);
+		o["size"] = t.size;
+		o["baseline"] = vec2ToJson(t.baseline);
 		o["rgba"] = vec4ToJson(t.rgba);
 		items.push_back(std::move(o));
 	}
@@ -1429,9 +1557,12 @@ bool deserializeTexts(entt::registry& reg, entt::entity e, const ordered_json& j
 			ecs::TextItem t;
 			t.text = o.value("text", o.value("utf8", t.text));
 			t.fontPath = o.value("fontPath", o.value("fontName", t.fontPath));
-			t.sizeMm = o.value("sizeMm", t.sizeMm);
-			if (o.contains("baselineMm")) {
-				t.baselineMm = vec2FromJson(o["baselineMm"], t.baselineMm);
+			// "sizeMm" / "baselineMm" are the pre-1.1 document format keys.
+			t.size = o.value("size", o.value("sizeMm", t.size));
+			if (o.contains("baseline")) {
+				t.baseline = vec2FromJson(o["baseline"], t.baseline);
+			} else if (o.contains("baselineMm")) {
+				t.baseline = vec2FromJson(o["baselineMm"], t.baseline);
 			}
 			if (o.contains("rgba")) {
 				t.rgba = vec4FromJson(o["rgba"], t.rgba);
@@ -1442,6 +1573,44 @@ bool deserializeTexts(entt::registry& reg, entt::entity e, const ordered_json& j
 		}
 	}
 	reg.emplace_or_replace<ecs::CTexts>(e, std::move(bag));
+	return true;
+}
+
+bool serializeImages(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CImages>(e)) {
+		return false;
+	}
+	const auto& bag = reg.get<ecs::CImages>(e);
+	ordered_json items = ordered_json::array();
+	for (const auto& img : bag.items) {
+		ordered_json o;
+		o["href"] = img.href;
+		o["pos"] = vec2ToJson(img.pos);
+		o["size"] = vec2ToJson(img.size);
+		o["opacity"] = img.opacity;
+		items.push_back(std::move(o));
+	}
+	j["items"] = std::move(items);
+	return true;
+}
+
+bool deserializeImages(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CImages bag;
+	if (j.contains("items") && j["items"].is_array()) {
+		for (const auto& o : j["items"]) {
+			ecs::ImageItem img;
+			img.href = o.value("href", img.href);
+			if (o.contains("pos")) {
+				img.pos = vec2FromJson(o["pos"], img.pos);
+			}
+			if (o.contains("size")) {
+				img.size = vec2FromJson(o["size"], img.size);
+			}
+			img.opacity = o.value("opacity", img.opacity);
+			bag.items.push_back(std::move(img));
+		}
+	}
+	reg.emplace_or_replace<ecs::CImages>(e, std::move(bag));
 	return true;
 }
 
@@ -1529,10 +1698,14 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 							   deserializePaths);
 	addSerializer<ecs::CTexts>(registry, "Texts", "x.rigkit.texts", serializeTexts,
 							   deserializeTexts);
+	addSerializer<ecs::CImages>(registry, "Images", "x.rigkit.images", serializeImages,
+								deserializeImages);
 	addSerializer<ecs::CToolPaint>(registry, "ToolPaint", "x.rigkit.tool_paint", serializeToolPaint,
 								   deserializeToolPaint);
 	addSerializer<ecs::CPaintLibrary>(registry, "PaintLibrary", "x.rigkit.paint_library",
 									  serializePaintLibrary, deserializePaintLibrary);
+	addSerializer<ecs::CFillLibrary>(registry, "FillLibrary", "x.rigkit.fill_library",
+									 serializeFillLibrary, deserializeFillLibrary);
 	addSerializer<ecs::CResourceLibrary>(registry, "ResourceLibrary", "x.rigkit.resource_library",
 										 serializeResourceLibrary, deserializeResourceLibrary);
 	addSerializer<ecs::CImportOptions>(registry, "ImportOptions", "x.rigkit.import_options",
@@ -1571,6 +1744,8 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 										  deserializeCropmarks);
 	addSerializer<ecs::CBorderSettings>(registry, "BorderSettings", "x.rigkit.border_settings",
 										serializeBorder, deserializeBorder);
+	addSerializer<ecs::CGridSettings>(registry, "GridSettings", "x.rigkit.grid_settings",
+									  serializeGrid, deserializeGrid);
 	addSerializer<ecs::CToolpath3DPreview>(registry, "Toolpath3DPreview",
 										   "x.rigkit.toolpath3d_preview", serializeToolpath3D,
 										   deserializeToolpath3D);

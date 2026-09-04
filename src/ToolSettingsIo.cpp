@@ -13,6 +13,8 @@ void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 	j["travelSpeed"] = t.travelSpeed;
 	j["slowTravels"] = t.slowTravels;
 	j["visibleLayersOnly"] = t.visibleLayersOnly;
+	j["strokeDropMm"] = t.strokeDropMm;
+	j["strokeDropDistanceMm"] = t.strokeDropDistanceMm;
 	j["toolContactZ"] = t.toolContactZ;
 	j["toolTipWidthMm"] = t.toolTipWidthMm;
 	j["toolMaxWidthMm"] = t.toolMaxWidthMm;
@@ -21,6 +23,7 @@ void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 	j["toolTaperP1y"] = t.toolTaperP1y;
 	j["toolTaperP2x"] = t.toolTaperP2x;
 	j["toolTaperP2y"] = t.toolTaperP2y;
+	j["backToBack"] = t.backToBack;
 	j["smoothLeads"] = t.smoothLeads;
 	j["leadInMm"] = t.leadInMm;
 	j["leadOutMm"] = t.leadOutMm;
@@ -51,6 +54,8 @@ void toolSettingsFromJson(const json& j, ecs::CToolSettings& t) {
 	t.travelSpeed = j.value("travelSpeed", t.travelSpeed);
 	t.slowTravels = j.value("slowTravels", t.slowTravels);
 	t.visibleLayersOnly = j.value("visibleLayersOnly", t.visibleLayersOnly);
+	t.strokeDropMm = j.value("strokeDropMm", t.strokeDropMm);
+	t.strokeDropDistanceMm = j.value("strokeDropDistanceMm", t.strokeDropDistanceMm);
 
 	t.toolContactZ = j.value("toolContactZ", t.toolContactZ);
 	t.toolTipWidthMm = j.value("toolTipWidthMm", t.toolTipWidthMm);
@@ -60,6 +65,7 @@ void toolSettingsFromJson(const json& j, ecs::CToolSettings& t) {
 	t.toolTaperP1y = j.value("toolTaperP1y", t.toolTaperP1y);
 	t.toolTaperP2x = j.value("toolTaperP2x", t.toolTaperP2x);
 	t.toolTaperP2y = j.value("toolTaperP2y", t.toolTaperP2y);
+	t.backToBack = j.value("backToBack", t.backToBack);
 
 	t.smoothLeads = j.value("smoothLeads", t.smoothLeads);
 	t.leadInMm = j.value("leadInMm", t.leadInMm);

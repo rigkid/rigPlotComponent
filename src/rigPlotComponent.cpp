@@ -12,7 +12,11 @@
 #include "CCompositePass.h"
 #include "CCropmarkSettings.h"
 #include "CDocToMachine.h"
+#include "CFillCache.h"
+#include "CFillLibrary.h"
 #include "CFinderSettings.h"
+#include "CGridSettings.h"
+#include "CImages.h"
 #include "CImportOptions.h"
 #include "CLayerEffects.h"
 #include "CPaintLibrary.h"
@@ -57,8 +61,11 @@ void rigPlotComponent::setup() {
 
 	ecs->registerComponent<ecs::CPaths>("Paths", true);
 	ecs->registerComponent<ecs::CTexts>("Texts", true);
+	ecs->registerComponent<ecs::CImages>("Images", true);
 	ecs->registerComponent<ecs::CToolPaint>("ToolPaint", true);
 	ecs->registerComponent<ecs::CPaintLibrary>("PaintLibrary", true);
+	ecs->registerComponent<ecs::CFillLibrary>("FillLibrary", true);
+	ecs->registerComponent<ecs::CFillCache>("FillCache", true);
 	ecs->registerComponent<ecs::CResourceLibrary>("ResourceLibrary", true);
 	ecs->registerComponent<ecs::CImportOptions>("ImportOptions", true);
 	ecs->registerComponent<ecs::CPlotLayer>("PlotLayer", true);
@@ -81,6 +88,7 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CPlotPipeline>("PlotPipeline", true);
 	ecs->registerComponent<ecs::CCropmarkSettings>("CropmarkSettings", true);
 	ecs->registerComponent<ecs::CBorderSettings>("BorderSettings", true);
+	ecs->registerComponent<ecs::CGridSettings>("GridSettings", true);
 	ecs->registerComponent<ecs::CPathEditSelection>("PathEditSelection", true);
 	ecs->registerComponent<ecs::CBedView>("BedView", true);
 

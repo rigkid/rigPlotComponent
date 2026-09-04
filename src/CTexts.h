@@ -11,7 +11,8 @@ namespace ecs {
 /**
  * @brief One live text run on a plot layer - data only.
  * @details Field names align with `rig.media.text` / `CText` where cheap
- * (`text`, `fontPath`, `rgba`). `sizeMm` / `baselineMm` are plot-local.
+ * (`text`, `fontPath`, `rgba`). Lengths are unit-agnostic document units
+ * (`CPage.unit`, RigWorks measurements rule) - the plot lane defaults to mm.
  * Outlines are derived by TextOutlineOps (rigVectorEditor); never store font
  * handles or cached glyphs here. Convert to Outlines bakes into `CPaths`
  * (commands are general `CPath` from rigComponent).
@@ -19,8 +20,8 @@ namespace ecs {
 struct TextItem {
 	std::string text;
 	std::string fontPath = "Roboto-Regular"; ///< Filename under AppPaths fonts (no .ttf)
-	float sizeMm = 24.f;					 ///< Em height in document mm (plot-local)
-	glm::vec2 baselineMm{0.f, 0.f};			 ///< Left end of baseline (plot-local)
+	float size = 24.f;						 ///< Em height (document units)
+	glm::vec2 baseline{0.f, 0.f};			 ///< Left end of baseline (document units)
 	glm::vec4 rgba{0.f, 0.f, 0.f, 1.f};
 };
 

@@ -149,7 +149,8 @@ json snippetToJson(const ecs::CSnippet& s, const ecs::CCode* code) {
 	j["path"] = s.path;
 	j["mode"] = static_cast<int>(s.mode);
 	j["when"] = static_cast<int>(s.when);
-	j["intervalMm"] = s.intervalMm;
+	j["intervalMinMm"] = s.intervalMinMm;
+	j["intervalMaxMm"] = s.intervalMaxMm;
 	j["zoneId"] = s.zoneId;
 	j["useZonePosition"] = s.useZonePosition;
 	j["positionIndex"] = s.positionIndex;
@@ -174,7 +175,14 @@ ecs::CSnippet snippetFromJson(const json& j) {
 	s.path = j.value("path", s.path);
 	s.mode = static_cast<ecs::InjectionMode>(j.value("mode", static_cast<int>(s.mode)));
 	s.when = static_cast<ecs::InjectionWhen>(j.value("when", static_cast<int>(s.when)));
-	s.intervalMm = j.value("intervalMm", s.intervalMm);
+	if (j.contains("intervalMinMm") || j.contains("intervalMaxMm")) {
+		s.intervalMinMm = j.value("intervalMinMm", s.intervalMinMm);
+		s.intervalMaxMm = j.value("intervalMaxMm", s.intervalMaxMm);
+	} else {
+		const float mm = j.value("intervalMm", s.intervalMinMm);
+		s.intervalMinMm = mm;
+		s.intervalMaxMm = mm;
+	}
 	s.zoneId = j.value("zoneId", s.zoneId);
 	s.useZonePosition = j.value("useZonePosition", s.useZonePosition);
 	s.positionIndex = j.value("positionIndex", s.positionIndex);

@@ -4,6 +4,7 @@
 #include <glm/glm.hpp>
 #include <vector>
 
+#include "CFillLibrary.h"
 #include "CPaintLibrary.h"
 #include "CPath.h"
 #include "CPath3d.h"
@@ -17,6 +18,8 @@ namespace ecs {
  * Paint indices: `kPaintSolid` (−1) or index into the doc `CPaintLibrary`.
  */
 struct CPaths {
+	static constexpr bool kNoProperties = true;
+
 	std::vector<CPath> paths;
 	std::vector<glm::vec4> pathColors;
 	std::vector<uint8_t> pathFilled;
@@ -25,6 +28,8 @@ struct CPaths {
 	std::vector<float> pathStrokeWidths;
 	std::vector<int32_t> pathFillPaint;
 	std::vector<int32_t> pathStrokePaint;
+	/// Per-path index into the doc `CFillLibrary` (`kFillStyleNone` = none).
+	std::vector<int32_t> pathFillStyle;
 	/// Per-path depth offsets (mm), one value per non-Close command anchor.
 	/// Empty inner = uniform Tool Down Z. Positive lifts toward tool-up; the
 	/// emitter adds these to toolDownZ (and lead-overlap offsets on top).
@@ -81,6 +86,9 @@ struct CPaths {
 	int32_t strokePaint(size_t i) const {
 		return i < pathStrokePaint.size() ? pathStrokePaint[i] : kPaintSolid;
 	}
+	int32_t fillStyle(size_t i) const {
+		return i < pathFillStyle.size() ? pathFillStyle[i] : kFillStyleNone;
+	}
 	bool isEvenOdd(size_t i) const {
 		return i < pathFillRule.size() && pathFillRule[i] != 0;
 	}
@@ -122,6 +130,7 @@ struct CPaths {
 		pathStrokeWidths.clear();
 		pathFillPaint.clear();
 		pathStrokePaint.clear();
+		pathFillStyle.clear();
 		pathZOffsets.clear();
 		pathTravel.clear();
 		pathLiteral.clear();

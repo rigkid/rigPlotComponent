@@ -36,7 +36,8 @@ enum class PlotFinderType : uint8_t {
 	GridFinder,
 	MazeFinder,
 	VoronoiFill,
-	CompositeFinder
+	CompositeFinder,
+	PaintStrokes ///< full-coverage brush-stroke daubs along the edge-tangent field
 };
 
 } // namespace ecs

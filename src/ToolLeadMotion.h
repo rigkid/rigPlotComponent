@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <glm/glm.hpp>
+#include <limits>
 #include <vector>
 #include "CToolSettings.h"
 
@@ -59,6 +60,65 @@ inline glm::vec2 unitOrFallback(glm::vec2 d) {
 
 // ── Feeds ────────────────────────────────────────────────────────────────────
 
+/** @brief Ease-in / ease-out lengths after the short-stroke shrink. */
+inline void easeWindowsMm(const ecs::CToolSettings& tool, float strokeLenMm, float& inMm,
+						  float& outMm) {
+	inMm = std::max(0.f, tool.easeInMm);
+	outMm = std::max(0.f, tool.easeOutMm);
+	if (strokeLenMm > 1e-4f && inMm + outMm > strokeLenMm) {
+		const float s = strokeLenMm / (inMm + outMm);
+		inMm *= s;
+		outMm *= s;
+	}
+}
+
+/**
+ * @brief Split points in (fromMm, toMm] so a long G1 does not wear ease-out F
+ * for the whole run. Cruise stays one move; only the ease windows are stepped.
+ */
+inline void appendDrawFeedBreaks(const ecs::CToolSettings& tool, float fromMm, float toMm,
+								 float strokeLenMm, std::vector<float>& dists) {
+	if (toMm <= fromMm + 1e-6f) {
+		return;
+	}
+	if (!tool.feedEasing) {
+		dists.push_back(toMm);
+		return;
+	}
+	float inMm = 0.f;
+	float outMm = 0.f;
+	easeWindowsMm(tool, strokeLenMm, inMm, outMm);
+	const int steps = std::max(2, tool.leadSteps);
+	const float out0 = std::max(0.f, strokeLenMm - outMm);
+
+	auto push = [&](float d) {
+		d = std::min(d, toMm);
+		if (d > fromMm + 1e-6f && (dists.empty() || d > dists.back() + 1e-6f)) {
+			dists.push_back(d);
+		}
+	};
+	auto zone = [&](float z0, float z1) {
+		const float a = std::max(fromMm, z0);
+		const float b = std::min(toMm, z1);
+		if (b <= a + 1e-6f) {
+			return;
+		}
+		const float span = std::max(1e-4f, z1 - z0);
+		const int n = std::clamp(
+			static_cast<int>(std::ceil(static_cast<float>(steps) * (b - a) / span)), 1, steps);
+		for (int i = 1; i <= n; ++i) {
+			push(a + (b - a) * (static_cast<float>(i) / static_cast<float>(n)));
+		}
+	};
+
+	zone(0.f, inMm);
+	if (toMm > inMm && fromMm < out0) {
+		push(std::min(toMm, out0));
+	}
+	zone(out0, strokeLenMm);
+	push(toMm);
+}
+
 /**
  * @brief Programmed draw feed (mm/min) with optional sine ease at both ends.
  * @param distFromStart Arc-length along the tool-down path (mm).
@@ -72,15 +132,10 @@ inline float easedDrawFeed(const ecs::CToolSettings& tool, float distFromStart, 
 		return drawF;
 	}
 
-	float inMm = std::max(0.f, tool.easeInMm);
-	float outMm = std::max(0.f, tool.easeOutMm);
+	float inMm = 0.f;
+	float outMm = 0.f;
+	easeWindowsMm(tool, strokeLenMm, inMm, outMm);
 	const float minFrac = std::clamp(tool.easeMinFeedFrac, 0.05f, 1.f);
-
-	if (strokeLenMm > 1e-4f && inMm + outMm > strokeLenMm) {
-		const float s = strokeLenMm / (inMm + outMm);
-		inMm *= s;
-		outMm *= s;
-	}
 
 	float blend = 1.f;
 	if (inMm > 1e-4f && distFromStart < inMm) {
@@ -100,15 +155,10 @@ inline float easedTravelFeed(const ecs::CToolSettings& tool, float distFromStart
 		return cruise;
 	}
 
-	float inMm = std::max(0.f, tool.easeInMm);
-	float outMm = std::max(0.f, tool.easeOutMm);
+	float inMm = 0.f;
+	float outMm = 0.f;
+	easeWindowsMm(tool, travelLenMm, inMm, outMm);
 	const float minFrac = std::clamp(tool.easeMinFeedFrac, 0.05f, 1.f);
-
-	if (travelLenMm > 1e-4f && inMm + outMm > travelLenMm) {
-		const float s = travelLenMm / (inMm + outMm);
-		inMm *= s;
-		outMm *= s;
-	}
 
 	float blend = 1.f;
 	if (inMm > 1e-4f && distFromStart < inMm) {
@@ -207,12 +257,12 @@ constexpr float kLeadHopFloor = 0.25f;
  * @param leadDir Stroke direction the lead follows - at the end for a lead-out,
  * at the start for a lead-in.
  * @param hopDir Previous stroke end toward next stroke start.
- * @details Keep overshoot only while the hop continues the lead. As it turns
- * away the lead shrinks toward zero, whether or not Travel Fillet is on - a
- * fillet can round a small turn, but a reverse hop would need a semicircle at
- * hover, which is the scribble both-on used to draw. `kLeadHopFloor` is kept
- * as the soft residual only when a fillet is on and the hop is still partly
- * along the lead.
+ * @details Keep overshoot only while the hop continues the lead. A hop that
+ * turns 90° or more (along = 0) collapses the overshoot fully whenever Hop
+ * Compensation is on - c shapes how early that shrink kicks in on partial
+ * turns, not a leftover stub on reverse. That leftover was the hook / extra
+ * vertex on serpentine hatches. `kLeadHopFloor` is a soft residual only when
+ * a fillet is on and the hop still has a forward component.
  */
 inline float leadHopShrink(const ecs::CToolSettings& tool, glm::vec2 leadDir, glm::vec2 hopDir) {
 	const float c = std::clamp(tool.leadHopCompensation, 0.f, 1.f);
@@ -221,11 +271,12 @@ inline float leadHopShrink(const ecs::CToolSettings& tool, glm::vec2 leadDir, gl
 	}
 	const float along = std::clamp(
 		glm::dot(unitOrFallback(leadDir), unitOrFallback(hopDir)), 0.f, 1.f);
-	// Soft floor only when a fillet can absorb a leftover and the hop still has
-	// some forward component; a pure turn/reverse collapses fully.
+	// along^c is 0 on reverse / 90° hops and 1 when the hop continues the lead.
+	// Higher c drops faster on partial turns.
+	const float shaped = std::pow(along, std::max(1e-3f, c));
 	const float floor =
 		(tool.travelFilletMm > 1e-4f && along > 1e-4f) ? kLeadHopFloor * along : 0.f;
-	return 1.f - c * (1.f - along) * (1.f - floor);
+	return floor + (1.f - floor) * shaped;
 }
 
 /** @brief Overlap on the lift-off side, clamped to leadOutMm and half the stroke. */
@@ -244,6 +295,19 @@ inline float leadOverlapInEffective(const ecs::CToolSettings& tool, float stroke
 	}
 	const float o = std::clamp(tool.leadOverlapMm, 0.f, std::max(0.f, tool.leadInMm));
 	return std::min(o, std::max(0.f, strokeLenMm) * 0.5f);
+}
+
+/**
+ * @brief How far a negative Lead Overlap extends the painted run past each end.
+ * @details Positive overlap slides the lead curves onto the stroke; negative
+ * overlap does the opposite - the mark continues past the authored endpoints
+ * so neighbouring strokes meet in the gap. Capped at half the stroke per side.
+ */
+inline float leadOverlapExtendMm(const ecs::CToolSettings& tool, float strokeLenMm) {
+	if (!tool.smoothLeads || tool.leadOverlapMm >= -1e-4f) {
+		return 0.f;
+	}
+	return std::min(-tool.leadOverlapMm, std::max(0.f, strokeLenMm) * 0.5f);
 }
 
 // Hop compensation scales the lead's whole XY footprint - standoff AND overlap
@@ -389,6 +453,25 @@ inline float settleLeadInScale(const ecs::CToolSettings& tool, glm::vec2 from, g
 }
 
 /**
+ * @brief Extra Z above Tool Down at stroke arc-length @p dist.
+ * @details Lead-in lands at dist 0 (full Drop). The extra height ramps linearly
+ * to 0 over Distance, then holds. Drop or Distance <= 0 is a no-op.
+ */
+inline float strokeDropOffsetZ(const ecs::CToolSettings& tool, float downZ, float dist) {
+	if (tool.strokeDropMm <= 0.f || tool.strokeDropDistanceMm <= 0.f) {
+		return 0.f;
+	}
+	const float dirUp = (tool.toolUpZ >= downZ) ? 1.f : -1.f;
+	const float t = 1.f - std::clamp(dist / tool.strokeDropDistanceMm, 0.f, 1.f);
+	return dirUp * tool.strokeDropMm * t;
+}
+
+/** @brief Landing Z: Tool Down plus the drop at the start of the stroke. */
+inline float strokeLandingZ(const ecs::CToolSettings& tool, float downZ) {
+	return downZ + strokeDropOffsetZ(tool, downZ, 0.f);
+}
+
+/**
  * @brief Z offset of the landing curve @p s mm BEFORE touchdown.
  * @param curveL Lead length the approach used (`leadInMm * inScale`). The
  *        overlap zone may be shorter; @p s is still mm before touchdown.
@@ -401,9 +484,12 @@ inline float leadInDropOffsetZ(const ecs::CToolSettings& tool, float downZ, floa
 							   float curveL) {
 	const float Lfull = std::max(1e-4f, std::max(0.f, tool.leadInMm));
 	const float L = curveL > 1e-4f ? curveL : Lfull;
-	const float dirUp = (tool.toolUpZ >= downZ) ? 1.f : -1.f;
-	const float h = std::min(std::max(0.f, tool.leadHeightMm), std::abs(tool.toolUpZ - downZ));
-	return dirUp * h *
+	// Same span emitLeadIn / previewLeadInPath3D use: hover down to the Drop
+	// landing, not to Tool Down. Adding strokeDropOffsetZ on top then matches
+	// the kiss instead of sitting a Drop below the yellow tip.
+	const float hoverZ = leadHoverZ(tool, downZ);
+	const float landZ = strokeLandingZ(tool, downZ);
+	return (hoverZ - landZ) *
 		   leadCurve01(std::clamp(s / L, 0.f, 1.f), std::max(1.f, tool.leadInCurvePow));
 }
 
@@ -444,6 +530,53 @@ inline float polylineLength(const std::vector<glm::vec2>& pts) {
 		total += glm::length(pts[i] - pts[i - 1]);
 	}
 	return total;
+}
+
+/**
+ * @brief Continue a closed stroke past the seam by the lead-in + lead-out overlap.
+ * @details Lead-in thins the start and lead-out thins the end. On a closed path
+ * those two ends are the same point, so the mark pinches. Extending by
+ * `landLate + liftEarly` moves the lift-off window onto the wrap, where the
+ * first pass already painted full width. Open strokes and zero overlap are
+ * left unchanged.
+ * @return true when points were appended.
+ */
+inline bool extendClosedStrokeForLeads(std::vector<glm::vec2>& poly,
+									   const ecs::CToolSettings& tool) {
+	if (poly.size() < 3) {
+		return false;
+	}
+	if (glm::length(poly.front() - poly.back()) >= 1e-4f) {
+		return false;
+	}
+	const float strokeLen = polylineLength(poly);
+	if (strokeLen < 1e-3f) {
+		return false;
+	}
+	const float extra =
+		leadOverlapInEffective(tool, strokeLen) + leadOverlapOutEffective(tool, strokeLen);
+	if (extra < 1e-4f) {
+		return false;
+	}
+	const size_t n = poly.size();
+	float remaining = extra;
+	glm::vec2 prev = poly[0];
+	for (size_t i = 1; i < n && remaining > 1e-6f; ++i) {
+		const glm::vec2 b = poly[i];
+		const float seg = glm::length(b - prev);
+		if (seg < 1e-8f) {
+			prev = b;
+			continue;
+		}
+		if (remaining <= seg) {
+			poly.push_back(prev + (b - prev) * (remaining / seg));
+			return true;
+		}
+		poly.push_back(b);
+		remaining -= seg;
+		prev = b;
+	}
+	return poly.size() != n;
 }
 
 /** @brief Point at arc-length @p s along @p pts, clamped to the polyline. */
@@ -541,6 +674,40 @@ inline glm::vec2 polylineTangentAtEnd(const std::vector<glm::vec2>& pts, float l
 		}
 	}
 	return unitOrFallback(d);
+}
+
+/**
+ * @brief Extend an open stroke past both ends when Lead Overlap is negative.
+ * @details The extra run is real polyline, drawn at tool-down, so the lead
+ * curves attach at the new ends with effective (positive) overlap 0. Closed
+ * strokes use @ref extendClosedStrokeForLeads instead.
+ * @return true when points were prepended or appended.
+ */
+inline bool extendOpenStrokeForLeads(std::vector<glm::vec2>& poly,
+									 const ecs::CToolSettings& tool) {
+	if (poly.size() < 2) {
+		return false;
+	}
+	if (glm::length(poly.front() - poly.back()) < 1e-4f) {
+		return false;
+	}
+	const float extra = leadOverlapExtendMm(tool, polylineLength(poly));
+	if (extra < 1e-4f) {
+		return false;
+	}
+	const glm::vec2 dIn = polylineTangentAtStart(poly);
+	const glm::vec2 dOut = polylineTangentAtEnd(poly);
+	poly.insert(poly.begin(), poly.front() - dIn * extra);
+	poly.push_back(poly.back() + dOut * extra);
+	return true;
+}
+
+/** @brief Closed wrap or open extension, whichever the stroke and overlap ask for. */
+inline bool extendStrokeForLeads(std::vector<glm::vec2>& poly, const ecs::CToolSettings& tool) {
+	if (extendClosedStrokeForLeads(poly, tool)) {
+		return true;
+	}
+	return extendOpenStrokeForLeads(poly, tool);
 }
 
 // ── Lead curve sampling ──────────────────────────────────────────────────────
@@ -874,9 +1041,9 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
 										 float leadScale = 1.f) {
 	const float safeZ = tool.toolUpZ;
 	const float downZ = tool.toolDownZ;
-	// Only the length rides the compensation scale. The hover height stays
-	// authored, so a shortened lead steepens into a real curve that meets the
-	// small drop above it, instead of a long square fall onto a flat glide.
+	const float landZ = strokeLandingZ(tool, downZ);
+	// Hover and fillet stay relative to Tool Down so Travel Fillet XY does not
+	// shift when Drop is on. The kiss itself stops at landZ.
 	const float s = std::clamp(leadScale, 0.f, 1.f);
 	const float hoverZ = leadHoverZ(tool, downZ);
 	const float L = std::max(0.f, tool.leadInMm) * s;
@@ -913,12 +1080,13 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
 	out.curveFirst = out.points.size();
 
 	const float h = hoverZ - downZ;
+	const float span = hoverZ - landZ;
 	if (pre > 1e-4f) {
 		const auto xs = sampleLeadX(L, h, p, L, o, tol, maxSteps);
 		for (size_t i = 1; i < xs.size(); ++i) {
 			const float xrem = xs[i];
 			const glm::vec2 pxy = start - d * (xrem - o);
-			out.points.emplace_back(pxy.x, pxy.y, downZ + h * leadCurve01(xrem / L, p));
+			out.points.emplace_back(pxy.x, pxy.y, landZ + span * leadCurve01(xrem / L, p));
 		}
 	}
 	if (o > 1e-4f) {
@@ -927,13 +1095,13 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
 			const float xrem = xs[i];
 			const float s = o - xrem;
 			const glm::vec2 pxy = usePath ? pointAtArcLength(*strokePath, s) : start + d * s;
-			out.points.emplace_back(pxy.x, pxy.y, downZ + h * leadCurve01(xrem / L, p));
+			out.points.emplace_back(pxy.x, pxy.y, landZ + span * leadCurve01(xrem / L, p));
 		}
 	}
 	if (pre <= 1e-4f && o <= 1e-4f) {
-		out.points.emplace_back(touch.x, touch.y, downZ);
+		out.points.emplace_back(touch.x, touch.y, landZ);
 	} else if (!out.points.empty()) {
-		out.points.back() = glm::vec3(touch.x, touch.y, downZ);
+		out.points.back() = glm::vec3(touch.x, touch.y, landZ);
 	}
 	out.curveLast = out.points.size() - 1;
 	return out;
@@ -948,14 +1116,19 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
  * into S-curves.
  * @param nextEntry Aims the rounding; without it the rise ends square at safe Z.
  * @param leadScale Hop compensation from @ref rigkit::plot::leadHopShrink.
+ * @param fromZ Stroke-end Z including leftover Drop. NaN uses Tool Down.
  */
 inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::vec2 end,
 										  glm::vec2 dir,
 										  const std::vector<glm::vec2>* strokePath = nullptr,
 										  const glm::vec2* nextEntry = nullptr,
-										  float leadScale = 1.f) {
+										  float leadScale = 1.f,
+										  float fromZ = std::numeric_limits<float>::quiet_NaN()) {
 	const float safeZ = tool.toolUpZ;
 	const float downZ = tool.toolDownZ;
+	// Hover / fillet stay on Tool Down so leftover Drop does not shrink Travel
+	// Fillet and shift the hop. The curve itself starts at the real leave Z.
+	const float startZ = std::isfinite(fromZ) ? fromZ : downZ;
 	// Only the length rides the compensation scale - see previewLeadInPath3D.
 	const float s = std::clamp(leadScale, 0.f, 1.f);
 	const float hoverZ = leadHoverZ(tool, downZ);
@@ -975,10 +1148,11 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 
 	LeadPreview3D out;
 	out.points.reserve(static_cast<size_t>(maxSteps) * 2 + 4);
-	out.points.emplace_back(climbStart.x, climbStart.y, downZ);
+	out.points.emplace_back(climbStart.x, climbStart.y, startZ);
 	out.curveFirst = 0;
 
 	const float h = hoverZ - downZ;
+	const float span = hoverZ - startZ;
 	if (e > 1e-4f) {
 		const auto ss = sampleLeadS(L, h, p, 0.f, e, tol, maxSteps);
 		for (size_t i = 1; i < ss.size(); ++i) {
@@ -986,7 +1160,7 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 			const glm::vec2 pxy =
 				usePath ? pointAtArcLength(*strokePath, std::max(0.f, pathLen - e) + s)
 						: climbStart + d * s;
-			out.points.emplace_back(pxy.x, pxy.y, downZ + h * leadCurve01(s / L, p));
+			out.points.emplace_back(pxy.x, pxy.y, startZ + span * leadCurve01(s / L, p));
 		}
 	}
 	if (post > 1e-4f) {
@@ -994,7 +1168,7 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 		for (size_t i = 1; i < ss.size(); ++i) {
 			const float s = ss[i];
 			const glm::vec2 pxy = end + d * (s - e);
-			out.points.emplace_back(pxy.x, pxy.y, downZ + h * leadCurve01(s / L, p));
+			out.points.emplace_back(pxy.x, pxy.y, startZ + span * leadCurve01(s / L, p));
 		}
 	}
 	out.curveLast = out.points.size() - 1;

@@ -32,15 +32,17 @@ struct CSnippet {
 	std::string path;
 	InjectionMode mode = InjectionMode::Detour;
 	InjectionWhen when = InjectionWhen::Interval;
-	/// Interval: millimetres of counted motion between fires. 0 = every paint stroke.
-	float intervalMm = 500.f;
+	/// Interval: low end of counted motion (mm) between fires. Equal to max = fixed gap.
+	float intervalMinMm = 500.f;
+	/// Interval: high end of counted motion (mm) between fires.
+	float intervalMaxMm = 500.f;
 	std::string zoneId;
 	/// Land on a ZonePosition instead of the zone origin (local 0).
 	bool useZonePosition = false;
 	/// ZonePosition to land on when `useZonePosition` is set.
 	int positionIndex = 0;
 	bool countTravel = false;
-	/** @brief Interval: fire at the next stroke end after intervalMm, not every stroke. */
+	/** @brief Interval: fire at the next stroke end after the sampled gap, not every stroke. */
 	bool betweenStrokes = false;
 	/** @brief Interval: also fire once before the first path. */
 	bool startAtZero = false;
@@ -54,12 +56,13 @@ struct CSnippet {
 		return {{0, "Enabled", EPT_BOOL, &enabled},
 				{1, "Name", EPT_STRING, &name},
 				{2, "Path", EPT_STRING, &path},
-				{3, "Interval (mm)", EPT_FLOAT, &intervalMm},
-				{4, "Zone Id", EPT_STRING, &zoneId},
-				{5, "Loop Count", EPT_INT, &loopCount},
-				{6, "Start at 0", EPT_BOOL, &startAtZero},
-				{7, "On (mm)", EPT_FLOAT, &onMmOverride},
-				{8, "Off (mm)", EPT_FLOAT, &offMmOverride}};
+				{3, "Interval Min (mm)", EPT_FLOAT, &intervalMinMm},
+				{4, "Interval Max (mm)", EPT_FLOAT, &intervalMaxMm},
+				{5, "Zone Id", EPT_STRING, &zoneId},
+				{6, "Loop Count", EPT_INT, &loopCount},
+				{7, "Start at 0", EPT_BOOL, &startAtZero},
+				{8, "On (mm)", EPT_FLOAT, &onMmOverride},
+				{9, "Off (mm)", EPT_FLOAT, &offMmOverride}};
 	}
 };
 

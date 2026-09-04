@@ -106,7 +106,10 @@ PathBounds boundsWithLeads(const ecs::CPaths& paths, const ecs::CToolSettings& t
 	BoundsAccum acc;
 
 	for (size_t i = 0; i < paths.paths.size(); ++i) {
-		const auto poly = flattenPath(paths.paths[i], flattenTolMm);
+		auto poly = flattenPath(paths.paths[i], flattenTolMm);
+		if (!paths.isTravel(i)) {
+			extendStrokeForLeads(poly, tool);
+		}
 		for (const auto& p : poly) {
 			acc.include(p);
 		}

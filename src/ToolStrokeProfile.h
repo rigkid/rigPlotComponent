@@ -273,6 +273,11 @@ inline std::vector<glm::vec2> expandStrokeStrip(const std::vector<StrokeSample>&
 			const float a = 3.14159265f * static_cast<float>(s) / static_cast<float>(kCapSteps);
 			emitPair(samples[count - 1].point, rotate(n, a), half);
 		}
+	} else if (strip.size() >= 2) {
+		// Repeat the first pair so the last side of the loop is triangulated.
+		// Without this, a closed square drops its last edge (Corel rect: left).
+		strip.push_back(strip[0]);
+		strip.push_back(strip[1]);
 	}
 
 	return strip;

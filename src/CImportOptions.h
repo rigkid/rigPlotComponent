@@ -36,6 +36,9 @@ struct CImportOptions {
 	int gcodePlaceMode = static_cast<int>(ImportPlaceMode::Replace);
 	/// SVG only - how groups / colours become plot layers (@ref plot::PathImportMode).
 	int svgLayerMode = static_cast<int>(plot::PathImportMode::AllLayers);
+	/// Convert SVG / Corel Y-down onto the Y-up host bed at import (and back on export).
+	/// svgEditor leaves this false and draws the page Y-down instead.
+	bool svgFlipY = true;
 
 	bool clearExisting(int mode) const { return mode != static_cast<int>(ImportPlaceMode::Append); }
 
@@ -57,7 +60,8 @@ struct CImportOptions {
 				{2, "DXF Place Mode", EPT_ENUM, &dxfPlaceMode, kImportPlaceModeNames,
 				 kImportPlaceModeCount},
 				{3, "G-code Place Mode", EPT_ENUM, &gcodePlaceMode, kImportPlaceModeNames,
-				 kImportPlaceModeCount}};
+				 kImportPlaceModeCount},
+				{4, "SVG Flip Y", EPT_BOOL, &svgFlipY}};
 	}
 };
 

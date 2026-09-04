@@ -121,6 +121,7 @@ void mergeToSingleLayer(ParsedPathDoc& doc) {
 		for (size_t i = 0; i < src.paths.paths.size(); ++i) {
 			appendPathSlot(merged.paths, src.paths, i);
 		}
+		merged.images.insert(merged.images.end(), src.images.begin(), src.images.end());
 	}
 	doc.layers.clear();
 	doc.layers.push_back(std::move(merged));
@@ -149,6 +150,12 @@ void splitByColors(ParsedPathDoc& doc) {
 		}
 	}
 
+	// Images have no stroke/fill colour - keep them together on the first layer.
+	std::vector<ecs::ImageItem> images;
+	for (auto& src : doc.layers) {
+		images.insert(images.end(), src.images.begin(), src.images.end());
+	}
+
 	doc.layers.clear();
 	doc.layers.reserve(order.size());
 	for (uint32_t key : order) {
@@ -158,6 +165,13 @@ void splitByColors(ParsedPathDoc& doc) {
 		layer.layerColor = b.color;
 		layer.paths = std::move(b.paths);
 		doc.layers.push_back(std::move(layer));
+	}
+	if (!images.empty()) {
+		if (doc.layers.empty()) {
+			doc.layers.push_back({});
+			doc.layers.back().name = "Images";
+		}
+		doc.layers.front().images = std::move(images);
 	}
 }
 

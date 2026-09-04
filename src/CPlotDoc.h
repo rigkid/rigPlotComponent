@@ -42,6 +42,9 @@ struct CPlotDoc {
 	float offsetY = 0.f;
 	float offsetZ = 0.f;
 	int originHeight = plot::kAnchorHeightMin;
+	/// Chord error (mm) when approximating curves with line segments.
+	/// Smaller is smoother. Present, Pathfinder, G-code, and the pipeline read this.
+	float flattenTolMm = 0.05f;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Name", EPT_STRING, &name},
@@ -53,12 +56,15 @@ struct CPlotDoc {
 				{6, "Place Y (mm)", EPT_FLOAT, &offsetY},
 				{7, "Place Z (mm)", EPT_FLOAT, &offsetZ},
 				{8, "Origin Height", EPT_ENUM, &originHeight, plot::kOriginAnchorHeightLabels,
-				 plot::kOriginAnchorHeightCount}};
+				 plot::kOriginAnchorHeightCount},
+				{9, "Flatten Tol (mm)", EPT_FLOAT, &flattenTolMm}};
 	}
 };
 
 /** @brief Scopes a layer (or other entity) to a plot document id. */
 struct CPlotDocRef {
+	static constexpr bool kNoProperties = true;
+
 	uint32_t docId = 0;
 };
 

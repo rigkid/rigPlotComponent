@@ -15,6 +15,8 @@
 #include "CCompositePass.h"
 #include "CCropmarkSettings.h"
 #include "CDocToMachine.h"
+#include "CFillCache.h"
+#include "CFillLibrary.h"
 #include "CFinderSettings.h"
 #include "CImportOptions.h"
 #include "CPaintLibrary.h"
@@ -57,6 +59,8 @@ void forcePlotEnttViewSymbols() {
 	forceViewSymbols<ecs::CTexts>();
 	forceViewSymbols<ecs::CToolPaint>();
 	forceViewSymbols<ecs::CPaintLibrary>();
+	forceViewSymbols<ecs::CFillLibrary>();
+	forceViewSymbols<ecs::CFillCache>();
 	forceViewSymbols<ecs::CResourceLibrary>();
 	forceViewSymbols<ecs::CImportOptions>();
 	forceViewSymbols<ecs::CPlotLayer>();

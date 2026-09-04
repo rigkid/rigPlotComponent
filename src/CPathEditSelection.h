@@ -19,7 +19,8 @@ namespace ecs {
 /**
  * @brief Bed edit tool.
  * @details ObjectSelect = black arrow (whole paths). DirectSelect = white arrow
- * (anchors / handles). Pen* = point ops and draw.
+ * (anchors / handles). Pen* = point ops and draw. Rect / Ellipse arm a
+ * drag-out shape gesture on the canvas.
  */
 enum class PathEditTool : uint8_t {
 	DirectSelect = 0,
@@ -27,7 +28,9 @@ enum class PathEditTool : uint8_t {
 	PenRemove = 2,
 	PenDraw = 3,
 	ObjectSelect = 4,
-	Text = 5
+	Text = 5,
+	Rect = 6,
+	Ellipse = 7
 };
 
 /** @brief Which part of a command is under the cursor / drag. */
@@ -66,8 +69,10 @@ struct CPathEditSelection {
 
 	/** Focused live text item on @p layerIndex (−1 = none). */
 	int textIndex = -1;
-	/** Default / focused text size for Text tool (mm). */
-	float textSizeMm = 24.f;
+	/** Default / focused text size for Text tool (document units). */
+	float textSize = 24.f;
+	/** Focused placed image on @p layerIndex (−1 = none). */
+	int imageIndex = -1;
 
 	/** PenDraw in-progress segment (content mm); clear when idle. */
 	bool previewActive = false;
@@ -131,6 +136,7 @@ struct CPathEditSelection {
 		pathIndices.clear();
 		layerIndices.clear();
 		textIndex = -1;
+		imageIndex = -1;
 		if (path >= 0 && layer >= 0) {
 			pathIndices.push_back(path);
 			layerIndices.push_back(layer);
@@ -148,6 +154,20 @@ struct CPathEditSelection {
 	void selectText(int layer, int index) {
 		layerIndex = layer;
 		textIndex = index;
+		imageIndex = -1;
+		pathIndex = -1;
+		pathIndices.clear();
+		layerIndices.clear();
+		commandIndex = -1;
+		part = PathEditPart::None;
+		clearPreview();
+	}
+
+	/** @brief Focus one placed image; clears path multi-select. */
+	void selectImage(int layer, int index) {
+		layerIndex = layer;
+		imageIndex = index;
+		textIndex = -1;
 		pathIndex = -1;
 		pathIndices.clear();
 		layerIndices.clear();
@@ -216,6 +236,7 @@ struct CPathEditSelection {
 		commandIndex = -1;
 		part = PathEditPart::None;
 		textIndex = -1;
+		imageIndex = -1;
 		clearPreview();
 		clearPenOutgoing();
 	}

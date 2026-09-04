@@ -26,6 +26,10 @@ struct CToolSettings {
 	float travelSpeed = 6000.0f;
 	bool slowTravels = false; ///< Prefer G1+F over G0 for travels (no rapid).
 	bool visibleLayersOnly = true;
+	/// Extra height (mm toward Tool Up) at stroke landing. 0 = land at Tool Down.
+	float strokeDropMm = 0.f;
+	/// XY length (mm) over which @ref strokeDropMm ramps to 0. Then Z holds Tool Down.
+	float strokeDropDistanceMm = 0.f;
 
 	/// Z at which the tip just touches the surface (zero penetration).
 	float toolContactZ = 0.0f;
@@ -46,18 +50,21 @@ struct CToolSettings {
 	float toolTaperP1y = 1.f / 3.f;
 	float toolTaperP2x = 2.f / 3.f;
 	float toolTaperP2y = 2.f / 3.f;
+	/// Reverse every second hatch / S-fill / inset stroke so a toolzone
+	/// reload's thick start sits next to the previous thin end. S Fill
+	/// drops its joins so each row can lift and get fed.
+	bool backToBack = false;
 
 	/// Replace the square tool-up / travel / tool-down corner with a curved XYZ
 	/// approach so the tool is already moving along the stroke when Z lands.
 	bool smoothLeads = false;
 	float leadInMm = 5.f;  ///< XY lead-in before the true stroke start (mm).
 	float leadOutMm = 5.f; ///< XY lead-out past the true stroke end (mm).
-	/// Move both lead curves INTO the stroke by this many mm: the landing curve
-	/// touches down this far AFTER the stroke start and the lift-off starts this
-	/// far BEFORE the stroke end. The tool keeps marking while the curves hug the
-	/// paper, so with 0 the mark bleeds past both ends; overlapping makes the
-	/// fade-in / fade-out land ON the intended endpoints. Clamped to the lead
-	/// lengths and to half the stroke per side.
+	/// Positive: slide both lead curves INTO the stroke by this many mm so the
+	/// landing touches down after the start and lift-off starts before the end.
+	/// Negative: extend the painted run past both ends by |mm| (capped at half
+	/// the stroke per side) so neighbouring strokes overlap in the gap. Zero
+	/// leaves the mark bleeding past the endpoints with the full lead overshoot.
 	float leadOverlapMm = 0.f;
 	/// Ceiling on lead-curve / feed-easing subdivisions. Curve quality itself is
 	/// driven by @ref leadTolMm - a straight ramp (curve power 1) collapses to
@@ -74,10 +81,10 @@ struct CToolSettings {
 	/// Release curve exponent, same scale as @ref leadInCurvePow. Separate
 	/// because a tool that must settle gently often wants to leave briskly.
 	float leadOutCurvePow = 2.f;
-	/// How hard a hop that doubles back shortens the lead overshoot: 0 keeps the
-	/// full Lead In / Lead Out wherever the neighbouring stroke sits, 1 shrinks
-	/// them toward a quarter of their length when the hop fully reverses. Keeps
-	/// the tool from running past a stroke end only to turn round at safe Z.
+	/// How hard a hop that turns away shortens the lead overshoot: 0 keeps the
+	/// full Lead In / Lead Out wherever the neighbour sits. Any value above 0
+	/// collapses a 90° or reverse hop fully; higher values also shrink partial
+	/// turns earlier. Keeps the tool from running past a stroke end into a hook.
 	float leadHopCompensation = 1.f;
 	/// Fillet radius (mm) where a hop turns between vertical and level: the top
 	/// of the rise off a stroke and the top of the drop into the next. The
@@ -134,7 +141,10 @@ struct CToolSettings {
 				{29, "Lead Hop Comp", EPT_FLOAT, &leadHopCompensation},
 				{30, "Lead Out Curve", EPT_FLOAT, &leadOutCurvePow},
 				{31, "Taper P2 X", EPT_FLOAT, &toolTaperP2x},
-				{32, "Taper P2 Y", EPT_FLOAT, &toolTaperP2y}};
+				{32, "Taper P2 Y", EPT_FLOAT, &toolTaperP2y},
+				{33, "Back to back", EPT_BOOL, &backToBack},
+				{34, "Drop", EPT_FLOAT, &strokeDropMm},
+				{35, "Distance", EPT_FLOAT, &strokeDropDistanceMm}};
 	}
 };
 

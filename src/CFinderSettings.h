@@ -191,6 +191,33 @@ struct CompositeFinderSettings {
 	bool useBrightRegion = true;
 };
 
+/** @brief How `PaintStrokes` orients each daub. */
+enum class PaintStrokeDirection : int {
+	FlowTangent = 0, ///< follow Sobel/ETF edge-tangent field
+	FixedAngle = 1	 ///< one angle everywhere
+};
+
+/** @brief Which orientation field `PaintStrokes` builds. */
+enum class PaintStrokeOrientation : int {
+	Sobel = 0, ///< raw Sobel tangents
+	Etf = 1	   ///< Kang edge-tangent flow (smoother, more coherent)
+};
+
+/**
+ * @brief Full-coverage brush daubs — density follows brush width, not luma.
+ * @details Grey 255 is treated as outside the mask (PixelFeeder stamps that).
+ */
+struct PaintStrokesSettings {
+	float brushWidthMm = 4.f;
+	float strokeLenMin = 8.f;
+	float strokeLenMax = 40.f;
+	float angleJitterDeg = 12.f;
+	int direction = static_cast<int>(PaintStrokeDirection::FlowTangent);
+	float fixedAngleDeg = 45.f;
+	float overlap = 0.25f;
+	int orientation = static_cast<int>(PaintStrokeOrientation::Sobel);
+};
+
 /**
  * @brief Per-layer finder selection + settings bag - data only.
  * @details Holds tuning for every finder type so switching does not lose fields.
@@ -220,6 +247,7 @@ struct CFinderSettings {
 	MazeFinderSettings mazeFinder;
 	VoronoiFillSettings voronoiFill;
 	CompositeFinderSettings compositeFinder;
+	PaintStrokesSettings paintStrokes;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Brush Index", EPT_INT, &brushIndex},
