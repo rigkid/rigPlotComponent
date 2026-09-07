@@ -1,8 +1,5 @@
 #include "BedPresets.h"
 
-#include "core/json.h"
-#include "core/TypeJson.h"
-#include "core/util/AppPaths.h"
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
@@ -10,6 +7,9 @@
 #include "CSnippet.h"
 #include "OriginAnchor.h"
 #include "Workzone.h"
+#include "core/TypeJson.h"
+#include "core/json.h"
+#include "core/util/AppPaths.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -50,12 +50,9 @@ json zoneToJson(const ecs::CArtboard& a, const ecs::CArtboardFixture& f) {
 	j["originAnchor"] = originAnchorToId(a.originAnchor);
 	j["originHeight"] = originAnchorHeightToId(f.originHeight);
 	j["machineMm"] = true;
-	j["margins"] = json{{"left", f.margins.left},
-						{"right", f.margins.right},
-						{"top", f.margins.top},
-						{"bottom", f.margins.bottom},
-						{"floor", f.margins.floor},
-						{"ceiling", f.margins.ceiling}};
+	j["margins"] = json{{"left", f.margins.left},	{"right", f.margins.right},
+						{"top", f.margins.top},		{"bottom", f.margins.bottom},
+						{"floor", f.margins.floor}, {"ceiling", f.margins.ceiling}};
 	j["showGrid"] = a.showGrid;
 	j["showMargins"] = a.showMargins;
 	j["gridStepMm"] = a.gridStepMm;
@@ -155,7 +152,8 @@ json snippetToJson(const ecs::CSnippet& s, const ecs::CCode* code) {
 	j["useZonePosition"] = s.useZonePosition;
 	j["positionIndex"] = s.positionIndex;
 	j["countTravel"] = s.countTravel;
-	j["betweenStrokes"] = s.betweenStrokes;
+	j["intervalFire"] = static_cast<int>(s.fire);
+	j["divideScheme"] = static_cast<int>(s.divideScheme);
 	j["loopCount"] = s.loopCount;
 	// Match .rig Snippet codec: keep the live body even when a catalog path is set.
 	if (code) {
@@ -187,7 +185,10 @@ ecs::CSnippet snippetFromJson(const json& j) {
 	s.useZonePosition = j.value("useZonePosition", s.useZonePosition);
 	s.positionIndex = j.value("positionIndex", s.positionIndex);
 	s.countTravel = j.value("countTravel", s.countTravel);
-	s.betweenStrokes = j.value("betweenStrokes", s.betweenStrokes);
+	s.fire = ecs::readIntervalFire(j.contains("intervalFire"), j.value("intervalFire", 0),
+								   j.value("betweenStrokes", false));
+	s.divideScheme =
+		static_cast<ecs::DivideScheme>(j.value("divideScheme", static_cast<int>(s.divideScheme)));
 	s.loopCount = j.value("loopCount", s.loopCount);
 	return s;
 }
@@ -235,7 +236,7 @@ json bedToJson(MEcs& ecs, const std::string& name) {
 	json zones = json::array();
 	for (auto e : ecs.view<ecs::CArtboard, ecs::CArtboardFixture>()) {
 		zones.push_back(zoneToJson(ecs.getComponent<ecs::CArtboard>(e),
-								  ecs.getComponent<ecs::CArtboardFixture>(e)));
+								   ecs.getComponent<ecs::CArtboardFixture>(e)));
 	}
 	root["zones"] = std::move(zones);
 	json snippets = json::array();

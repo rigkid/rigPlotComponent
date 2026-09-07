@@ -10,6 +10,7 @@
 #include "CFillLibrary.h"
 #include "CFinderSettings.h"
 #include "CGridSettings.h"
+#include "CImages.h"
 #include "CImportOptions.h"
 #include "CLayerEffects.h"
 #include "CPaintLibrary.h"
@@ -21,7 +22,6 @@
 #include "CResourceLibrary.h"
 #include "CSnippet.h"
 #include "CSourcePlacement.h"
-#include "CImages.h"
 #include "CTexts.h"
 #include "CToolPaint.h"
 #include "CToolSettings.h"
@@ -302,8 +302,8 @@ ordered_json fillStyleToJson(const ecs::FillStyle& s) {
 	ordered_json j;
 	j["name"] = s.name;
 	j["type"] = s.type == ecs::FillType::Hatch	 ? "hatch"
-			   : s.type == ecs::FillType::Inset ? "inset"
-												: "sfill";
+				: s.type == ecs::FillType::Inset ? "inset"
+												 : "sfill";
 	j["angleDeg"] = s.angleDeg;
 	j["intervalMm"] = s.intervalMm;
 	j["roundMm"] = s.roundMm;
@@ -312,6 +312,10 @@ ordered_json fillStyleToJson(const ecs::FillStyle& s) {
 	j["offsetOutsideMm"] = s.offsetOutsideMm;
 	j["offsetInsideMm"] = s.offsetInsideMm;
 	j["keepOutline"] = s.keepOutline;
+	j["seam"] = s.seam == ecs::FillSeam::Offset	  ? "offset"
+				: s.seam == ecs::FillSeam::Random ? "random"
+												  : "source";
+	j["seamOffsetMm"] = s.seamOffsetMm;
 	return j;
 }
 
@@ -320,7 +324,7 @@ ecs::FillStyle fillStyleFromJson(const ordered_json& j) {
 	s.name = j.value("name", s.name);
 	if (j.contains("type") && j["type"].is_string()) {
 		const auto t = j["type"].get<std::string>();
-		s.type = t == "hatch"  ? ecs::FillType::Hatch
+		s.type = t == "hatch"	? ecs::FillType::Hatch
 				 : t == "inset" ? ecs::FillType::Inset
 								: ecs::FillType::SFill;
 	}
@@ -332,6 +336,13 @@ ecs::FillStyle fillStyleFromJson(const ordered_json& j) {
 	s.offsetOutsideMm = j.value("offsetOutsideMm", s.offsetOutsideMm);
 	s.offsetInsideMm = j.value("offsetInsideMm", s.offsetInsideMm);
 	s.keepOutline = j.value("keepOutline", s.keepOutline);
+	if (j.contains("seam") && j["seam"].is_string()) {
+		const auto seam = j["seam"].get<std::string>();
+		s.seam = seam == "offset"	? ecs::FillSeam::Offset
+				 : seam == "random" ? ecs::FillSeam::Random
+									: ecs::FillSeam::Source;
+	}
+	s.seamOffsetMm = j.value("seamOffsetMm", s.seamOffsetMm);
 	return s;
 }
 
@@ -862,7 +873,8 @@ bool serializeSnippet(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["useZonePosition"] = r.useZonePosition;
 	j["positionIndex"] = r.positionIndex;
 	j["countTravel"] = r.countTravel;
-	j["betweenStrokes"] = r.betweenStrokes;
+	j["intervalFire"] = static_cast<int>(r.fire);
+	j["divideScheme"] = static_cast<int>(r.divideScheme);
 	j["startAtZero"] = r.startAtZero;
 	j["loopCount"] = r.loopCount;
 	j["onMmOverride"] = r.onMmOverride;
@@ -902,7 +914,10 @@ bool deserializeSnippet(entt::registry& reg, entt::entity e, const ordered_json&
 	r.useZonePosition = j.value("useZonePosition", r.useZonePosition);
 	r.positionIndex = j.value("positionIndex", r.positionIndex);
 	r.countTravel = j.value("countTravel", r.countTravel);
-	r.betweenStrokes = j.value("betweenStrokes", r.betweenStrokes);
+	r.fire = ecs::readIntervalFire(j.contains("intervalFire"), j.value("intervalFire", 0),
+								   j.value("betweenStrokes", false));
+	r.divideScheme =
+		static_cast<ecs::DivideScheme>(j.value("divideScheme", static_cast<int>(r.divideScheme)));
 	r.startAtZero = j.value("startAtZero", false);
 	r.loopCount = j.value("loopCount", r.loopCount);
 	r.onMmOverride = j.value("onMmOverride", r.onMmOverride);
