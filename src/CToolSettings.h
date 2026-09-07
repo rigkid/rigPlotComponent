@@ -50,9 +50,9 @@ struct CToolSettings {
 	float toolTaperP1y = 1.f / 3.f;
 	float toolTaperP2x = 2.f / 3.f;
 	float toolTaperP2y = 2.f / 3.f;
-	/// Reverse every second hatch / S-fill / inset stroke so a toolzone
-	/// reload's thick start sits next to the previous thin end. S Fill
-	/// drops its joins so each row can lift and get fed.
+	/// Keep every stroke in the same direction so lead-ins sit together
+	/// and lead-outs sit together. Merge/sort will not reverse to shorten
+	/// hops. S Fill drops its joins so each row can lift and get fed.
 	bool backToBack = false;
 
 	/// Replace the square tool-up / travel / tool-down corner with a curved XYZ

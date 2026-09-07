@@ -17,8 +17,8 @@ namespace plot {
 /**
  * @brief Fingerprint of CToolSettings fields that change emitted G-code / Toolpath 3D.
  * @details Shared so Output dirty tracking and the 3D preview cannot drift. Mixes every
- * field `gcode::emitPaths` and `buildToolpath3D` read (leads, fillet, feeds, arcs).
- * Brush-width fields stay out - they only affect the bed strip, not the toolpath.
+ * field that changes emitted G-code / Toolpath 3D (leads, fillet, feeds, arcs,
+ * back-to-back). Brush-width fields stay out - they only affect the bed strip.
  */
 inline uint32_t toolEmitFingerprint(const ecs::CToolSettings& t) {
 	auto mix = [](uint32_t h, float v) {
@@ -53,6 +53,7 @@ inline uint32_t toolEmitFingerprint(const ecs::CToolSettings& t) {
 	h ^= t.slowTravels ? 4u : 0u;
 	h ^= t.arcOutput ? 8u : 0u;
 	h ^= t.visibleLayersOnly ? 16u : 0u;
+	h ^= t.backToBack ? 32u : 0u;
 	h ^= static_cast<uint32_t>(t.leadSteps) * 0x85ebca6bu;
 	return h;
 }

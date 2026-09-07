@@ -43,7 +43,7 @@ struct CPlotDoc {
 	float offsetZ = 0.f;
 	int originHeight = plot::kAnchorHeightMin;
 	/// Chord error (mm) when approximating curves with line segments.
-	/// Smaller is smoother. Present, Pathfinder, G-code, and the pipeline read this.
+	/// Smaller is smoother. Present, Pathfinder, G-code, the pipeline, and fill insets read this.
 	float flattenTolMm = 0.05f;
 
 	std::vector<sProp> GetProperties() {
