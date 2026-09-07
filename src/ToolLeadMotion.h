@@ -1238,11 +1238,36 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
 		}
 	}
 	if (o > 1e-4f) {
+		// Union of the Z-curve subdivision and the stroke's own vertices. The Z
+		// tolerance alone spreads samples where the curve flattens, and straight
+		// chords between them cut across a curved stroke - the emitter follows
+		// the body vertices through this zone, so the preview must too.
 		const auto xs = sampleLeadX(L, h, p, o, 0.f, tol, maxSteps);
+		std::vector<float> along;
+		along.reserve(xs.size() + 8);
 		for (size_t i = 1; i < xs.size(); ++i) {
-			const float xrem = xs[i];
-			const float s = o - xrem;
-			const glm::vec2 pxy = usePath ? pointAtArcLength(*strokePath, s) : start + d * s;
+			along.push_back(o - xs[i]);
+		}
+		if (usePath) {
+			float acc = 0.f;
+			for (size_t i = 1; i + 1 < strokePath->size(); ++i) {
+				acc += glm::length((*strokePath)[i] - (*strokePath)[i - 1]);
+				if (acc >= o - 1e-4f) {
+					break;
+				}
+				along.push_back(acc);
+			}
+			std::sort(along.begin(), along.end());
+		}
+		float prev = -1.f;
+		for (const float sAlong : along) {
+			if (sAlong - prev < 1e-4f) {
+				continue;
+			}
+			prev = sAlong;
+			const float xrem = o - sAlong;
+			const glm::vec2 pxy =
+				usePath ? pointAtArcLength(*strokePath, sAlong) : start + d * sAlong;
 			out.points.emplace_back(pxy.x, pxy.y, landZ + span * leadCurve01(xrem / L, p));
 		}
 	}
@@ -1302,9 +1327,35 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 	const float h = hoverZ - downZ;
 	const float span = hoverZ - startZ;
 	if (e > 1e-4f) {
+		// Same vertex union as the lead-in overlap: keep the climb on the
+		// stroke's real shape between Z-tolerance samples.
 		const auto ss = sampleLeadS(L, h, p, 0.f, e, tol, maxSteps);
+		std::vector<float> along;
+		along.reserve(ss.size() + 8);
 		for (size_t i = 1; i < ss.size(); ++i) {
-			const float s = ss[i];
+			along.push_back(ss[i]);
+		}
+		if (usePath) {
+			const float s0 = std::max(0.f, pathLen - e);
+			float acc = 0.f;
+			for (size_t i = 1; i + 1 < strokePath->size(); ++i) {
+				acc += glm::length((*strokePath)[i] - (*strokePath)[i - 1]);
+				if (acc <= s0 + 1e-4f) {
+					continue;
+				}
+				if (acc >= pathLen - 1e-4f) {
+					break;
+				}
+				along.push_back(acc - s0);
+			}
+			std::sort(along.begin(), along.end());
+		}
+		float prev = 0.f;
+		for (const float s : along) {
+			if (s - prev < 1e-4f) {
+				continue;
+			}
+			prev = s;
 			const glm::vec2 pxy =
 				usePath ? pointAtArcLength(*strokePath, std::max(0.f, pathLen - e) + s)
 						: climbStart + d * s;
