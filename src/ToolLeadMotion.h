@@ -675,76 +675,126 @@ inline glm::vec2 polylineTangentAtEnd(const std::vector<glm::vec2>& pts, float l
 	return unitOrFallback(d);
 }
 
+/** @brief Curvature where a stroke ends, and how fast it is changing. */
+struct PolylineCurvatureTrend {
+	float k = 0.f;	  ///< signed curvature (1/mm) at the last point; left turn positive
+	float rate = 0.f; ///< change in k per mm of further travel
+};
+
 /**
- * @brief Signed curvature (1/mm) near the START of a stroke, over a short arc.
- * @details Three-point (Menger) circle through the first @p lookMm. Positive
- * turns left of the travel direction. Short or straight starts return 0.
+ * @brief Curvature and its trend at the END of @p pts, for continuing the stroke.
+ * @details Menger circles through VERTICES: flattening emits vertices on the
+ * source curve, while arc-length interpolated probe points sit on chords below
+ * it, which biases the read at coarse tolerances. Each window spans ~@p lookMm
+ * of arc; a second window further back gives the trend, so an ellipse ring or
+ * a spiral turn keeps tightening through the continuation. Extend off the
+ * START by probing the reversed polyline. Short or straight tails return 0s.
  */
-inline float polylineCurvatureAtStart(const std::vector<glm::vec2>& pts, float lookMm = 5.f) {
-	const float total = polylineLength(pts);
-	if (pts.size() < 3 || total < 1e-3f) {
-		return 0.f;
+inline PolylineCurvatureTrend polylineCurvatureTrendAtEnd(const std::vector<glm::vec2>& pts,
+														  float lookMm) {
+	PolylineCurvatureTrend out;
+	const int n = static_cast<int>(pts.size());
+	if (n < 3) {
+		return out;
+	}
+	std::vector<float> acc(pts.size(), 0.f);
+	for (int i = 1; i < n; ++i) {
+		acc[i] = acc[i - 1] + glm::length(pts[i] - pts[i - 1]);
+	}
+	const float total = acc.back();
+	if (total < 1e-3f) {
+		return out;
 	}
 	const float look = std::clamp(lookMm, 1e-3f, total);
-	const glm::vec2 a = pts.front();
-	const glm::vec2 b = pointAtArcLength(pts, 0.5f * look);
-	const glm::vec2 c = pointAtArcLength(pts, look);
-	const glm::vec2 ab = b - a;
-	const glm::vec2 bc = c - b;
-	const float lab = glm::length(ab);
-	const float lbc = glm::length(bc);
-	const float lac = glm::length(c - a);
-	if (lab < 1e-5f || lbc < 1e-5f || lac < 1e-5f) {
-		return 0.f;
+	// Last vertex at arc position <= s, never past cap; walking (not bisecting)
+	// is fine - windows only cover a few trailing vertices.
+	const auto vertexAtOrBefore = [&](float s, int cap) {
+		int i = cap;
+		while (i > 0 && acc[i] > s) {
+			--i;
+		}
+		return i;
+	};
+	const auto menger = [&](int a, int b, int c) {
+		const glm::vec2 ab = pts[b] - pts[a];
+		const glm::vec2 bc = pts[c] - pts[b];
+		const float lab = glm::length(ab);
+		const float lbc = glm::length(bc);
+		const float lac = glm::length(pts[c] - pts[a]);
+		if (lab < 1e-5f || lbc < 1e-5f || lac < 1e-5f) {
+			return 0.f;
+		}
+		return 2.f * (ab.x * bc.y - ab.y * bc.x) / (lab * lbc * lac);
+	};
+	// Window A ends on the last vertex. Distinct indices even when one chord
+	// swallows the whole window.
+	const int ic = n - 1;
+	int ib = std::min(ic - 1, vertexAtOrBefore(acc[ic] - 0.5f * look, ic - 1));
+	int ia = std::min(ib - 1, vertexAtOrBefore(acc[ic] - look, ib - 1));
+	if (ia < 0) {
+		return out;
 	}
-	return 2.f * (ab.x * bc.y - ab.y * bc.x) / (lab * lbc * lac);
-}
-
-/** @brief Signed curvature (1/mm) near the END of a stroke - mirror of the start. */
-inline float polylineCurvatureAtEnd(const std::vector<glm::vec2>& pts, float lookMm = 5.f) {
-	const float total = polylineLength(pts);
-	if (pts.size() < 3 || total < 1e-3f) {
-		return 0.f;
+	const float kA = menger(ia, ib, ic);
+	out.k = kA;
+	// Window B ends where window A starts. No room for it = no trend to read.
+	const int jc = ia;
+	int jb = std::min(jc - 1, vertexAtOrBefore(acc[jc] - 0.5f * look, jc - 1));
+	int ja = std::min(jb - 1, vertexAtOrBefore(acc[jc] - look, jb - 1));
+	if (ja < 0) {
+		return out;
 	}
-	const float look = std::clamp(lookMm, 1e-3f, total);
-	const glm::vec2 a = pointAtArcLength(pts, total - look);
-	const glm::vec2 b = pointAtArcLength(pts, total - 0.5f * look);
-	const glm::vec2 c = pts.back();
-	const glm::vec2 ab = b - a;
-	const glm::vec2 bc = c - b;
-	const float lab = glm::length(ab);
-	const float lbc = glm::length(bc);
-	const float lac = glm::length(c - a);
-	if (lab < 1e-5f || lbc < 1e-5f || lac < 1e-5f) {
-		return 0.f;
+	const float kB = menger(ja, jb, jc);
+	const float centerA = 0.5f * (acc[ia] + acc[ic]);
+	const float centerB = 0.5f * (acc[ja] + acc[jc]);
+	if (centerA - centerB > 1e-3f) {
+		out.rate = (kA - kB) / (centerA - centerB);
+		out.k = kA + out.rate * (total - centerA);
 	}
-	return 2.f * (ab.x * bc.y - ab.y * bc.x) / (lab * lbc * lac);
+	return out;
 }
 
 /**
- * @brief Continue past @p at along the circle tangent to @p dir with curvature @p k.
- * @details Appends @p extra mm of arc to @p out (excluding @p at itself). Near-zero
- * curvature draws the straight tangent. The turn is capped at a half circle so a
- * long overlap on a tight curl cannot loop back over the stroke.
+ * @brief Continue past @p at along a clothoid: curvature @p k, changing @p kRate per mm.
+ * @details Appends @p extra mm to @p out (excluding @p at itself). @p kRate = 0
+ * sweeps a plain circular arc; a non-zero rate keeps tracking shapes whose
+ * curvature drifts, like an ellipse ring or a spiral turn. The total turn is
+ * capped at a half circle so a long overlap on a tight curl cannot loop back
+ * over the stroke.
  */
 inline void appendArcExtension(std::vector<glm::vec2>& out, glm::vec2 at, glm::vec2 dir, float k,
-							   float extra) {
+							   float extra, float kRate = 0.f) {
 	const glm::vec2 d = unitOrFallback(dir);
 	constexpr float kPi = 3.14159265358979323846f;
-	if (std::abs(k) * extra > kPi) {
-		k = kPi / extra * (k > 0.f ? 1.f : -1.f);
+	// Heading swept so far: th(s) = k*s + kRate*s^2/2. Cap its peak at a half
+	// circle; the peak sits at the far end or at the interior sign flip.
+	float peak = std::abs(k * extra + 0.5f * kRate * extra * extra);
+	if (std::abs(kRate) > 1e-8f) {
+		const float sv = -k / kRate;
+		if (sv > 0.f && sv < extra) {
+			peak = std::max(peak, std::abs(0.5f * k * sv));
+		}
 	}
-	if (std::abs(k) < 1e-4f) { // radius beyond 10 m - straight is exact enough
+	if (peak > kPi) {
+		const float scale = kPi / peak;
+		k *= scale;
+		kRate *= scale;
+	}
+	const float turnBudget = std::abs(k) * extra + 0.5f * std::abs(kRate) * extra * extra;
+	if (turnBudget < 1e-4f) { // radius beyond 10 m everywhere - straight is exact enough
 		out.push_back(at + d * extra);
 		return;
 	}
 	const glm::vec2 n{-d.y, d.x};
-	// Keep every chord within ~0.15 rad of turn so the arc stays smooth.
-	const int steps = std::clamp(static_cast<int>(std::ceil(std::abs(k) * extra / 0.15f)), 1, 64);
+	// Keep every chord within ~0.15 rad of turn so the sweep stays smooth.
+	const int steps = std::clamp(static_cast<int>(std::ceil(turnBudget / 0.15f)), 1, 96);
+	const float ds = extra / static_cast<float>(steps);
+	glm::vec2 p = at;
 	for (int i = 1; i <= steps; ++i) {
-		const float s = extra * static_cast<float>(i) / static_cast<float>(steps);
-		const float th = k * s;
-		out.push_back(at + d * (std::sin(th) / k) + n * ((1.f - std::cos(th)) / k));
+		// Midpoint heading keeps the chord centred on the true sweep.
+		const float sm = ds * (static_cast<float>(i) - 0.5f);
+		const float th = k * sm + 0.5f * kRate * sm * sm;
+		p += (d * std::cos(th) + n * std::sin(th)) * ds;
+		out.push_back(p);
 	}
 }
 
@@ -752,9 +802,10 @@ inline void appendArcExtension(std::vector<glm::vec2>& out, glm::vec2 at, glm::v
  * @brief Extend an open stroke past both ends when Lead Overlap is negative.
  * @details The extra run is real polyline, drawn at tool-down, so the lead
  * curves attach at the new ends with effective (positive) overlap 0. Each
- * extension continues the stroke's own end curvature (an arc, not a straight
- * tangent), so a curved stroke keeps curving through the overlap. Closed
- * strokes use @ref extendClosedStrokeForLeads instead.
+ * extension continues the stroke's own end curvature AND its trend (a
+ * clothoid, not a straight tangent), so a curved stroke keeps curving through
+ * the overlap and an ellipse or spiral keeps tightening. Closed strokes use
+ * @ref extendClosedStrokeForLeads instead.
  * @return true when points were prepended or appended.
  */
 inline bool extendOpenStrokeForLeads(std::vector<glm::vec2>& poly, const ecs::CToolSettings& tool) {
@@ -773,8 +824,6 @@ inline bool extendOpenStrokeForLeads(std::vector<glm::vec2>& poly, const ecs::CT
 	// 5 mm, so a short probe sits inside one straight chord, reads zero, and
 	// the extension degrades to the straight tangent it is meant to replace.
 	const float look = std::max(5.f, extra);
-	const float kIn = polylineCurvatureAtStart(poly, look);
-	const float kOut = polylineCurvatureAtEnd(poly, look);
 	// An end chord points half its own turn away from the true curve tangent
 	// at the endpoint. Rotate that half-turn back, or the extension leaves
 	// skewed and drifts off the curve by extra * halfTurn.
@@ -786,17 +835,20 @@ inline bool extendOpenStrokeForLeads(std::vector<glm::vec2>& poly, const ecs::CT
 	const auto halfTurn = [](float k, float chordLen) {
 		return std::clamp(0.5f * k * chordLen, -0.5f, 0.5f);
 	};
-	const glm::vec2 dIn =
-		rot(polylineTangentAtStart(poly), -halfTurn(kIn, glm::length(poly[1] - poly[0])));
+	const PolylineCurvatureTrend tOut = polylineCurvatureTrendAtEnd(poly, look);
 	const glm::vec2 dOut = rot(polylineTangentAtEnd(poly),
-							   halfTurn(kOut, glm::length(poly.back() - poly[poly.size() - 2])));
-	// Backward off the start = the same circle swept with time reversed, which
-	// is the forward sweep from the start with direction and turn both negated.
+							   halfTurn(tOut.k, glm::length(poly.back() - poly[poly.size() - 2])));
+	// The run BEFORE our start is the reversed stroke continued past ITS end,
+	// so the start side reuses the same probe on the reversed polyline.
+	const std::vector<glm::vec2> rev(poly.rbegin(), poly.rend());
+	const PolylineCurvatureTrend tIn = polylineCurvatureTrendAtEnd(rev, look);
+	const glm::vec2 dPre =
+		rot(polylineTangentAtEnd(rev), halfTurn(tIn.k, glm::length(poly[1] - poly[0])));
 	std::vector<glm::vec2> pre;
-	appendArcExtension(pre, poly.front(), -dIn, -kIn, extra);
+	appendArcExtension(pre, poly.front(), dPre, tIn.k, extra, tIn.rate);
 	std::reverse(pre.begin(), pre.end());
 	poly.insert(poly.begin(), pre.begin(), pre.end());
-	appendArcExtension(poly, poly.back(), dOut, kOut, extra);
+	appendArcExtension(poly, poly.back(), dOut, tOut.k, extra, tOut.rate);
 	return true;
 }
 

@@ -299,13 +299,13 @@ int main() {
 	auto extended = ringArc;
 	const bool extGrew =
 		rigkit::plot::extendStrokeForLeads(extended, extT) && extended.size() > ringArc.size();
-	// A straight tangent lands ~7 mm off the ring at 38 mm out; the arc
-	// extension stays near radius. Allow chord sag from the coarse probe.
+	// A straight tangent lands ~7 mm off the ring at 38 mm out; the vertex
+	// probe holds the continuation on the ring to well under a millimetre.
 	bool extOnRing = extGrew;
 	if (extGrew) {
 		const float rFront = glm::length(extended.front());
 		const float rBack = glm::length(extended.back());
-		extOnRing = std::abs(rFront - ringR) < 3.f && std::abs(rBack - ringR) < 3.f;
+		extOnRing = std::abs(rFront - ringR) < 1.f && std::abs(rBack - ringR) < 1.f;
 	}
 
 	std::printf("paths_smoke samples=%zu off=[%.2f,%.2f] leads=[%.2f,%.2f] overlap=[%.2f,%.2f] "
