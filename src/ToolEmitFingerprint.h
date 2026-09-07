@@ -56,3 +56,4 @@ inline uint32_t toolEmitFingerprint(const ecs::CToolSettings& t) {
 
 } // namespace plot
 } // namespace rigkit
+
