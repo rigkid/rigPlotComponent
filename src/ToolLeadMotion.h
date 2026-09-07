@@ -1,8 +1,8 @@
 #pragma once
 
+#include <glm/glm.hpp>
 #include <algorithm>
 #include <cmath>
-#include <glm/glm.hpp>
 #include <limits>
 #include <vector>
 #include "CToolSettings.h"
@@ -172,8 +172,8 @@ inline float easedTravelFeed(const ecs::CToolSettings& tool, float distFromStart
 
 inline int easedDrawFeedInt(const ecs::CToolSettings& tool, float distFromStart, float distFromEnd,
 							float strokeLenMm) {
-	return std::max(
-		1, static_cast<int>(std::lround(easedDrawFeed(tool, distFromStart, distFromEnd, strokeLenMm))));
+	return std::max(1, static_cast<int>(std::lround(
+						   easedDrawFeed(tool, distFromStart, distFromEnd, strokeLenMm))));
 }
 
 inline int easedTravelFeedInt(const ecs::CToolSettings& tool, float distFromStart,
@@ -211,10 +211,10 @@ inline float leadHoverZ(const ecs::CToolSettings& tool, float baseZ) {
  */
 struct LeadAngleInfo {
 	bool smooth = false;
-	float L = 0.f;        ///< lead-in length (mm)
-	float h = 0.f;        ///< effective hover height (mm)
-	float p = 1.f;        ///< curve power
-	float upSpan = 0.f;   ///< |toolUpZ − toolDownZ|
+	float L = 0.f;		///< lead-in length (mm)
+	float h = 0.f;		///< effective hover height (mm)
+	float p = 1.f;		///< curve power
+	float upSpan = 0.f; ///< |toolUpZ − toolDownZ|
 	float entryDeg = 90.f;
 	float touchDeg = 90.f;
 };
@@ -236,8 +236,7 @@ inline LeadAngleInfo leadAngleInfo(const ecs::CToolSettings& tool) {
 		info.touchDeg = 0.f;
 	} else {
 		info.entryDeg = std::atan2(info.h * info.p, info.L) * kRad2Deg;
-		info.touchDeg =
-			(info.p > 1.f + 1e-4f) ? 0.f : std::atan2(info.h, info.L) * kRad2Deg;
+		info.touchDeg = (info.p > 1.f + 1e-4f) ? 0.f : std::atan2(info.h, info.L) * kRad2Deg;
 	}
 	return info;
 }
@@ -269,8 +268,8 @@ inline float leadHopShrink(const ecs::CToolSettings& tool, glm::vec2 leadDir, gl
 	if (c <= 1e-4f) {
 		return 1.f;
 	}
-	const float along = std::clamp(
-		glm::dot(unitOrFallback(leadDir), unitOrFallback(hopDir)), 0.f, 1.f);
+	const float along =
+		std::clamp(glm::dot(unitOrFallback(leadDir), unitOrFallback(hopDir)), 0.f, 1.f);
 	// along^c is 0 on reverse / 90° hops and 1 when the hop continues the lead.
 	// Higher c drops faster on partial turns.
 	const float shaped = std::pow(along, std::max(1e-3f, c));
@@ -323,8 +322,7 @@ inline float leadOverlapOutScaledMm(const ecs::CToolSettings& tool, float scale,
 }
 
 /** @brief Overlap the touchdown actually keeps at @p scale. */
-inline float leadOverlapInScaledMm(const ecs::CToolSettings& tool, float scale,
-								   float strokeLenMm) {
+inline float leadOverlapInScaledMm(const ecs::CToolSettings& tool, float scale, float strokeLenMm) {
 	return leadOverlapInEffective(tool, strokeLenMm) * std::clamp(scale, 0.f, 1.f);
 }
 
@@ -343,17 +341,16 @@ inline float leadInStandoffMm(const ecs::CToolSettings& tool, float scale, float
 	if (!leadInEnabled(tool)) {
 		return 0.f;
 	}
-	const float outside =
-		std::max(0.f, tool.leadInMm) - leadOverlapInEffective(tool, strokeLenMm);
+	const float outside = std::max(0.f, tool.leadInMm) - leadOverlapInEffective(tool, strokeLenMm);
 	return std::max(0.f, outside) * std::clamp(scale, 0.f, 1.f);
 }
 
 /** @brief The two leads either side of one hop, and the points they leave behind. */
 struct HopLeads {
-	float outScale = 1.f;  ///< Lead-out scale for the stroke the hop leaves
-	float inScale = 1.f;   ///< Lead-in scale for the stroke the hop reaches
-	glm::vec2 exit{0.f};   ///< Where the lead-out tops out - the real hop origin
-	glm::vec2 entry{0.f};  ///< Where the lead-in starts down - the real hop target
+	float outScale = 1.f; ///< Lead-out scale for the stroke the hop leaves
+	float inScale = 1.f;  ///< Lead-in scale for the stroke the hop reaches
+	glm::vec2 exit{0.f};  ///< Where the lead-out tops out - the real hop origin
+	glm::vec2 entry{0.f}; ///< Where the lead-in starts down - the real hop target
 };
 
 /**
@@ -480,8 +477,7 @@ inline float strokeLandingZ(const ecs::CToolSettings& tool, float downZ) {
  *        against full `leadInMm` after a shortened hop dumps the first body
  *        chord several mm below hover at draw feed.
  */
-inline float leadInDropOffsetZ(const ecs::CToolSettings& tool, float downZ, float s,
-							   float curveL) {
+inline float leadInDropOffsetZ(const ecs::CToolSettings& tool, float downZ, float s, float curveL) {
 	const float Lfull = std::max(1e-4f, std::max(0.f, tool.leadInMm));
 	const float L = curveL > 1e-4f ? curveL : Lfull;
 	// Same span emitLeadIn / previewLeadInPath3D use: hover down to the Drop
@@ -533,12 +529,14 @@ inline float polylineLength(const std::vector<glm::vec2>& pts) {
 }
 
 /**
- * @brief Continue a closed stroke past the seam by the lead-in + lead-out overlap.
- * @details Lead-in thins the start and lead-out thins the end. On a closed path
- * those two ends are the same point, so the mark pinches. Extending by
- * `landLate + liftEarly` moves the lift-off window onto the wrap, where the
- * first pass already painted full width. Open strokes and zero overlap are
- * left unchanged.
+ * @brief Continue a closed stroke past the seam along its own wrap.
+ * @details Positive overlap: lead-in thins the start and lead-out thins the end.
+ * On a closed path those two ends are the same point, so the mark pinches.
+ * Extending by `landLate + liftEarly` moves the lift-off window onto the wrap,
+ * where the first pass already painted full width. Negative overlap: the mark
+ * keeps painting past the seam by that amount, following the ring, so the end
+ * overlaps the start at full width. Open strokes and zero overlap are left
+ * unchanged.
  * @return true when points were appended.
  */
 inline bool extendClosedStrokeForLeads(std::vector<glm::vec2>& poly,
@@ -553,8 +551,9 @@ inline bool extendClosedStrokeForLeads(std::vector<glm::vec2>& poly,
 	if (strokeLen < 1e-3f) {
 		return false;
 	}
-	const float extra =
+	const float overlapExtra =
 		leadOverlapInEffective(tool, strokeLen) + leadOverlapOutEffective(tool, strokeLen);
+	const float extra = overlapExtra > 1e-4f ? overlapExtra : leadOverlapExtendMm(tool, strokeLen);
 	if (extra < 1e-4f) {
 		return false;
 	}
@@ -677,14 +676,88 @@ inline glm::vec2 polylineTangentAtEnd(const std::vector<glm::vec2>& pts, float l
 }
 
 /**
+ * @brief Signed curvature (1/mm) near the START of a stroke, over a short arc.
+ * @details Three-point (Menger) circle through the first @p lookMm. Positive
+ * turns left of the travel direction. Short or straight starts return 0.
+ */
+inline float polylineCurvatureAtStart(const std::vector<glm::vec2>& pts, float lookMm = 5.f) {
+	const float total = polylineLength(pts);
+	if (pts.size() < 3 || total < 1e-3f) {
+		return 0.f;
+	}
+	const float look = std::clamp(lookMm, 1e-3f, total);
+	const glm::vec2 a = pts.front();
+	const glm::vec2 b = pointAtArcLength(pts, 0.5f * look);
+	const glm::vec2 c = pointAtArcLength(pts, look);
+	const glm::vec2 ab = b - a;
+	const glm::vec2 bc = c - b;
+	const float lab = glm::length(ab);
+	const float lbc = glm::length(bc);
+	const float lac = glm::length(c - a);
+	if (lab < 1e-5f || lbc < 1e-5f || lac < 1e-5f) {
+		return 0.f;
+	}
+	return 2.f * (ab.x * bc.y - ab.y * bc.x) / (lab * lbc * lac);
+}
+
+/** @brief Signed curvature (1/mm) near the END of a stroke - mirror of the start. */
+inline float polylineCurvatureAtEnd(const std::vector<glm::vec2>& pts, float lookMm = 5.f) {
+	const float total = polylineLength(pts);
+	if (pts.size() < 3 || total < 1e-3f) {
+		return 0.f;
+	}
+	const float look = std::clamp(lookMm, 1e-3f, total);
+	const glm::vec2 a = pointAtArcLength(pts, total - look);
+	const glm::vec2 b = pointAtArcLength(pts, total - 0.5f * look);
+	const glm::vec2 c = pts.back();
+	const glm::vec2 ab = b - a;
+	const glm::vec2 bc = c - b;
+	const float lab = glm::length(ab);
+	const float lbc = glm::length(bc);
+	const float lac = glm::length(c - a);
+	if (lab < 1e-5f || lbc < 1e-5f || lac < 1e-5f) {
+		return 0.f;
+	}
+	return 2.f * (ab.x * bc.y - ab.y * bc.x) / (lab * lbc * lac);
+}
+
+/**
+ * @brief Continue past @p at along the circle tangent to @p dir with curvature @p k.
+ * @details Appends @p extra mm of arc to @p out (excluding @p at itself). Near-zero
+ * curvature draws the straight tangent. The turn is capped at a half circle so a
+ * long overlap on a tight curl cannot loop back over the stroke.
+ */
+inline void appendArcExtension(std::vector<glm::vec2>& out, glm::vec2 at, glm::vec2 dir, float k,
+							   float extra) {
+	const glm::vec2 d = unitOrFallback(dir);
+	constexpr float kPi = 3.14159265358979323846f;
+	if (std::abs(k) * extra > kPi) {
+		k = kPi / extra * (k > 0.f ? 1.f : -1.f);
+	}
+	if (std::abs(k) < 1e-4f) { // radius beyond 10 m - straight is exact enough
+		out.push_back(at + d * extra);
+		return;
+	}
+	const glm::vec2 n{-d.y, d.x};
+	// Keep every chord within ~0.15 rad of turn so the arc stays smooth.
+	const int steps = std::clamp(static_cast<int>(std::ceil(std::abs(k) * extra / 0.15f)), 1, 64);
+	for (int i = 1; i <= steps; ++i) {
+		const float s = extra * static_cast<float>(i) / static_cast<float>(steps);
+		const float th = k * s;
+		out.push_back(at + d * (std::sin(th) / k) + n * ((1.f - std::cos(th)) / k));
+	}
+}
+
+/**
  * @brief Extend an open stroke past both ends when Lead Overlap is negative.
  * @details The extra run is real polyline, drawn at tool-down, so the lead
- * curves attach at the new ends with effective (positive) overlap 0. Closed
+ * curves attach at the new ends with effective (positive) overlap 0. Each
+ * extension continues the stroke's own end curvature (an arc, not a straight
+ * tangent), so a curved stroke keeps curving through the overlap. Closed
  * strokes use @ref extendClosedStrokeForLeads instead.
  * @return true when points were prepended or appended.
  */
-inline bool extendOpenStrokeForLeads(std::vector<glm::vec2>& poly,
-									 const ecs::CToolSettings& tool) {
+inline bool extendOpenStrokeForLeads(std::vector<glm::vec2>& poly, const ecs::CToolSettings& tool) {
 	if (poly.size() < 2) {
 		return false;
 	}
@@ -697,8 +770,13 @@ inline bool extendOpenStrokeForLeads(std::vector<glm::vec2>& poly,
 	}
 	const glm::vec2 dIn = polylineTangentAtStart(poly);
 	const glm::vec2 dOut = polylineTangentAtEnd(poly);
-	poly.insert(poly.begin(), poly.front() - dIn * extra);
-	poly.push_back(poly.back() + dOut * extra);
+	// Backward off the start = the same circle swept with time reversed, which
+	// is the forward sweep from the start with direction and turn both negated.
+	std::vector<glm::vec2> pre;
+	appendArcExtension(pre, poly.front(), -dIn, -polylineCurvatureAtStart(poly), extra);
+	std::reverse(pre.begin(), pre.end());
+	poly.insert(poly.begin(), pre.begin(), pre.end());
+	appendArcExtension(poly, poly.back(), dOut, polylineCurvatureAtEnd(poly), extra);
 	return true;
 }
 
@@ -742,9 +820,7 @@ inline std::vector<float> sampleLeadX(float L, float h, float p, float xStart, f
 	tol = std::max(1e-6f, tol);
 	maxSteps = std::max(1, maxSteps);
 
-	const auto zAt = [&](float x) {
-		return h * leadCurve01(std::clamp(x / L, 0.f, 1.f), p);
-	};
+	const auto zAt = [&](float x) { return h * leadCurve01(std::clamp(x / L, 0.f, 1.f), p); };
 
 	if (p <= 1.f + 1e-4f || std::abs(h) <= 1e-4f || xStart - xEnd <= 1e-4f) {
 		xs.push_back(xStart);
@@ -973,8 +1049,8 @@ inline std::vector<glm::vec3> climbRoundedPoints(const ecs::CToolSettings& tool,
  * the hop turns, so this rise does not need an XY turn at hover.
  */
 inline std::vector<glm::vec3> climbFromHoverPoints(const ecs::CToolSettings& tool, glm::vec2 at,
-												  float fromZ, float safeZ, glm::vec2 toward,
-												  glm::vec2 /*fromDir*/, float tol) {
+												   float fromZ, float safeZ, glm::vec2 toward,
+												   glm::vec2 /*fromDir*/, float tol) {
 	return climbRoundedPoints(tool, at, fromZ, safeZ, toward, tol);
 }
 
@@ -1176,8 +1252,7 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 		out.points.emplace_back(lift.x, lift.y, safeZ);
 		return out;
 	}
-	for (const auto& pt :
-		 climbFromHoverPoints(tool, lift, hoverZ, safeZ, *nextEntry, d, tol)) {
+	for (const auto& pt : climbFromHoverPoints(tool, lift, hoverZ, safeZ, *nextEntry, d, tol)) {
 		out.points.push_back(pt);
 	}
 	return out;
