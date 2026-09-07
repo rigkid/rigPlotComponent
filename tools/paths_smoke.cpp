@@ -308,21 +308,36 @@ int main() {
 		extOnRing = std::abs(rFront - ringR) < 1.f && std::abs(rBack - ringR) < 1.f;
 	}
 
+	// The airborne lead itself must ride the ring too: previewLeadInPath3D with
+	// the stroke polyline follows the continuation, not a straight tangent
+	// (which would sit ~2 mm inside the ring 20 mm out).
+	extT.leadHeightMm = 30.f;
+	extT.toolUpZ = 40.f;
+	extT.toolDownZ = 0.f;
+	const glm::vec2 extTip = extended.front();
+	const glm::vec2 extTipDir = extended[1] - extended[0];
+	const auto leadPrev =
+		rigkit::plot::previewLeadInPath3D(extT, extTip, extTip, extTipDir, &extended);
+	bool leadOnRing = leadPrev.curveLast > leadPrev.curveFirst;
+	for (size_t i = leadPrev.curveFirst; leadOnRing && i <= leadPrev.curveLast; ++i) {
+		leadOnRing = std::abs(glm::length(glm::vec2(leadPrev.points[i])) - ringR) < 1.f;
+	}
+
 	std::printf("paths_smoke samples=%zu off=[%.2f,%.2f] leads=[%.2f,%.2f] overlap=[%.2f,%.2f] "
 				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d depthok=%d "
 				"filletok=%d shrinks=%d hopcomp=%d settles=%d rounds=%d radius=%d curves=%d "
-				"anchors=%d split=%d dash=%d wave=%d extring=%d\n",
+				"anchors=%d split=%d dash=%d wave=%d extring=%d leadring=%d\n",
 				poly.size(), art.minX, art.maxX, leads.minX, leads.maxX, overlapped.minX,
 				overlapped.maxX, offMatchesArt ? 1 : 0, grewBothEnds ? 1 : 0, sameY ? 1 : 0,
 				overlapShrinks ? 1 : 0, zOk ? 1 : 0, zWarn ? 1 : 0, widthOk ? 1 : 0,
 				depthParallel ? 1 : 0, filletOk ? 1 : 0, filletShrinks ? 1 : 0, hopCompOk ? 1 : 0,
 				settles ? 1 : 0, liftRounds ? 1 : 0, liftRadius ? 1 : 0, curvesSplit ? 1 : 0,
 				anchorsOk ? 1 : 0, splitOk ? 1 : 0, dashOk ? 1 : 0, waveOk ? 1 : 0,
-				extOnRing ? 1 : 0);
+				extOnRing ? 1 : 0, leadOnRing ? 1 : 0);
 
 	const bool ok = poly.size() >= 3 && offMatchesArt && grewBothEnds && sameY && overlapShrinks &&
 					zOk && zWarn && widthOk && depthParallel && filletOk && filletShrinks &&
 					hopCompOk && settles && liftRounds && liftRadius && curvesSplit && anchorsOk &&
-					splitOk && dashOk && waveOk && extOnRing;
+					splitOk && dashOk && waveOk && extOnRing && leadOnRing;
 	return ok ? 0 : 1;
 }

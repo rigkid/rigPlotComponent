@@ -799,6 +799,51 @@ inline void appendArcExtension(std::vector<glm::vec2>& out, glm::vec2 at, glm::v
 }
 
 /**
+ * @brief Continuation of a stroke past one end, following its own curvature.
+ * @details Returns a polyline that STARTS at the endpoint and sweeps
+ * @p lengthMm outward along the clothoid the end curvature and its trend
+ * describe - the same shape the negative-overlap extension draws. The probe
+ * spans the continuation length, not a fixed few mm: flattened chords on a
+ * large ring run well past 5 mm, and a shorter probe sits inside one straight
+ * chord, reads zero, and degrades to the straight tangent this replaces. The
+ * departure tangent is rotated back by half the end chord's turn, or the
+ * continuation leaves skewed and drifts off the curve. Empty when @p poly is
+ * degenerate or @p lengthMm is nothing.
+ */
+inline std::vector<glm::vec2> strokeContinuation(const std::vector<glm::vec2>& poly, bool atStart,
+												 float lengthMm) {
+	std::vector<glm::vec2> out;
+	if (poly.size() < 2 || lengthMm < 1e-4f) {
+		return out;
+	}
+	const float look = std::max(5.f, lengthMm);
+	const auto rot = [](glm::vec2 v, float ang) {
+		const float c = std::cos(ang);
+		const float s = std::sin(ang);
+		return glm::vec2{v.x * c - v.y * s, v.x * s + v.y * c};
+	};
+	const auto halfTurn = [](float k, float chordLen) {
+		return std::clamp(0.5f * k * chordLen, -0.5f, 0.5f);
+	};
+	if (atStart) {
+		// The run BEFORE the start is the reversed stroke continued past ITS end.
+		const std::vector<glm::vec2> rev(poly.rbegin(), poly.rend());
+		const PolylineCurvatureTrend t = polylineCurvatureTrendAtEnd(rev, look);
+		const glm::vec2 d =
+			rot(polylineTangentAtEnd(rev), halfTurn(t.k, glm::length(poly[1] - poly[0])));
+		out.push_back(poly.front());
+		appendArcExtension(out, poly.front(), d, t.k, lengthMm, t.rate);
+	} else {
+		const PolylineCurvatureTrend t = polylineCurvatureTrendAtEnd(poly, look);
+		const glm::vec2 d = rot(polylineTangentAtEnd(poly),
+								halfTurn(t.k, glm::length(poly.back() - poly[poly.size() - 2])));
+		out.push_back(poly.back());
+		appendArcExtension(out, poly.back(), d, t.k, lengthMm, t.rate);
+	}
+	return out;
+}
+
+/**
  * @brief Extend an open stroke past both ends when Lead Overlap is negative.
  * @details The extra run is real polyline, drawn at tool-down, so the lead
  * curves attach at the new ends with effective (positive) overlap 0. Each
@@ -819,36 +864,13 @@ inline bool extendOpenStrokeForLeads(std::vector<glm::vec2>& poly, const ecs::CT
 	if (extra < 1e-4f) {
 		return false;
 	}
-	// Probe curvature over the extension length, not a fixed few mm. These
-	// polylines are flattened chords - on a large ring the chords run well past
-	// 5 mm, so a short probe sits inside one straight chord, reads zero, and
-	// the extension degrades to the straight tangent it is meant to replace.
-	const float look = std::max(5.f, extra);
-	// An end chord points half its own turn away from the true curve tangent
-	// at the endpoint. Rotate that half-turn back, or the extension leaves
-	// skewed and drifts off the curve by extra * halfTurn.
-	const auto rot = [](glm::vec2 v, float ang) {
-		const float c = std::cos(ang);
-		const float s = std::sin(ang);
-		return glm::vec2{v.x * c - v.y * s, v.x * s + v.y * c};
-	};
-	const auto halfTurn = [](float k, float chordLen) {
-		return std::clamp(0.5f * k * chordLen, -0.5f, 0.5f);
-	};
-	const PolylineCurvatureTrend tOut = polylineCurvatureTrendAtEnd(poly, look);
-	const glm::vec2 dOut = rot(polylineTangentAtEnd(poly),
-							   halfTurn(tOut.k, glm::length(poly.back() - poly[poly.size() - 2])));
-	// The run BEFORE our start is the reversed stroke continued past ITS end,
-	// so the start side reuses the same probe on the reversed polyline.
-	const std::vector<glm::vec2> rev(poly.rbegin(), poly.rend());
-	const PolylineCurvatureTrend tIn = polylineCurvatureTrendAtEnd(rev, look);
-	const glm::vec2 dPre =
-		rot(polylineTangentAtEnd(rev), halfTurn(tIn.k, glm::length(poly[1] - poly[0])));
-	std::vector<glm::vec2> pre;
-	appendArcExtension(pre, poly.front(), dPre, tIn.k, extra, tIn.rate);
+	std::vector<glm::vec2> pre = strokeContinuation(poly, true, extra);
+	std::vector<glm::vec2> post = strokeContinuation(poly, false, extra);
+	pre.erase(pre.begin()); // both start with the endpoint itself
+	post.erase(post.begin());
 	std::reverse(pre.begin(), pre.end());
 	poly.insert(poly.begin(), pre.begin(), pre.end());
-	appendArcExtension(poly, poly.back(), dOut, tOut.k, extra, tOut.rate);
+	poly.insert(poly.end(), post.begin(), post.end());
 	return true;
 }
 
@@ -1177,7 +1199,8 @@ struct LeadPreview3D {
  * @details Mirror of the emitter's lead-in, so the preview shows the same motion.
  * Touchdown is the LAST point.
  * @param strokePath Optional stroke polyline so the overlap stretch follows the
- * real curve instead of a straight chord.
+ * real curve and the airborne stretch follows the stroke's continuation
+ * (@ref rigkit::plot::strokeContinuation) instead of a straight tangent.
  * @param leadScale Hop compensation from @ref rigkit::plot::leadHopShrink,
  * applied to the set
  * lead length. Everything downstream reads the scaled length, so the curve, the
@@ -1208,7 +1231,18 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
 	const float pre = L - o;
 	const bool usePath = strokePath && strokePath->size() >= 2 && o > 1e-4f;
 	const glm::vec2 touch = usePath ? pointAtArcLength(*strokePath, o) : start + d * o;
-	const glm::vec2 entry = start - d * pre;
+	// The airborne approach follows the stroke's own continuation past the
+	// start (same clothoid the negative-overlap extension draws), so the whole
+	// lead stays on the shape instead of leaving on a straight tangent.
+	std::vector<glm::vec2> approach;
+	if (strokePath && strokePath->size() >= 2 && pre > 1e-4f &&
+		glm::length(start - strokePath->front()) < 1e-3f) {
+		approach = strokeContinuation(*strokePath, true, pre);
+	}
+	const auto outward = [&](float dist) {
+		return approach.size() >= 2 ? pointAtArcLength(approach, dist) : start - d * dist;
+	};
+	const glm::vec2 entry = outward(pre);
 
 	LeadPreview3D out;
 	out.points.reserve(static_cast<size_t>(maxSteps) * 2 + 6);
@@ -1230,11 +1264,33 @@ inline LeadPreview3D previewLeadInPath3D(const ecs::CToolSettings& tool, glm::ve
 	const float h = hoverZ - downZ;
 	const float span = hoverZ - landZ;
 	if (pre > 1e-4f) {
+		// Union of the Z-curve subdivision and the continuation's own vertices,
+		// outward distance descending (entry in to the start).
 		const auto xs = sampleLeadX(L, h, p, L, o, tol, maxSteps);
+		std::vector<float> dists;
+		dists.reserve(xs.size() + approach.size());
 		for (size_t i = 1; i < xs.size(); ++i) {
-			const float xrem = xs[i];
-			const glm::vec2 pxy = start - d * (xrem - o);
-			out.points.emplace_back(pxy.x, pxy.y, landZ + span * leadCurve01(xrem / L, p));
+			dists.push_back(xs[i] - o);
+		}
+		if (approach.size() >= 2) {
+			float acc = 0.f;
+			for (size_t i = 1; i + 1 < approach.size(); ++i) {
+				acc += glm::length(approach[i] - approach[i - 1]);
+				if (acc >= pre - 1e-4f) {
+					break;
+				}
+				dists.push_back(acc);
+			}
+			std::sort(dists.begin(), dists.end(), [](float a, float b) { return a > b; });
+		}
+		float prevD = pre + 1.f;
+		for (const float dist : dists) {
+			if (prevD - dist < 1e-4f) {
+				continue;
+			}
+			prevD = dist;
+			const glm::vec2 pxy = outward(dist);
+			out.points.emplace_back(pxy.x, pxy.y, landZ + span * leadCurve01((dist + o) / L, p));
 		}
 	}
 	if (o > 1e-4f) {
@@ -1317,7 +1373,17 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 	const bool usePath = strokePath && strokePath->size() >= 2 && e > 1e-4f;
 	const glm::vec2 climbStart =
 		usePath ? pointAtArcLength(*strokePath, std::max(0.f, pathLen - e)) : end - d * e;
-	const glm::vec2 lift = end + d * post;
+	// Airborne release follows the stroke's continuation past the end - see
+	// previewLeadInPath3D.
+	std::vector<glm::vec2> release;
+	if (strokePath && strokePath->size() >= 2 && post > 1e-4f &&
+		glm::length(end - strokePath->back()) < 1e-3f) {
+		release = strokeContinuation(*strokePath, false, post);
+	}
+	const auto outward = [&](float dist) {
+		return release.size() >= 2 ? pointAtArcLength(release, dist) : end + d * dist;
+	};
+	const glm::vec2 lift = outward(post);
 
 	LeadPreview3D out;
 	out.points.reserve(static_cast<size_t>(maxSteps) * 2 + 4);
@@ -1363,11 +1429,33 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 		}
 	}
 	if (post > 1e-4f) {
+		// Union of the Z-curve subdivision and the continuation's own vertices,
+		// outward distance ascending (end out to the lift).
 		const auto ss = sampleLeadS(L, h, p, e, L, tol, maxSteps);
+		std::vector<float> dists;
+		dists.reserve(ss.size() + release.size());
 		for (size_t i = 1; i < ss.size(); ++i) {
-			const float s = ss[i];
-			const glm::vec2 pxy = end + d * (s - e);
-			out.points.emplace_back(pxy.x, pxy.y, startZ + span * leadCurve01(s / L, p));
+			dists.push_back(ss[i] - e);
+		}
+		if (release.size() >= 2) {
+			float acc = 0.f;
+			for (size_t i = 1; i + 1 < release.size(); ++i) {
+				acc += glm::length(release[i] - release[i - 1]);
+				if (acc >= post - 1e-4f) {
+					break;
+				}
+				dists.push_back(acc);
+			}
+			std::sort(dists.begin(), dists.end());
+		}
+		float prevD = 0.f;
+		for (const float dist : dists) {
+			if (dist - prevD < 1e-4f) {
+				continue;
+			}
+			prevD = dist;
+			const glm::vec2 pxy = outward(dist);
+			out.points.emplace_back(pxy.x, pxy.y, startZ + span * leadCurve01((dist + e) / L, p));
 		}
 	}
 	out.curveLast = out.points.size() - 1;
@@ -1375,7 +1463,11 @@ inline LeadPreview3D previewLeadOutPath3D(const ecs::CToolSettings& tool, glm::v
 		out.points.emplace_back(lift.x, lift.y, safeZ);
 		return out;
 	}
-	for (const auto& pt : climbFromHoverPoints(tool, lift, hoverZ, safeZ, *nextEntry, d, tol)) {
+	// A curved release leaves along the continuation's tangent at the lift.
+	const glm::vec2 dLeave =
+		release.size() >= 2 ? unitOrFallback(release.back() - release[release.size() - 2]) : d;
+	for (const auto& pt :
+		 climbFromHoverPoints(tool, lift, hoverZ, safeZ, *nextEntry, dLeave, tol)) {
 		out.points.push_back(pt);
 	}
 	return out;
