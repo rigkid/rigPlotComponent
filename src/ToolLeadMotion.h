@@ -768,15 +768,35 @@ inline bool extendOpenStrokeForLeads(std::vector<glm::vec2>& poly, const ecs::CT
 	if (extra < 1e-4f) {
 		return false;
 	}
-	const glm::vec2 dIn = polylineTangentAtStart(poly);
-	const glm::vec2 dOut = polylineTangentAtEnd(poly);
+	// Probe curvature over the extension length, not a fixed few mm. These
+	// polylines are flattened chords - on a large ring the chords run well past
+	// 5 mm, so a short probe sits inside one straight chord, reads zero, and
+	// the extension degrades to the straight tangent it is meant to replace.
+	const float look = std::max(5.f, extra);
+	const float kIn = polylineCurvatureAtStart(poly, look);
+	const float kOut = polylineCurvatureAtEnd(poly, look);
+	// An end chord points half its own turn away from the true curve tangent
+	// at the endpoint. Rotate that half-turn back, or the extension leaves
+	// skewed and drifts off the curve by extra * halfTurn.
+	const auto rot = [](glm::vec2 v, float ang) {
+		const float c = std::cos(ang);
+		const float s = std::sin(ang);
+		return glm::vec2{v.x * c - v.y * s, v.x * s + v.y * c};
+	};
+	const auto halfTurn = [](float k, float chordLen) {
+		return std::clamp(0.5f * k * chordLen, -0.5f, 0.5f);
+	};
+	const glm::vec2 dIn =
+		rot(polylineTangentAtStart(poly), -halfTurn(kIn, glm::length(poly[1] - poly[0])));
+	const glm::vec2 dOut = rot(polylineTangentAtEnd(poly),
+							   halfTurn(kOut, glm::length(poly.back() - poly[poly.size() - 2])));
 	// Backward off the start = the same circle swept with time reversed, which
 	// is the forward sweep from the start with direction and turn both negated.
 	std::vector<glm::vec2> pre;
-	appendArcExtension(pre, poly.front(), -dIn, -polylineCurvatureAtStart(poly), extra);
+	appendArcExtension(pre, poly.front(), -dIn, -kIn, extra);
 	std::reverse(pre.begin(), pre.end());
 	poly.insert(poly.begin(), pre.begin(), pre.end());
-	appendArcExtension(poly, poly.back(), dOut, polylineCurvatureAtEnd(poly), extra);
+	appendArcExtension(poly, poly.back(), dOut, kOut, extra);
 	return true;
 }
 

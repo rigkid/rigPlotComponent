@@ -282,20 +282,47 @@ int main() {
 	const float atQuarter = amp * std::abs(std::sin(6.28318530718f * (period * 0.25f) / period));
 	const bool waveOk = nearEq(atQuarter, amp, 1e-3f);
 
+	// Negative overlap on a COARSELY flattened arc must still curve. Chords on
+	// a big ring run past any fixed few-mm probe; if the curvature read fell
+	// inside one chord the extension would leave on the straight tangent.
+	std::vector<glm::vec2> ringArc;
+	const float ringR = 100.f;
+	for (int i = 0; i <= 12; ++i) { // half circle, ~26 mm chords
+		const float a = 3.14159265f * static_cast<float>(i) / 12.f;
+		ringArc.push_back({ringR * std::cos(a), ringR * std::sin(a)});
+	}
+	rigkit::ecs::CToolSettings extT;
+	extT.smoothLeads = true;
+	extT.leadInMm = 20.f;
+	extT.leadOutMm = 20.f;
+	extT.leadOverlapMm = -38.4f;
+	auto extended = ringArc;
+	const bool extGrew =
+		rigkit::plot::extendStrokeForLeads(extended, extT) && extended.size() > ringArc.size();
+	// A straight tangent lands ~7 mm off the ring at 38 mm out; the arc
+	// extension stays near radius. Allow chord sag from the coarse probe.
+	bool extOnRing = extGrew;
+	if (extGrew) {
+		const float rFront = glm::length(extended.front());
+		const float rBack = glm::length(extended.back());
+		extOnRing = std::abs(rFront - ringR) < 3.f && std::abs(rBack - ringR) < 3.f;
+	}
+
 	std::printf("paths_smoke samples=%zu off=[%.2f,%.2f] leads=[%.2f,%.2f] overlap=[%.2f,%.2f] "
 				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d depthok=%d "
 				"filletok=%d shrinks=%d hopcomp=%d settles=%d rounds=%d radius=%d curves=%d "
-				"anchors=%d split=%d dash=%d wave=%d\n",
+				"anchors=%d split=%d dash=%d wave=%d extring=%d\n",
 				poly.size(), art.minX, art.maxX, leads.minX, leads.maxX, overlapped.minX,
 				overlapped.maxX, offMatchesArt ? 1 : 0, grewBothEnds ? 1 : 0, sameY ? 1 : 0,
 				overlapShrinks ? 1 : 0, zOk ? 1 : 0, zWarn ? 1 : 0, widthOk ? 1 : 0,
 				depthParallel ? 1 : 0, filletOk ? 1 : 0, filletShrinks ? 1 : 0, hopCompOk ? 1 : 0,
 				settles ? 1 : 0, liftRounds ? 1 : 0, liftRadius ? 1 : 0, curvesSplit ? 1 : 0,
-				anchorsOk ? 1 : 0, splitOk ? 1 : 0, dashOk ? 1 : 0, waveOk ? 1 : 0);
+				anchorsOk ? 1 : 0, splitOk ? 1 : 0, dashOk ? 1 : 0, waveOk ? 1 : 0,
+				extOnRing ? 1 : 0);
 
 	const bool ok = poly.size() >= 3 && offMatchesArt && grewBothEnds && sameY && overlapShrinks &&
 					zOk && zWarn && widthOk && depthParallel && filletOk && filletShrinks &&
 					hopCompOk && settles && liftRounds && liftRadius && curvesSplit && anchorsOk &&
-					splitOk && dashOk && waveOk;
+					splitOk && dashOk && waveOk && extOnRing;
 	return ok ? 0 : 1;
 }
