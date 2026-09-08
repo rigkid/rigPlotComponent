@@ -312,6 +312,7 @@ ordered_json fillStyleToJson(const ecs::FillStyle& s) {
 	j["offsetOutsideMm"] = s.offsetOutsideMm;
 	j["offsetInsideMm"] = s.offsetInsideMm;
 	j["keepOutline"] = s.keepOutline;
+	j["cleanOutline"] = s.cleanOutline;
 	j["seam"] = s.seam == ecs::FillSeam::Offset	  ? "offset"
 				: s.seam == ecs::FillSeam::Random ? "random"
 												  : "source";
@@ -336,6 +337,7 @@ ecs::FillStyle fillStyleFromJson(const ordered_json& j) {
 	s.offsetOutsideMm = j.value("offsetOutsideMm", s.offsetOutsideMm);
 	s.offsetInsideMm = j.value("offsetInsideMm", s.offsetInsideMm);
 	s.keepOutline = j.value("keepOutline", s.keepOutline);
+	s.cleanOutline = j.value("cleanOutline", s.cleanOutline);
 	if (j.contains("seam") && j["seam"].is_string()) {
 		const auto seam = j["seam"].get<std::string>();
 		s.seam = seam == "offset"	? ecs::FillSeam::Offset

@@ -43,7 +43,10 @@ inline constexpr int kFillSeamCount = 3;
  * `offsetInsideMm` shift the fill from those boundaries before scan / inset
  * (negative = inset, positive = outset) so the mark can sit inside a brush
  * width. `keepOutline` is emit-only: the bed still draws the source path so
- * it stays selectable. `seam` / `seamOffsetMm` are Inset-only. Source and
+ * it stays selectable. `cleanOutline` (needs `keepOutline`) emits one extra
+ * outline pass after the whole fill, flat at Tool Down Z, tagged so interval
+ * paint pickups skip it - a final smoothing stroke on whatever paint is left.
+ * `seam` / `seamOffsetMm` are Inset-only. Source and
  * Random pick one outline point for every ring. Offset walks
  * `seamOffsetMm` further along the source on each successive ring so hops
  * form a pattern (S Fill and Hatch ignore them).
@@ -59,6 +62,7 @@ struct FillStyle {
 	float offsetOutsideMm = 0.f;
 	float offsetInsideMm = 0.f;
 	bool keepOutline = true;
+	bool cleanOutline = false;
 	FillSeam seam = FillSeam::Source;
 	float seamOffsetMm = 0.f;
 
@@ -73,8 +77,9 @@ struct FillStyle {
 				{7, "Offset Outside (mm)", EPT_FLOAT, &offsetOutsideMm},
 				{8, "Offset Inside (mm)", EPT_FLOAT, &offsetInsideMm},
 				{9, "Keep Outline", EPT_BOOL, &keepOutline},
-				{10, "Seam", EPT_ENUM, &seam, kFillSeamNames, kFillSeamCount},
-				{11, "Seam Offset (mm)", EPT_FLOAT, &seamOffsetMm}};
+				{10, "Clean Outline", EPT_BOOL, &cleanOutline},
+				{11, "Seam", EPT_ENUM, &seam, kFillSeamNames, kFillSeamCount},
+				{12, "Seam Offset (mm)", EPT_FLOAT, &seamOffsetMm}};
 	}
 };
 

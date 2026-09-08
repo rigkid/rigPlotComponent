@@ -36,6 +36,11 @@ struct CPaths {
 	std::vector<std::vector<float>> pathZOffsets;
 	/// 1 = pen-up travel only (injections / reposition); empty = all draw strokes.
 	std::vector<uint8_t> pathTravel;
+	/// 1 = drawn with whatever paint the brush still carries (fill Clean
+	/// Outline pass). Interval pickups ignore it: length never accrues, the
+	/// stroke is never split, and no pickup fires between the previous stroke
+	/// and it. Emit-time only - never persisted.
+	std::vector<uint8_t> pathNoPickup;
 	/// 1 = follow authored XYZ (snippet G-code preview). No Smooth Leads / hop
 	/// fillets - export dumps that body verbatim, so preview must not invent
 	/// approach curves around it.
@@ -63,6 +68,9 @@ struct CPaths {
 	}
 	bool isLiteral(size_t i) const {
 		return i < pathLiteral.size() && pathLiteral[i] != 0;
+	}
+	bool isNoPickup(size_t i) const {
+		return i < pathNoPickup.size() && pathNoPickup[i] != 0;
 	}
 	bool hasPath3d(size_t i) const {
 		return i < path3d.size() && path3d[i].commands.size() >= 2;
@@ -133,6 +141,7 @@ struct CPaths {
 		pathFillStyle.clear();
 		pathZOffsets.clear();
 		pathTravel.clear();
+		pathNoPickup.clear();
 		pathLiteral.clear();
 		path3d.clear();
 		pathFilletOutMm.clear();
