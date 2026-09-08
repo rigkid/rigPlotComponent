@@ -7,8 +7,8 @@
  * read this component.
  */
 
-#include <cstdint>
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <string>
 #include <vector>
 #include "ecs/PropertyReflection.h"
@@ -38,17 +38,19 @@ struct CPlotLayer {
 	bool invertMask = false;
 	/** @brief Last catalog stem copied onto this layer; empty = document tool. */
 	std::string toolPreset;
+	/** @brief Generator that owns this layer (`grid` / `border` / `cropmarks`); empty = user. */
+	std::string generator;
 
 	std::vector<sProp> GetProperties() {
-		return {{0, "Name", EPT_STRING, &name},
-				{1, "Index", EPT_INT, &index},
-				{2, "Visible", EPT_BOOL, &visible},
-				{3, "Locked", EPT_BOOL, &locked},
-				{4, "Color", EPT_COLOR, &color},
-				{5, "Mask Source", EPT_ENUM, &maskSource, kPlotMaskSourceNames,
-				 kPlotMaskSourceCount},
-				{6, "Mask Path", EPT_INT, &maskPathIndex},
-				{7, "Invert Mask", EPT_BOOL, &invertMask}};
+		return {
+			{0, "Name", EPT_STRING, &name},
+			{1, "Index", EPT_INT, &index},
+			{2, "Visible", EPT_BOOL, &visible},
+			{3, "Locked", EPT_BOOL, &locked},
+			{4, "Color", EPT_COLOR, &color},
+			{5, "Mask Source", EPT_ENUM, &maskSource, kPlotMaskSourceNames, kPlotMaskSourceCount},
+			{6, "Mask Path", EPT_INT, &maskPathIndex},
+			{7, "Invert Mask", EPT_BOOL, &invertMask}};
 	}
 };
 

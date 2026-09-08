@@ -510,6 +510,7 @@ bool serializePlotLayer(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["maskPathIndex"] = l.maskPathIndex;
 	j["invertMask"] = l.invertMask;
 	j["toolPreset"] = l.toolPreset;
+	j["generator"] = l.generator;
 	return true;
 }
 
@@ -526,6 +527,7 @@ bool deserializePlotLayer(entt::registry& reg, entt::entity e, const ordered_jso
 	l.maskPathIndex = j.value("maskPathIndex", l.maskPathIndex);
 	l.invertMask = j.value("invertMask", l.invertMask);
 	l.toolPreset = j.value("toolPreset", l.toolPreset);
+	l.generator = j.value("generator", l.generator);
 	reg.emplace_or_replace<ecs::CPlotLayer>(e, l);
 	return true;
 }
