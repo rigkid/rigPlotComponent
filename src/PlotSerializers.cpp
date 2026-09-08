@@ -313,10 +313,20 @@ ordered_json fillStyleToJson(const ecs::FillStyle& s) {
 	j["offsetInsideMm"] = s.offsetInsideMm;
 	j["keepOutline"] = s.keepOutline;
 	j["cleanOutline"] = s.cleanOutline;
+	j["clipToOutline"] = s.clipToOutline;
 	j["seam"] = s.seam == ecs::FillSeam::Offset	  ? "offset"
 				: s.seam == ecs::FillSeam::Random ? "random"
 												  : "source";
 	j["seamOffsetMm"] = s.seamOffsetMm;
+	if (!s.steps.empty()) {
+		ordered_json steps = ordered_json::array();
+		for (const auto& step : s.steps) {
+			steps.push_back({{"processorId", step.processorId},
+							 {"enabled", step.enabled},
+							 {"optionsJson", step.optionsJson}});
+		}
+		j["steps"] = std::move(steps);
+	}
 	return j;
 }
 
@@ -338,6 +348,7 @@ ecs::FillStyle fillStyleFromJson(const ordered_json& j) {
 	s.offsetInsideMm = j.value("offsetInsideMm", s.offsetInsideMm);
 	s.keepOutline = j.value("keepOutline", s.keepOutline);
 	s.cleanOutline = j.value("cleanOutline", s.cleanOutline);
+	s.clipToOutline = j.value("clipToOutline", s.clipToOutline);
 	if (j.contains("seam") && j["seam"].is_string()) {
 		const auto seam = j["seam"].get<std::string>();
 		s.seam = seam == "offset"	? ecs::FillSeam::Offset
@@ -345,6 +356,15 @@ ecs::FillStyle fillStyleFromJson(const ordered_json& j) {
 									: ecs::FillSeam::Source;
 	}
 	s.seamOffsetMm = j.value("seamOffsetMm", s.seamOffsetMm);
+	if (j.contains("steps") && j["steps"].is_array()) {
+		for (const auto& stepJ : j["steps"]) {
+			ecs::CPipelineStep step;
+			step.processorId = stepJ.value("processorId", step.processorId);
+			step.enabled = stepJ.value("enabled", step.enabled);
+			step.optionsJson = stepJ.value("optionsJson", step.optionsJson);
+			s.steps.push_back(std::move(step));
+		}
+	}
 	return s;
 }
 
@@ -1711,7 +1731,7 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 	// Pull EnttMingwForce.cpp into the link (static libs drop unreferenced TUs).
 	forcePlotEnttViewSymbols();
 
-	// Page trim is `CPage` / `rig.layout.page` (shared with RigLayout).
+	// Page trim is `CPage` / `rig.layout.page` (shared with Relay).
 	// Everything else here is `x.rigkit.*`.
 	addSerializer<ecs::CPaths>(registry, "Paths", "x.rigkit.paths", serializePaths,
 							   deserializePaths);
