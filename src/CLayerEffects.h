@@ -8,7 +8,7 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief One per-layer path effect (`z_wave`, `dash`, `stroke_lift`, `filter`).
+ * @brief One per-layer path effect (`z_wave`, `wave`, `dash`, `tick`, `stroke_lift`, `filter`).
  * @details `optionsJson` is a small JSON object read by rigPlotProcessors;
  * missing keys fall back to that effect's catalog defaults, so a partial object
  * is valid. When `zoneId` is set, only paths whose bounds intersect that

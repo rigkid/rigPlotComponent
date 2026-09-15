@@ -18,7 +18,7 @@ namespace ecs {
 
 /**
  * @brief Mask input for an FBO composite pass.
- * @details PathIndex matches CPlotLayer / SoftMaskOps. PaintedFbo and SubtreeAlpha
+ * @details PathIndex is into this layer's CPaths. PaintedFbo and SubtreeAlpha
  * are reserved for later GPU mask sources.
  */
 enum class CompositeMaskSource : int { None = 0, PathIndex = 1, PaintedFbo = 2, SubtreeAlpha = 3 };
@@ -28,7 +28,7 @@ inline constexpr const char* kCompositeMaskSourceNames[] = {"None", "Path Index"
 inline constexpr int kCompositeMaskSourceCount = 4;
 
 /**
- * @brief `rig.render.blend` modes. Integer values are shader uniforms - do not reorder.
+ * @brief `rig.render.blend` modes. Integers match `CRenderBlend` - do not reorder.
  */
 enum class BlendMode : int {
 	Normal = 0,
@@ -37,35 +37,35 @@ enum class BlendMode : int {
 	Overlay,
 	Darken,
 	Lighten,
-	ColorDodge,
-	ColorBurn,
-	HardLight,
-	SoftLight,
+	Add,
+	Subtract,
 	Difference,
 	Exclusion,
+	HardLight,
+	SoftLight,
+	ColorDodge,
+	ColorBurn,
 	Hue,
 	Saturation,
 	Color,
 	Luminosity,
-	Add,
-	Subtract,
 	Disabled
 };
 
-/// Wire names - same order as BlendMode / `rig.render.blend.blendMode`.
+/// Wire names - same order as BlendMode / CRenderBlend / `rig.render.blend`.
 inline constexpr const char* kBlendModeNames[] = {
-	"normal",		"multiply",		"screen",	   "overlay",	 "darken",
-	"lighten",		"color-dodge",	"color-burn",  "hard-light", "soft-light",
-	"difference",	"exclusion",	"hue",		   "saturation", "color",
-	"luminosity",	"add",			"subtract",	   "disabled"};
+	"normal",	  "multiply",	"screen",	   "overlay",	  "darken",		"lighten",
+	"add",		  "subtract",	"difference",  "exclusion",	  "hard-light", "soft-light",
+	"color-dodge", "color-burn", "hue",		   "saturation",  "color",		"luminosity",
+	"disabled"};
 
 /// GLSL `#define` identifiers - same order as kBlendModeNames.
 inline constexpr const char* kBlendModeGlslNames[] = {
-	"BLEND_NORMAL",		 "BLEND_MULTIPLY",	   "BLEND_SCREEN",		"BLEND_OVERLAY",
-	"BLEND_DARKEN",		 "BLEND_LIGHTEN",	   "BLEND_COLOR_DODGE", "BLEND_COLOR_BURN",
-	"BLEND_HARD_LIGHT",	 "BLEND_SOFT_LIGHT",   "BLEND_DIFFERENCE",	"BLEND_EXCLUSION",
-	"BLEND_HUE",		 "BLEND_SATURATION",   "BLEND_COLOR",		"BLEND_LUMINOSITY",
-	"BLEND_ADD",		 "BLEND_SUBTRACT",	   "BLEND_DISABLED"};
+	"BLEND_NORMAL",		"BLEND_MULTIPLY",	  "BLEND_SCREEN",	  "BLEND_OVERLAY",
+	"BLEND_DARKEN",		"BLEND_LIGHTEN",	  "BLEND_ADD",		  "BLEND_SUBTRACT",
+	"BLEND_DIFFERENCE", "BLEND_EXCLUSION",	  "BLEND_HARD_LIGHT",  "BLEND_SOFT_LIGHT",
+	"BLEND_COLOR_DODGE","BLEND_COLOR_BURN",	  "BLEND_HUE",		  "BLEND_SATURATION",
+	"BLEND_COLOR",		"BLEND_LUMINOSITY",	  "BLEND_DISABLED"};
 
 inline constexpr int kBlendModeCount =
 	static_cast<int>(sizeof(kBlendModeNames) / sizeof(kBlendModeNames[0]));
@@ -76,8 +76,8 @@ static_assert(kBlendModeCount ==
 
 /**
  * @brief Optional FBO composite pass on a plot layer entity.
- * @details Soft/CPU masks keep living on CPlotLayer. This component opts the layer
- * into bake+blit (blend + optional path mask). GPU handles stay in rigCompositor.
+ * @details Owns mask + blend for the layer (a mask-only layer is still a pass).
+ * GPU handles stay in rigCompositor.
  */
 struct CCompositePass {
 	int maskSource = static_cast<int>(CompositeMaskSource::None);

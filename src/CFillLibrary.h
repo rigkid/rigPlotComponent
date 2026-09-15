@@ -6,9 +6,11 @@
  */
 
 #include <cstdint>
+#include <glm/glm.hpp>
 #include <string>
 #include <vector>
 
+#include "CPlotPipeline.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
@@ -18,11 +20,12 @@ namespace ecs {
 enum class FillType : int {
 	SFill = 0, ///< Connected serpentine (alternate-direction scanlines)
 	Hatch = 1, ///< Separate parallel lines
-	Inset = 2  ///< Concentric rings offset inward by the interval
+	Inset = 2, ///< Concentric rings offset inward by the interval
+	Flow = 3   ///< Streamlines along swiped direction guides
 };
 
-inline constexpr const char* kFillTypeNames[] = {"S Fill", "Hatch", "Inset"};
-inline constexpr int kFillTypeCount = 3;
+inline constexpr const char* kFillTypeNames[] = {"S Fill", "Hatch", "Inset", "Flow"};
+inline constexpr int kFillTypeCount = 4;
 
 /** @brief Where Inset rings start so travel hops stack or walk a pattern. */
 enum class FillSeam : int {
@@ -49,10 +52,22 @@ inline constexpr int kFillSeamCount = 3;
  * `seam` / `seamOffsetMm` are Inset-only. Source and
  * Random pick one outline point for every ring. Offset walks
  * `seamOffsetMm` further along the source on each successive ring so hops
- * form a pattern (S Fill and Hatch ignore them).
+ * form a pattern (S Fill and Hatch ignore them). Flow traces evenly spaced
+ * streamlines along `flowGuides` (swipe direction = travel). `flowFalloff`
+ * is the IDW power (higher hugs a guide tighter). `flowMaxLenMm` 0 keeps
+ * streamlines whole; >0 splits them into brush-length strokes. `flowStepMm`
+ * is the integration step. `angleDeg` is the fallback direction where no
+ * guide is near. `steps` is an optional per-style prepare pipeline (dash,
+ * tick, ...) run on the generated fill strokes before they join the document
+ * pipeline. `clipToOutline` cuts those strokes at the source shape so long
+ * Tick marks can stay inside a tight edge. `clipOffsetOutsideMm` /
+ * `clipOffsetInsideMm` shift that clip boundary (same sign as the generate
+ * offsets: negative insets, positive expands). `presetName` is the last
+ * loaded or saved fill-preset stem (empty when the style is untitled).
  */
 struct FillStyle {
 	std::string name = "S Fill";
+	std::string presetName;
 	FillType type = FillType::SFill;
 	float angleDeg = 0.f;
 	float intervalMm = 2.f;
@@ -63,8 +78,16 @@ struct FillStyle {
 	float offsetInsideMm = 0.f;
 	bool keepOutline = true;
 	bool cleanOutline = false;
+	bool clipToOutline = false;
+	float clipOffsetOutsideMm = 0.f;
+	float clipOffsetInsideMm = 0.f;
 	FillSeam seam = FillSeam::Source;
 	float seamOffsetMm = 0.f;
+	std::vector<std::vector<glm::vec2>> flowGuides;
+	float flowFalloff = 2.f;
+	float flowMaxLenMm = 0.f;
+	float flowStepMm = 1.f;
+	std::vector<CPipelineStep> steps;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Name", EPT_STRING, &name},
@@ -78,8 +101,15 @@ struct FillStyle {
 				{8, "Offset Inside (mm)", EPT_FLOAT, &offsetInsideMm},
 				{9, "Keep Outline", EPT_BOOL, &keepOutline},
 				{10, "Clean Outline", EPT_BOOL, &cleanOutline},
-				{11, "Seam", EPT_ENUM, &seam, kFillSeamNames, kFillSeamCount},
-				{12, "Seam Offset (mm)", EPT_FLOAT, &seamOffsetMm}};
+				{11, "Clip to Outline", EPT_BOOL, &clipToOutline},
+				{12, "Clip Offset Outside (mm)", EPT_FLOAT, &clipOffsetOutsideMm},
+				{13, "Clip Offset Inside (mm)", EPT_FLOAT, &clipOffsetInsideMm},
+				{14, "Seam", EPT_ENUM, &seam, kFillSeamNames, kFillSeamCount},
+				{15, "Seam Offset (mm)", EPT_FLOAT, &seamOffsetMm},
+				{16, "Flow Falloff", EPT_FLOAT, &flowFalloff},
+				{17, "Flow Max Length (mm)", EPT_FLOAT, &flowMaxLenMm},
+				{18, "Flow Step (mm)", EPT_FLOAT, &flowStepMm},
+				{19, "Preset", EPT_STRING, &presetName}};
 	}
 };
 

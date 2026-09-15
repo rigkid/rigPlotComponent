@@ -13,8 +13,9 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Layer stroke bag.
- * @details Parallel arrays align with `paths`. Empty `pathColors` means use layer colour.
+ * @brief Layer stroke bag (one path is a bag of one).
+ * @details Paint hangs on the bag: empty `pathColors` means use layer colour;
+ * per-path slots override. Parallel arrays align with `paths`.
  * Paint indices: `kPaintSolid` (−1) or index into the doc `CPaintLibrary`.
  */
 struct CPaths {
@@ -45,6 +46,9 @@ struct CPaths {
 	/// fillets - export dumps that body verbatim, so preview must not invent
 	/// approach curves around it.
 	std::vector<uint8_t> pathLiteral;
+	/// 1 = painting direction is meaningful (touch-up lead-in strokes). Order,
+	/// merge, and back-to-back must not reverse it.
+	std::vector<uint8_t> pathNoFlip;
 	/// True 3-space commands for a path. Empty inner / missing slot = planar
 	/// `paths[i]` (artwork). Snippet preview writes here so G1 XY and G1 Z stay
 	/// separate segments; Z is absolute machine mm, not a toolDownZ offset.
@@ -71,6 +75,9 @@ struct CPaths {
 	}
 	bool isNoPickup(size_t i) const {
 		return i < pathNoPickup.size() && pathNoPickup[i] != 0;
+	}
+	bool isNoFlip(size_t i) const {
+		return i < pathNoFlip.size() && pathNoFlip[i] != 0;
 	}
 	bool hasPath3d(size_t i) const {
 		return i < path3d.size() && path3d[i].commands.size() >= 2;
@@ -143,6 +150,7 @@ struct CPaths {
 		pathTravel.clear();
 		pathNoPickup.clear();
 		pathLiteral.clear();
+		pathNoFlip.clear();
 		path3d.clear();
 		pathFilletOutMm.clear();
 		pathFilletInMm.clear();

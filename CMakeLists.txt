@@ -31,6 +31,8 @@ add_library(${PACK_NAME} STATIC
 	src/PathGpuCache.cpp
 	src/CPathGpuCache.h
 	src/PathFlatten.cpp
+	src/PathFitOps.cpp
+	src/PathFitOps.h
 	src/PathImportMode.cpp
 	src/PathArcs.cpp
 	src/PathArcs.h
@@ -43,10 +45,15 @@ add_library(${PACK_NAME} STATIC
 	src/Workzone.h
 	src/DocPlacement.cpp
 	src/DocPlacement.h
+	src/CBrush.h
 	src/ToolSettingsIo.cpp
 	src/ToolSettingsIo.h
 	src/ToolPresets.cpp
 	src/ToolPresets.h
+	src/FillStyleIo.cpp
+	src/FillStyleIo.h
+	src/FillPresets.cpp
+	src/FillPresets.h
 	src/PlotterPresets.cpp
 	src/PlotterPresets.h
 	src/PlotSerializers.cpp

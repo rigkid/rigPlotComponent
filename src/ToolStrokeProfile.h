@@ -1,8 +1,8 @@
 #pragma once
 
+#include <glm/glm.hpp>
 #include <algorithm>
 #include <cmath>
-#include <glm/glm.hpp>
 #include <vector>
 
 #include "CToolSettings.h"
@@ -23,7 +23,7 @@ namespace plot {
 
 struct StrokeSample {
 	glm::vec2 point{0.f};
-	float z = 0.f;       ///< Absolute machine Z (toolDownZ + lead/depth offsets).
+	float z = 0.f;		 ///< Absolute machine Z (toolDownZ + lead/depth offsets).
 	float widthMm = 0.f; ///< Mark width at this sample.
 };
 
@@ -31,7 +31,7 @@ struct StrokeSample {
  * @brief Cubic Bézier through P0(0,0), P1(x1,y1), P2(x2,y2), P3(1,1).
  * @details Evaluated as y for a given x, the way a CSS timing function is:
  * invert x(t) then read y(t). Clamping the x controls to 0..1 keeps x(t)
- * monotonic, so there is exactly one y per x. y is deliberately unclamped  - 
+ * monotonic, so there is exactly one y per x. y is deliberately unclamped  -
  * above 1 the brush sides bow out past Max Width, below 0 they pinch inside
  * the tip.
  */
@@ -82,10 +82,66 @@ inline float bezierShape01(float x, float x1, float y1, float x2, float y2) {
 	return curve(y1, y2, t);
 }
 
-/** @brief Unit side profile at depth fraction @p t, from the tool's Bézier handles. */
+/** @brief Unit side profile at depth fraction @p t, from the brush Bézier handles. */
+inline float taperShape01(const ecs::CBrush& brush, float t) {
+	return bezierShape01(t, brush.taperP1.x, brush.taperP1.y, brush.taperP2.x, brush.taperP2.y);
+}
+
+/** @brief Unit side profile at depth fraction @p t, from the tool's brush. */
 inline float taperShape01(const ecs::CToolSettings& tool, float t) {
-	return bezierShape01(t, tool.toolTaperP1x, tool.toolTaperP1y, tool.toolTaperP2x,
-						 tool.toolTaperP2y);
+	return taperShape01(tool.brush, t);
+}
+
+/**
+ * @brief Plunge depth (mm below contact) at absolute machine Z.
+ * @details Positive when the tip is into the paper. Zero at or above contact.
+ */
+inline float plungeDepthMm(const ecs::CToolSettings& tool, float z) {
+	const float dirUp = (tool.toolUpZ >= tool.toolDownZ) ? 1.f : -1.f;
+	return std::max(0.f, dirUp * (tool.toolContactZ - z));
+}
+
+/**
+ * @brief Depth fraction 0..1 over taper height. 0 above contact or with no taper.
+ */
+inline float taperFraction01(const ecs::CToolSettings& tool, float z) {
+	const float H = std::max(0.f, tool.brush.taperHeightMm);
+	if (H <= 1e-6f) {
+		return 0.f;
+	}
+	return std::clamp(plungeDepthMm(tool, z) / H, 0.f, 1.f);
+}
+
+/** @brief Unit lag profile at depth fraction @p t, from the brush lag handles. */
+inline float lagShape01(const ecs::CBrush& brush, float t) {
+	return bezierShape01(t, brush.lagP1.x, brush.lagP1.y, brush.lagP2.x, brush.lagP2.y);
+}
+
+/**
+ * @brief Contact-patch lag (mm) at absolute machine Z.
+ * @details Trails the handle axis. Zero taper height holds @c lagTipMm.
+ */
+inline float lagAtZ(const ecs::CToolSettings& tool, float z) {
+	const float tip = std::max(0.f, tool.brush.lagTipMm);
+	const float maxL = std::max(0.f, tool.brush.lagMaxMm);
+	const float H = std::max(0.f, tool.brush.taperHeightMm);
+	if (H <= 1e-6f) {
+		return tip;
+	}
+	const float t = taperFraction01(tool, z);
+	return std::max(0.f, tip + (maxL - tip) * lagShape01(tool.brush, t));
+}
+
+/**
+ * @brief Tip-to-patch-center gap (mm) at absolute machine Z.
+ * @details Zero at contact, linear to @c gapMaxMm at full taper depth.
+ */
+inline float gapAtZ(const ecs::CToolSettings& tool, float z) {
+	const float gap = std::max(0.f, tool.brush.gapMaxMm);
+	if (gap <= 1e-6f) {
+		return 0.f;
+	}
+	return gap * taperFraction01(tool, z);
 }
 
 /**
@@ -95,20 +151,50 @@ inline float taperShape01(const ecs::CToolSettings& tool, float t) {
  * pen. Above contact the width clamps to tip width.
  */
 inline float widthAtZ(const ecs::CToolSettings& tool, float z) {
-	const float tip = std::max(0.f, tool.toolTipWidthMm);
-	const float maxW = std::max(tip, tool.toolMaxWidthMm);
-	const float H = std::max(0.f, tool.toolTaperHeightMm);
+	const float tip = std::max(0.f, tool.brush.tipWidthMm);
+	const float maxW = std::max(tip, tool.brush.maxWidthMm);
+	const float H = std::max(0.f, tool.brush.taperHeightMm);
 	if (H <= 1e-6f) {
 		return tip; // constant-width pen
 	}
-	const float dirUp = (tool.toolUpZ >= tool.toolDownZ) ? 1.f : -1.f;
-	const float depth = dirUp * (tool.toolContactZ - z);
-	if (depth <= 0.f) {
+	if (plungeDepthMm(tool, z) <= 0.f) {
 		return tip;
 	}
-	const float t = std::clamp(depth / H, 0.f, 1.f);
+	const float t = taperFraction01(tool, z);
 	const float shaped = taperShape01(tool, t);
 	return std::max(0.f, tip + (maxW - tip) * shaped);
+}
+
+/**
+ * @brief Absolute machine Z that produces @p widthMm on this tool's brush.
+ * @details Inverse of @ref widthAtZ. Bisects plunge depth over 0 to taper
+ * height. Widths outside the tip-to-max range clamp to that range. A zero
+ * taper (constant-width pen) returns Tool Down Z.
+ */
+inline float zAtWidth(const ecs::CToolSettings& tool, float widthMm) {
+	const float tip = std::max(0.f, tool.brush.tipWidthMm);
+	const float maxW = std::max(tip, tool.brush.maxWidthMm);
+	const float H = std::max(0.f, tool.brush.taperHeightMm);
+	const float dirUp = (tool.toolUpZ >= tool.toolDownZ) ? 1.f : -1.f;
+	if (H <= 1e-6f) {
+		return tool.toolDownZ;
+	}
+	widthMm = std::clamp(widthMm, tip, maxW);
+	if (widthMm <= tip + 1e-6f) {
+		return tool.toolContactZ;
+	}
+	float lo = 0.f;
+	float hi = H;
+	for (int i = 0; i < 24; ++i) {
+		const float mid = 0.5f * (lo + hi);
+		const float z = tool.toolContactZ - dirUp * mid;
+		if (widthAtZ(tool, z) < widthMm) {
+			lo = mid;
+		} else {
+			hi = mid;
+		}
+	}
+	return tool.toolContactZ - dirUp * (0.5f * (lo + hi));
 }
 
 /** @brief Width at the job's Tool Down Z (uniform depth, no per-vertex offsets). */
@@ -143,8 +229,7 @@ inline std::vector<StrokeSample> sampleStrokeProfile(const std::vector<glm::vec2
 			dist += glm::length(poly[i] - poly[i - 1]);
 		}
 		const float baseZ = useVertexZ ? (*vertexZ)[i] : downZ;
-		const float off =
-			leadOverlapOffsetZAt(tool, baseZ, dist, strokeLen, landLate, liftEarly);
+		const float off = leadOverlapOffsetZAt(tool, baseZ, dist, strokeLen, landLate, liftEarly);
 		StrokeSample s;
 		s.point = poly[i];
 		s.z = baseZ + off;
@@ -198,9 +283,7 @@ inline std::vector<glm::vec2> expandStrokeStrip(const std::vector<StrokeSample>&
 		strip.push_back(p - normal * half);
 		strip.push_back(p + normal * half);
 	};
-	auto dirAt = [&](size_t i, size_t j) {
-		return unitDir(samples[j].point - samples[i].point);
-	};
+	auto dirAt = [&](size_t i, size_t j) { return unitDir(samples[j].point - samples[i].point); };
 	auto normalIn = [&](size_t i) -> glm::vec2 {
 		if (closed) {
 			return perp(dirAt((i + count - 1) % count, i));

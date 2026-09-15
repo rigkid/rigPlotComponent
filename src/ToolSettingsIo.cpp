@@ -1,8 +1,58 @@
 #include "ToolSettingsIo.h"
 #include "core/TypeJson.h"
 
+#include <string>
+
 namespace rigkit {
 namespace plot {
+
+void brushToJson(const ecs::CBrush& b, json& j) {
+	j["shape"] = ecs::brushShapeId(b.shape);
+	j["ferruleWidthMm"] = b.ferruleWidthMm;
+	j["bristleLengthMm"] = b.bristleLengthMm;
+	j["tipWidthMm"] = b.tipWidthMm;
+	j["maxWidthMm"] = b.maxWidthMm;
+	j["taperHeightMm"] = b.taperHeightMm;
+	j["taperP1"] = {b.taperP1.x, b.taperP1.y};
+	j["taperP2"] = {b.taperP2.x, b.taperP2.y};
+	j["loadCapacityMm"] = b.loadCapacityMm;
+	j["lagTipMm"] = b.lagTipMm;
+	j["lagMaxMm"] = b.lagMaxMm;
+	j["lagP1"] = {b.lagP1.x, b.lagP1.y};
+	j["lagP2"] = {b.lagP2.x, b.lagP2.y};
+	j["gapMaxMm"] = b.gapMaxMm;
+}
+
+void brushFromJson(const json& j, ecs::CBrush& b) {
+	if (j.contains("shape") && j["shape"].is_string()) {
+		b.shape = ecs::brushShapeFromId(j["shape"].get<std::string>());
+	}
+	b.ferruleWidthMm = j.value("ferruleWidthMm", b.ferruleWidthMm);
+	b.bristleLengthMm = j.value("bristleLengthMm", b.bristleLengthMm);
+	b.tipWidthMm = j.value("tipWidthMm", b.tipWidthMm);
+	b.maxWidthMm = j.value("maxWidthMm", b.maxWidthMm);
+	b.taperHeightMm = j.value("taperHeightMm", b.taperHeightMm);
+	if (j.contains("taperP1") && j["taperP1"].is_array() && j["taperP1"].size() >= 2) {
+		b.taperP1.x = j["taperP1"][0].get<float>();
+		b.taperP1.y = j["taperP1"][1].get<float>();
+	}
+	if (j.contains("taperP2") && j["taperP2"].is_array() && j["taperP2"].size() >= 2) {
+		b.taperP2.x = j["taperP2"][0].get<float>();
+		b.taperP2.y = j["taperP2"][1].get<float>();
+	}
+	b.loadCapacityMm = j.value("loadCapacityMm", b.loadCapacityMm);
+	b.lagTipMm = j.value("lagTipMm", b.lagTipMm);
+	b.lagMaxMm = j.value("lagMaxMm", b.lagTipMm);
+	if (j.contains("lagP1") && j["lagP1"].is_array() && j["lagP1"].size() >= 2) {
+		b.lagP1.x = j["lagP1"][0].get<float>();
+		b.lagP1.y = j["lagP1"][1].get<float>();
+	}
+	if (j.contains("lagP2") && j["lagP2"].is_array() && j["lagP2"].size() >= 2) {
+		b.lagP2.x = j["lagP2"][0].get<float>();
+		b.lagP2.y = j["lagP2"][1].get<float>();
+	}
+	b.gapMaxMm = j.value("gapMaxMm", b.gapMaxMm);
+}
 
 void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 	j["presetName"] = t.presetName;
@@ -16,14 +66,11 @@ void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 	j["strokeDropMm"] = t.strokeDropMm;
 	j["strokeDropDistanceMm"] = t.strokeDropDistanceMm;
 	j["toolContactZ"] = t.toolContactZ;
-	j["toolTipWidthMm"] = t.toolTipWidthMm;
-	j["toolMaxWidthMm"] = t.toolMaxWidthMm;
-	j["toolTaperHeightMm"] = t.toolTaperHeightMm;
-	j["toolTaperP1x"] = t.toolTaperP1x;
-	j["toolTaperP1y"] = t.toolTaperP1y;
-	j["toolTaperP2x"] = t.toolTaperP2x;
-	j["toolTaperP2y"] = t.toolTaperP2y;
+	json brush;
+	brushToJson(t.brush, brush);
+	j["brush"] = brush;
 	j["backToBack"] = t.backToBack;
+	j["lagCompensation"] = t.lagCompensation;
 	j["smoothLeads"] = t.smoothLeads;
 	j["leadInMm"] = t.leadInMm;
 	j["leadOutMm"] = t.leadOutMm;
@@ -58,14 +105,20 @@ void toolSettingsFromJson(const json& j, ecs::CToolSettings& t) {
 	t.strokeDropDistanceMm = j.value("strokeDropDistanceMm", t.strokeDropDistanceMm);
 
 	t.toolContactZ = j.value("toolContactZ", t.toolContactZ);
-	t.toolTipWidthMm = j.value("toolTipWidthMm", t.toolTipWidthMm);
-	t.toolMaxWidthMm = j.value("toolMaxWidthMm", t.toolMaxWidthMm);
-	t.toolTaperHeightMm = j.value("toolTaperHeightMm", t.toolTaperHeightMm);
-	t.toolTaperP1x = j.value("toolTaperP1x", t.toolTaperP1x);
-	t.toolTaperP1y = j.value("toolTaperP1y", t.toolTaperP1y);
-	t.toolTaperP2x = j.value("toolTaperP2x", t.toolTaperP2x);
-	t.toolTaperP2y = j.value("toolTaperP2y", t.toolTaperP2y);
+	if (j.contains("brush") && j["brush"].is_object()) {
+		brushFromJson(j["brush"], t.brush);
+	} else {
+		// Pre-nested presets stored the taper on the tool itself.
+		t.brush.tipWidthMm = j.value("toolTipWidthMm", t.brush.tipWidthMm);
+		t.brush.maxWidthMm = j.value("toolMaxWidthMm", t.brush.maxWidthMm);
+		t.brush.taperHeightMm = j.value("toolTaperHeightMm", t.brush.taperHeightMm);
+		t.brush.taperP1.x = j.value("toolTaperP1x", t.brush.taperP1.x);
+		t.brush.taperP1.y = j.value("toolTaperP1y", t.brush.taperP1.y);
+		t.brush.taperP2.x = j.value("toolTaperP2x", t.brush.taperP2.x);
+		t.brush.taperP2.y = j.value("toolTaperP2y", t.brush.taperP2.y);
+	}
 	t.backToBack = j.value("backToBack", t.backToBack);
+	t.lagCompensation = j.value("lagCompensation", t.lagCompensation);
 
 	t.smoothLeads = j.value("smoothLeads", t.smoothLeads);
 	t.leadInMm = j.value("leadInMm", t.leadInMm);

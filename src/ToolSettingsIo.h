@@ -6,10 +6,17 @@
  */
 
 #include "core/json.h"
+#include "CBrush.h"
 #include "CToolSettings.h"
 
 namespace rigkit {
 namespace plot {
+
+/** @brief Write CBrush fields (schema names) into @p j. */
+void brushToJson(const ecs::CBrush& b, json& j);
+
+/** @brief Read CBrush fields from @p j. */
+void brushFromJson(const json& j, ecs::CBrush& b);
 
 /** @brief Write CToolSettings fields into @p j (same keys as .rig ToolSettings). */
 void toolSettingsToJson(const ecs::CToolSettings& t, json& j);

@@ -4,7 +4,9 @@
 #include "CArtboardFixture.h"
 #include "CBed.h"
 #include "CBorderSettings.h"
+#include "CBrush.h"
 #include "CCode.h"
+#include "CCompositePass.h"
 #include "CCropmarkSettings.h"
 #include "CDocToMachine.h"
 #include "CFillLibrary.h"
@@ -30,6 +32,7 @@
 #include "CWorkingRaster.h"
 #include "ComponentSerializerRegistry.h"
 #include "FaceInsets.h"
+#include "FillStyleIo.h"
 #include "LengthUnit.h"
 #include "OriginAnchor.h"
 #include "ToolSettingsIo.h"
@@ -298,76 +301,6 @@ ecs::CGradient gradientFromJson(const ordered_json& j) {
 	return g;
 }
 
-ordered_json fillStyleToJson(const ecs::FillStyle& s) {
-	ordered_json j;
-	j["name"] = s.name;
-	j["type"] = s.type == ecs::FillType::Hatch	 ? "hatch"
-				: s.type == ecs::FillType::Inset ? "inset"
-												 : "sfill";
-	j["angleDeg"] = s.angleDeg;
-	j["intervalMm"] = s.intervalMm;
-	j["roundMm"] = s.roundMm;
-	j["roundOutside"] = s.roundOutside;
-	j["roundInside"] = s.roundInside;
-	j["offsetOutsideMm"] = s.offsetOutsideMm;
-	j["offsetInsideMm"] = s.offsetInsideMm;
-	j["keepOutline"] = s.keepOutline;
-	j["cleanOutline"] = s.cleanOutline;
-	j["clipToOutline"] = s.clipToOutline;
-	j["seam"] = s.seam == ecs::FillSeam::Offset	  ? "offset"
-				: s.seam == ecs::FillSeam::Random ? "random"
-												  : "source";
-	j["seamOffsetMm"] = s.seamOffsetMm;
-	if (!s.steps.empty()) {
-		ordered_json steps = ordered_json::array();
-		for (const auto& step : s.steps) {
-			steps.push_back({{"processorId", step.processorId},
-							 {"enabled", step.enabled},
-							 {"optionsJson", step.optionsJson}});
-		}
-		j["steps"] = std::move(steps);
-	}
-	return j;
-}
-
-ecs::FillStyle fillStyleFromJson(const ordered_json& j) {
-	ecs::FillStyle s;
-	s.name = j.value("name", s.name);
-	if (j.contains("type") && j["type"].is_string()) {
-		const auto t = j["type"].get<std::string>();
-		s.type = t == "hatch"	? ecs::FillType::Hatch
-				 : t == "inset" ? ecs::FillType::Inset
-								: ecs::FillType::SFill;
-	}
-	s.angleDeg = j.value("angleDeg", s.angleDeg);
-	s.intervalMm = j.value("intervalMm", s.intervalMm);
-	s.roundMm = j.value("roundMm", s.roundMm);
-	s.roundOutside = j.value("roundOutside", s.roundOutside);
-	s.roundInside = j.value("roundInside", s.roundInside);
-	s.offsetOutsideMm = j.value("offsetOutsideMm", s.offsetOutsideMm);
-	s.offsetInsideMm = j.value("offsetInsideMm", s.offsetInsideMm);
-	s.keepOutline = j.value("keepOutline", s.keepOutline);
-	s.cleanOutline = j.value("cleanOutline", s.cleanOutline);
-	s.clipToOutline = j.value("clipToOutline", s.clipToOutline);
-	if (j.contains("seam") && j["seam"].is_string()) {
-		const auto seam = j["seam"].get<std::string>();
-		s.seam = seam == "offset"	? ecs::FillSeam::Offset
-				 : seam == "random" ? ecs::FillSeam::Random
-									: ecs::FillSeam::Source;
-	}
-	s.seamOffsetMm = j.value("seamOffsetMm", s.seamOffsetMm);
-	if (j.contains("steps") && j["steps"].is_array()) {
-		for (const auto& stepJ : j["steps"]) {
-			ecs::CPipelineStep step;
-			step.processorId = stepJ.value("processorId", step.processorId);
-			step.enabled = stepJ.value("enabled", step.enabled);
-			step.optionsJson = stepJ.value("optionsJson", step.optionsJson);
-			s.steps.push_back(std::move(step));
-		}
-	}
-	return s;
-}
-
 bool serializeFillLibrary(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CFillLibrary>(e)) {
 		return false;
@@ -375,7 +308,9 @@ bool serializeFillLibrary(entt::registry& reg, entt::entity e, ordered_json& j) 
 	const auto& lib = reg.get<ecs::CFillLibrary>(e);
 	ordered_json styles = ordered_json::array();
 	for (const auto& s : lib.styles) {
-		styles.push_back(fillStyleToJson(s));
+		json tmp;
+		fillStyleToJson(s, tmp);
+		styles.push_back(ordered_json(tmp));
 	}
 	j["styles"] = std::move(styles);
 	return true;
@@ -385,7 +320,9 @@ bool deserializeFillLibrary(entt::registry& reg, entt::entity e, const ordered_j
 	ecs::CFillLibrary lib;
 	if (j.contains("styles") && j["styles"].is_array()) {
 		for (const auto& s : j["styles"]) {
-			lib.styles.push_back(fillStyleFromJson(s));
+			ecs::FillStyle style;
+			fillStyleFromJson(s, style);
+			lib.styles.push_back(std::move(style));
 		}
 	}
 	reg.emplace_or_replace<ecs::CFillLibrary>(e, std::move(lib));
@@ -528,9 +465,6 @@ bool serializePlotLayer(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["visible"] = l.visible;
 	j["locked"] = l.locked;
 	j["color"] = vec4ToJson(l.color);
-	j["maskSource"] = l.maskSource;
-	j["maskPathIndex"] = l.maskPathIndex;
-	j["invertMask"] = l.invertMask;
 	j["toolPreset"] = l.toolPreset;
 	j["generator"] = l.generator;
 	return true;
@@ -545,12 +479,65 @@ bool deserializePlotLayer(entt::registry& reg, entt::entity e, const ordered_jso
 	if (j.contains("color")) {
 		l.color = vec4FromJson(j["color"], l.color);
 	}
-	l.maskSource = j.value("maskSource", l.maskSource);
-	l.maskPathIndex = j.value("maskPathIndex", l.maskPathIndex);
-	l.invertMask = j.value("invertMask", l.invertMask);
 	l.toolPreset = j.value("toolPreset", l.toolPreset);
 	l.generator = j.value("generator", l.generator);
 	reg.emplace_or_replace<ecs::CPlotLayer>(e, l);
+
+	const bool hasOldMask =
+		j.contains("maskSource") || j.contains("maskPathIndex") || j.contains("invertMask");
+	if (hasOldMask && !reg.all_of<ecs::CCompositePass>(e)) {
+		ecs::CCompositePass pass;
+		if (j.contains("maskSource")) {
+			if (j["maskSource"].is_string()) {
+				pass.maskSource = static_cast<int>(
+					ecs::compositeMaskSourceFromString(j["maskSource"].get<std::string>()));
+			} else {
+				pass.maskSource = j.value("maskSource", pass.maskSource);
+			}
+		}
+		pass.maskPathIndex = j.value("maskPathIndex", pass.maskPathIndex);
+		pass.invertMask = j.value("invertMask", pass.invertMask);
+		const bool used = pass.maskSource != static_cast<int>(ecs::CompositeMaskSource::None) ||
+						  pass.maskPathIndex >= 0 || pass.invertMask;
+		if (used) {
+			reg.emplace<ecs::CCompositePass>(e, pass);
+		}
+	}
+	return true;
+}
+
+bool serializeCompositePass(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CCompositePass>(e)) {
+		return false;
+	}
+	const auto& p = reg.get<ecs::CCompositePass>(e);
+	j["maskSource"] =
+		ecs::compositeMaskSourceToString(static_cast<ecs::CompositeMaskSource>(p.maskSource));
+	j["maskPathIndex"] = p.maskPathIndex;
+	j["blendMode"] = ecs::blendModeToString(static_cast<ecs::BlendMode>(p.blendMode));
+	j["invertMask"] = p.invertMask;
+	j["samples"] = p.samples;
+	return true;
+}
+
+bool deserializeCompositePass(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CCompositePass p;
+	if (j.contains("maskSource") && j["maskSource"].is_string()) {
+		p.maskSource = static_cast<int>(
+			ecs::compositeMaskSourceFromString(j["maskSource"].get<std::string>()));
+	} else {
+		p.maskSource = j.value("maskSource", p.maskSource);
+	}
+	p.maskPathIndex = j.value("maskPathIndex", p.maskPathIndex);
+	if (j.contains("blendMode") && j["blendMode"].is_string()) {
+		p.blendMode = static_cast<int>(ecs::blendModeFromString(j["blendMode"].get<std::string>()));
+	} else {
+		p.blendMode = j.value("blendMode", p.blendMode);
+	}
+	p.invertMask = j.value("invertMask", p.invertMask);
+	p.samples = j.value("samples", p.samples);
+	p.dirty = true;
+	reg.emplace_or_replace<ecs::CCompositePass>(e, p);
 	return true;
 }
 
@@ -775,6 +762,25 @@ bool deserializePlotDocRef(entt::registry& reg, entt::entity e, const ordered_js
 	ecs::CPlotDocRef r;
 	r.docId = j.value("docId", r.docId);
 	reg.emplace_or_replace<ecs::CPlotDocRef>(e, r);
+	return true;
+}
+
+bool serializeBrush(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CBrush>(e)) {
+		return false;
+	}
+	json fields;
+	brushToJson(reg.get<ecs::CBrush>(e), fields);
+	for (auto it = fields.begin(); it != fields.end(); ++it) {
+		j[it.key()] = *it;
+	}
+	return true;
+}
+
+bool deserializeBrush(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CBrush b;
+	brushFromJson(json(j), b);
+	reg.emplace_or_replace<ecs::CBrush>(e, b);
 	return true;
 }
 
@@ -1045,7 +1051,7 @@ bool deserializeStats(entt::registry& reg, entt::entity e, const ordered_json& j
 }
 
 ecs::PlotFinderType clampFinderType(int raw) {
-	constexpr int kMax = static_cast<int>(ecs::PlotFinderType::PaintStrokes);
+	constexpr int kMax = static_cast<int>(ecs::PlotFinderType::CurveFit);
 	if (raw < 0 || raw > kMax) {
 		return ecs::PlotFinderType::ParallelHatch;
 	}
@@ -1187,6 +1193,13 @@ bool serializeFinder(entt::registry& reg, entt::entity e, ordered_json& j) {
 						 {"fixedAngleDeg", s.paintStrokes.fixedAngleDeg},
 						 {"overlap", s.paintStrokes.overlap},
 						 {"orientation", s.paintStrokes.orientation}};
+	j["curveFit"] = {{"threshold", s.curveFit.threshold},
+					 {"invert", s.curveFit.invert},
+					 {"despeckleArea", s.curveFit.despeckleArea},
+					 {"simplifyTolerance", s.curveFit.simplifyTolerance},
+					 {"fitError", s.curveFit.fitError},
+					 {"cornerAngleDeg", s.curveFit.cornerAngleDeg},
+					 {"handleMode", s.curveFit.handleMode}};
 	return true;
 }
 
@@ -1399,6 +1412,16 @@ bool deserializeFinder(entt::registry& reg, entt::entity e, const ordered_json& 
 		s.paintStrokes.fixedAngleDeg = p.value("fixedAngleDeg", s.paintStrokes.fixedAngleDeg);
 		s.paintStrokes.overlap = p.value("overlap", s.paintStrokes.overlap);
 		s.paintStrokes.orientation = p.value("orientation", s.paintStrokes.orientation);
+	}
+	if (j.contains("curveFit")) {
+		const auto& p = j["curveFit"];
+		s.curveFit.threshold = p.value("threshold", s.curveFit.threshold);
+		s.curveFit.invert = p.value("invert", s.curveFit.invert);
+		s.curveFit.despeckleArea = p.value("despeckleArea", s.curveFit.despeckleArea);
+		s.curveFit.simplifyTolerance = p.value("simplifyTolerance", s.curveFit.simplifyTolerance);
+		s.curveFit.fitError = p.value("fitError", s.curveFit.fitError);
+		s.curveFit.cornerAngleDeg = p.value("cornerAngleDeg", s.curveFit.cornerAngleDeg);
+		s.curveFit.handleMode = p.value("handleMode", s.curveFit.handleMode);
 	}
 	reg.emplace_or_replace<ecs::CFinderSettings>(e, s);
 	return true;
@@ -1751,6 +1774,8 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 									   serializeImportOptions, deserializeImportOptions);
 	addSerializer<ecs::CPlotLayer>(registry, "PlotLayer", "x.rigkit.plot_layer", serializePlotLayer,
 								   deserializePlotLayer);
+	addSerializer<ecs::CCompositePass>(registry, "CompositePass", "x.rigkit.composite_pass",
+									   serializeCompositePass, deserializeCompositePass);
 	addSerializer<ecs::CLayerEffects>(registry, "LayerEffects", "x.rigkit.layer_effects",
 									  serializeLayerEffects, deserializeLayerEffects);
 	addSerializer<ecs::CPlotDoc>(registry, "PlotDoc", "x.rigkit.plot_doc", serializePlotDoc,
@@ -1759,6 +1784,8 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 									serializePlotDocRef, deserializePlotDocRef);
 	addSerializer<ecs::CToolSettings>(registry, "ToolSettings", "x.rigkit.tool_settings",
 									  serializeTool, deserializeTool);
+	addSerializer<ecs::CBrush>(registry, "Brush", "x.rigkit.paint_brush", serializeBrush,
+							   deserializeBrush);
 	addSerializer<ecs::CArtboard>(registry, "Artboard", "x.rigkit.artboard", serializeFixtureBoard,
 								  deserializeFixtureBoard);
 	addSerializer<ecs::CArtboardFixture>(registry, "ArtboardFixture", "x.rigkit.artboard_fixture",

@@ -1,12 +1,18 @@
+#include "CBrush.h"
+#include "CFillLibrary.h"
 #include "CPath.h"
 #include "CPaths.h"
 #include "CToolSettings.h"
 #include "Envelope.h"
+#include "FillPresets.h"
+#include "FillStyleIo.h"
 #include "OriginAnchor.h"
 #include "PathBounds.h"
 #include "PathFlatten.h"
+#include "ToolLagMotion.h"
 #include "ToolLeadMotion.h"
 #include "ToolStrokeProfile.h"
+#include "core/json.h"
 
 #include <cmath>
 #include <cstdio>
@@ -93,13 +99,22 @@ int main() {
 
 	// Brush taper: tip at contact, mid-depth interpolate, full height to max.
 	tool.toolContactZ = 0.f;
-	tool.toolTipWidthMm = 0.3f;
-	tool.toolMaxWidthMm = 2.0f;
-	tool.toolTaperHeightMm = 4.0f;
+	tool.brush.tipWidthMm = 0.3f;
+	tool.brush.maxWidthMm = 2.0f;
+	tool.brush.taperHeightMm = 4.0f;
 	const float wTip = rigkit::plot::widthAtZ(tool, 0.f);
 	const float wMid = rigkit::plot::widthAtZ(tool, -2.f);
 	const float wFull = rigkit::plot::widthAtZ(tool, -4.f);
 	const bool widthOk = nearEq(wTip, 0.3f) && nearEq(wMid, 1.15f) && nearEq(wFull, 2.0f);
+	const float zMid = rigkit::plot::zAtWidth(tool, 1.15f);
+	const float zFull = rigkit::plot::zAtWidth(tool, 2.0f);
+	const bool zInvOk = nearEq(zMid, -2.f, 1e-2f) && nearEq(zFull, -4.f, 1e-2f);
+	rigkit::ecs::CBrush bound = tool.brush;
+	bound.ferruleWidthMm = 12.f;
+	bound.bristleLengthMm = 18.f;
+	const bool boundsOk = rigkit::ecs::brushPhysicalOk(bound);
+	bound.maxWidthMm = 20.f;
+	const bool boundsCatch = !rigkit::ecs::brushPhysicalOk(bound);
 
 	// Per-anchor depth: flattenPathWithDepth must stay parallel to flattenPath.
 	rigkit::ecs::CPath depthPath;
@@ -323,21 +338,62 @@ int main() {
 		leadOnRing = std::abs(glm::length(glm::vec2(leadPrev.points[i])) - ringR) < 1.f;
 	}
 
+	rigkit::ecs::FillStyle zig;
+	const bool zigLoad = rigkit::plot::FillPresets::loadPreset(zig, "ZigZag") &&
+						 zig.type == rigkit::ecs::FillType::Hatch && zig.steps.size() == 1 &&
+						 zig.steps[0].processorId == "wave" &&
+						 zig.steps[0].optionsJson.find("triangle") != std::string::npos &&
+						 !rigkit::plot::FillPresets::namedPresetDiffers(zig);
+	rigkit::json zigJ;
+	rigkit::plot::fillStyleToJson(zig, zigJ);
+	rigkit::ecs::FillStyle zig2;
+	rigkit::plot::fillStyleFromJson(zigJ, zig2);
+	const bool zigRound = zig2.type == zig.type && zig2.steps.size() == 1 &&
+						  zig2.steps[0].processorId == "wave" &&
+						  zig2.steps[0].optionsJson.find("triangle") != std::string::npos;
+
+	// Lag vs depth: straight Bezier, tip 1 to max 3 over 4 mm.
+	rigkit::ecs::CToolSettings lagT;
+	lagT.toolContactZ = 0.f;
+	lagT.toolUpZ = 5.f;
+	lagT.toolDownZ = 0.f;
+	lagT.brush.taperHeightMm = 4.f;
+	lagT.brush.lagTipMm = 1.f;
+	lagT.brush.lagMaxMm = 3.f;
+	lagT.brush.lagP1 = {1.f / 3.f, 1.f / 3.f};
+	lagT.brush.lagP2 = {2.f / 3.f, 2.f / 3.f};
+	lagT.brush.gapMaxMm = 2.f;
+	const bool lagEnds = nearEq(rigkit::plot::lagAtZ(lagT, 0.f), 1.f) &&
+						 nearEq(rigkit::plot::lagAtZ(lagT, -4.f), 3.f) &&
+						 nearEq(rigkit::plot::lagAtZ(lagT, -2.f), 2.f);
+	const bool gapEnds = nearEq(rigkit::plot::gapAtZ(lagT, 0.f), 0.f) &&
+						 nearEq(rigkit::plot::gapAtZ(lagT, -4.f), 2.f);
+	const std::vector<glm::vec2> lagLine{{0.f, 0.f}, {10.f, 0.f}};
+	const std::vector<float> lagZ{0.f, 0.f};
+	const auto warped = rigkit::plot::compensateLag(lagLine, lagZ, lagT);
+	const bool lagWarp = warped.xy.size() >= 2 && nearEq(warped.xy.front().y, 0.f) &&
+						 nearEq(warped.xy.back().y, 0.f) &&
+						 nearEq(warped.xy.front().x - lagLine.front().x, 1.f) &&
+						 nearEq(warped.xy.back().x - lagLine.back().x, 1.f);
+
 	std::printf("paths_smoke samples=%zu off=[%.2f,%.2f] leads=[%.2f,%.2f] overlap=[%.2f,%.2f] "
-				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d depthok=%d "
-				"filletok=%d shrinks=%d hopcomp=%d settles=%d rounds=%d radius=%d curves=%d "
-				"anchors=%d split=%d dash=%d wave=%d extring=%d leadring=%d\n",
+				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d zinv=%d bounds=%d "
+				"depthok=%d filletok=%d shrinks=%d hopcomp=%d settles=%d rounds=%d radius=%d "
+				"curves=%d anchors=%d split=%d dash=%d wave=%d extring=%d leadring=%d zigzag=%d "
+				"lag=%d gap=%d lagwarp=%d\n",
 				poly.size(), art.minX, art.maxX, leads.minX, leads.maxX, overlapped.minX,
 				overlapped.maxX, offMatchesArt ? 1 : 0, grewBothEnds ? 1 : 0, sameY ? 1 : 0,
-				overlapShrinks ? 1 : 0, zOk ? 1 : 0, zWarn ? 1 : 0, widthOk ? 1 : 0,
-				depthParallel ? 1 : 0, filletOk ? 1 : 0, filletShrinks ? 1 : 0, hopCompOk ? 1 : 0,
-				settles ? 1 : 0, liftRounds ? 1 : 0, liftRadius ? 1 : 0, curvesSplit ? 1 : 0,
-				anchorsOk ? 1 : 0, splitOk ? 1 : 0, dashOk ? 1 : 0, waveOk ? 1 : 0,
-				extOnRing ? 1 : 0, leadOnRing ? 1 : 0);
+				overlapShrinks ? 1 : 0, zOk ? 1 : 0, zWarn ? 1 : 0, widthOk ? 1 : 0, zInvOk ? 1 : 0,
+				(boundsOk && boundsCatch) ? 1 : 0, depthParallel ? 1 : 0, filletOk ? 1 : 0,
+				filletShrinks ? 1 : 0, hopCompOk ? 1 : 0, settles ? 1 : 0, liftRounds ? 1 : 0,
+				liftRadius ? 1 : 0, curvesSplit ? 1 : 0, anchorsOk ? 1 : 0, splitOk ? 1 : 0,
+				dashOk ? 1 : 0, waveOk ? 1 : 0, extOnRing ? 1 : 0, leadOnRing ? 1 : 0,
+				(zigLoad && zigRound) ? 1 : 0, lagEnds ? 1 : 0, gapEnds ? 1 : 0, lagWarp ? 1 : 0);
 
 	const bool ok = poly.size() >= 3 && offMatchesArt && grewBothEnds && sameY && overlapShrinks &&
-					zOk && zWarn && widthOk && depthParallel && filletOk && filletShrinks &&
-					hopCompOk && settles && liftRounds && liftRadius && curvesSplit && anchorsOk &&
-					splitOk && dashOk && waveOk && extOnRing && leadOnRing;
+					zOk && zWarn && widthOk && zInvOk && boundsOk && boundsCatch && depthParallel &&
+					filletOk && filletShrinks && hopCompOk && settles && liftRounds && liftRadius &&
+					curvesSplit && anchorsOk && splitOk && dashOk && waveOk && extOnRing &&
+					leadOnRing && zigLoad && zigRound && lagEnds && gapEnds && lagWarp;
 	return ok ? 0 : 1;
 }

@@ -2,8 +2,8 @@
 
 #include <vector>
 
-#include "ecs/PropertyReflection.h"
 #include "PlotFinderType.h"
+#include "ecs/PropertyReflection.h"
 
 namespace rigkit {
 namespace ecs {
@@ -218,6 +218,28 @@ struct PaintStrokesSettings {
 	int orientation = static_cast<int>(PaintStrokeOrientation::Sobel);
 };
 
+/** @brief How CurveFit constrains cubic handles after Schneider fit. */
+enum class CurveHandleMode : int {
+	Free = 0,			 ///< Schneider handles as solved
+	CollinearSmooth = 1, ///< shared tangent at smooth joints
+	AxisStraight = 2	 ///< snap each handle to horizontal or vertical
+};
+
+/**
+ * @brief Threshold silhouette + cubic bezier fit.
+ * @details Pixel units for area / simplify / fit so the same bag works at any
+ * draw-rect scale. Handle constraint is a named choice (`CurveHandleMode`).
+ */
+struct CurveFitSettings {
+	float threshold = 0.5f;
+	bool invert = false;
+	float despeckleArea = 8.f;
+	float simplifyTolerance = 1.25f;
+	float fitError = 1.5f;
+	float cornerAngleDeg = 35.f;
+	int handleMode = static_cast<int>(CurveHandleMode::CollinearSmooth);
+};
+
 /**
  * @brief Per-layer finder selection + settings bag - data only.
  * @details Holds tuning for every finder type so switching does not lose fields.
@@ -248,6 +270,7 @@ struct CFinderSettings {
 	VoronoiFillSettings voronoiFill;
 	CompositeFinderSettings compositeFinder;
 	PaintStrokesSettings paintStrokes;
+	CurveFitSettings curveFit;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Brush Index", EPT_INT, &brushIndex},

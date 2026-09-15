@@ -7,6 +7,7 @@
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
+#include "CBrush.h"
 #include "CBedView.h"
 #include "CBorderSettings.h"
 #include "CCompositePass.h"
@@ -77,6 +78,7 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CDocToMachine>("DocToMachine", true);
 	ecs->registerComponent<ecs::CBed>("Bed", true);
 	ecs->registerComponent<ecs::CToolSettings>("ToolSettings", true);
+	ecs->registerComponent<ecs::CBrush>("Brush", true);
 	ecs->registerComponent<ecs::CArtboard>("Artboard", true);
 	ecs->registerComponent<ecs::CArtboardFixture>("ArtboardFixture", true);
 	ecs->registerComponent<ecs::CSnippet>("Snippet", true);

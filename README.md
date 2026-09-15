@@ -9,7 +9,8 @@ into them. No Update/Draw systems.
 | Piece | Role |
 |-------|------|
 | `CPaths` | Layer stroke bag - colours, dash, fill rule, travel / 3D hops |
-| `CPlotLayer` | Order, visibility, colour, optional path mask |
+| `CPlotLayer` | Order, visibility, colour, name, tool, generator (identity only) |
+| `CCompositePass` | Mask + blend for a layer |
 | `CArtboard` / `CArtboardFixture` | Named board on the bed; fixture extras make a workzone |
 | `CPlotDoc` / `CBed` / `CBedView` | Document session, bed singleton, mm / px view |
 | `CToolSettings` | Feeds, Z, smooth leads, travel fillet, taper |

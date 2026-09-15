@@ -3,6 +3,7 @@
 #include <glm/glm.hpp>
 #include <string>
 #include <vector>
+#include "CBrush.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
@@ -11,9 +12,9 @@ namespace ecs {
 /**
  * @brief Machine tool / feed settings - data only.
  * @details Covers the tool Z heights and feeds, the optional smooth lead
- * in / lead out motion, and a tapered brush width profile driven by plunge
- * depth (thinner at the tip, fatter at deeper penetration).
- * `presetName` tracks the last loaded/saved tool preset stem.
+ * in / lead out motion, and the physical brush (`brush`) whose mark width
+ * is driven by plunge depth (thinner at the tip, fatter at deeper
+ * penetration). `presetName` tracks the last loaded/saved tool preset stem.
  * `color` is the preset's display / preview colour (saved with the preset).
  */
 struct CToolSettings {
@@ -33,27 +34,15 @@ struct CToolSettings {
 
 	/// Z at which the tip just touches the surface (zero penetration).
 	float toolContactZ = 0.0f;
-	/// Mark width (mm) at zero penetration (tip just touching).
-	float toolTipWidthMm = 0.3f;
-	/// Mark width (mm) at full taper height (deepest penetration of the profile).
-	float toolMaxWidthMm = 2.0f;
-	/// Depth (mm below contact, in the plunge direction) over which tip widens to max.
-	/// Zero reproduces a constant-width pen.
-	float toolTaperHeightMm = 4.0f;
-	/// Cubic Bézier shaping the taper: P0 is (0, Tip Width) at contact, P3 is
-	/// (1, Max Width) at Taper Height, and these two handles bend everything
-	/// between. X is the depth fraction and is clamped to 0..1 so the profile
-	/// stays a function of depth; Y is the width fraction and is free, so above
-	/// 1 the sides bow out past Max Width and below 0 they pinch inside the tip.
-	/// The default (1/3, 1/3) / (2/3, 2/3) is a straight ramp.
-	float toolTaperP1x = 1.f / 3.f;
-	float toolTaperP1y = 1.f / 3.f;
-	float toolTaperP2x = 2.f / 3.f;
-	float toolTaperP2y = 2.f / 3.f;
+	/// Hair in the holder. Width-vs-depth lives here; mounting Z stays above.
+	CBrush brush;
 	/// Keep every stroke in the same direction so lead-ins sit together
 	/// and lead-outs sit together. Merge/sort will not reverse to shorten
 	/// hops. S Fill drops its joins so each row can lift and get fed.
 	bool backToBack = false;
+	/// Warp the emitted tool center ahead of the contact path by lag(z).
+	/// Off leaves the machine on the artwork; the mark then trails.
+	bool lagCompensation = false;
 
 	/// Replace the square tool-up / travel / tool-down corner with a curved XYZ
 	/// approach so the tool is already moving along the stroke when Z lands.
@@ -104,8 +93,8 @@ struct CToolSettings {
 	/// Sine-ramp the programmed feed at stroke and travel ends so F does not jump
 	/// straight to cruise (machine acceleration still applies on top).
 	bool feedEasing = false;
-	float easeInMm = 5.f;          ///< Distance at move start to ramp F up.
-	float easeOutMm = 5.f;         ///< Distance at move end to ramp F down.
+	float easeInMm = 5.f;		   ///< Distance at move start to ramp F up.
+	float easeOutMm = 5.f;		   ///< Distance at move end to ramp F down.
 	float easeMinFeedFrac = 0.25f; ///< Floor as a fraction of cruise feed (0.05-1).
 
 	std::vector<sProp> GetProperties() {
@@ -118,11 +107,11 @@ struct CToolSettings {
 				{6, "No Rapid", EPT_BOOL, &slowTravels},
 				{7, "Visible Layers Only", EPT_BOOL, &visibleLayersOnly},
 				{8, "Contact Z", EPT_FLOAT, &toolContactZ},
-				{9, "Tip Width", EPT_FLOAT, &toolTipWidthMm},
-				{10, "Max Width", EPT_FLOAT, &toolMaxWidthMm},
-				{11, "Taper Height", EPT_FLOAT, &toolTaperHeightMm},
-				{12, "Taper P1 X", EPT_FLOAT, &toolTaperP1x},
-				{13, "Taper P1 Y", EPT_FLOAT, &toolTaperP1y},
+				{9, "Tip Width", EPT_FLOAT, &brush.tipWidthMm},
+				{10, "Max Width", EPT_FLOAT, &brush.maxWidthMm},
+				{11, "Taper Height", EPT_FLOAT, &brush.taperHeightMm},
+				{12, "Taper P1 X", EPT_FLOAT, &brush.taperP1.x},
+				{13, "Taper P1 Y", EPT_FLOAT, &brush.taperP1.y},
 				{14, "Smooth Leads", EPT_BOOL, &smoothLeads},
 				{15, "Lead In", EPT_FLOAT, &leadInMm},
 				{16, "Lead Out", EPT_FLOAT, &leadOutMm},
@@ -140,11 +129,23 @@ struct CToolSettings {
 				{28, "Travel Fillet", EPT_FLOAT, &travelFilletMm},
 				{29, "Lead Hop Comp", EPT_FLOAT, &leadHopCompensation},
 				{30, "Lead Out Curve", EPT_FLOAT, &leadOutCurvePow},
-				{31, "Taper P2 X", EPT_FLOAT, &toolTaperP2x},
-				{32, "Taper P2 Y", EPT_FLOAT, &toolTaperP2y},
+				{31, "Taper P2 X", EPT_FLOAT, &brush.taperP2.x},
+				{32, "Taper P2 Y", EPT_FLOAT, &brush.taperP2.y},
 				{33, "Back to back", EPT_BOOL, &backToBack},
 				{34, "Drop", EPT_FLOAT, &strokeDropMm},
-				{35, "Distance", EPT_FLOAT, &strokeDropDistanceMm}};
+				{35, "Distance", EPT_FLOAT, &strokeDropDistanceMm},
+				{36, "Shape", EPT_ENUM, &brush.shape, kBrushShapeNames, kBrushShapeCount},
+				{37, "Ferrule Width", EPT_FLOAT, &brush.ferruleWidthMm},
+				{38, "Bristle Length", EPT_FLOAT, &brush.bristleLengthMm},
+				{39, "Load Capacity", EPT_FLOAT, &brush.loadCapacityMm},
+				{40, "Lag Compensation", EPT_BOOL, &lagCompensation},
+				{41, "Lag Tip", EPT_FLOAT, &brush.lagTipMm},
+				{42, "Lag Max", EPT_FLOAT, &brush.lagMaxMm},
+				{43, "Lag P1 X", EPT_FLOAT, &brush.lagP1.x},
+				{44, "Lag P1 Y", EPT_FLOAT, &brush.lagP1.y},
+				{45, "Lag P2 X", EPT_FLOAT, &brush.lagP2.x},
+				{46, "Lag P2 Y", EPT_FLOAT, &brush.lagP2.y},
+				{47, "Gap Max", EPT_FLOAT, &brush.gapMaxMm}};
 	}
 };
 

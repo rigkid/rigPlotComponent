@@ -18,7 +18,9 @@ namespace plot {
  * @brief Fingerprint of CToolSettings fields that change emitted G-code / Toolpath 3D.
  * @details Shared so Output dirty tracking and the 3D preview cannot drift. Mixes every
  * field that changes emitted G-code / Toolpath 3D (leads, fillet, feeds, arcs,
- * back-to-back). Brush-width fields stay out - they only affect the bed strip.
+ * back-to-back, lag compensation). Lag / gap / contact Z change emitted XY
+ * (ferrule warp); they are emit geometry, not bed-strip width. Brush-width
+ * fields stay out - they only affect the bed strip and Brush Touch recolour.
  * Position in the mix sequence distinguishes fields; adding one is another mix() line.
  */
 inline uint32_t toolEmitFingerprint(const ecs::CToolSettings& t) {
@@ -27,6 +29,7 @@ inline uint32_t toolEmitFingerprint(const ecs::CToolSettings& t) {
 	auto mixF = [&](float v) { mix(std::bit_cast<uint32_t>(v)); };
 	mixF(t.toolDownZ);
 	mixF(t.toolUpZ);
+	mixF(t.toolContactZ);
 	mixF(t.drawSpeed);
 	mixF(t.travelSpeed);
 	mixF(t.leadInMm);
@@ -50,6 +53,14 @@ inline uint32_t toolEmitFingerprint(const ecs::CToolSettings& t) {
 	mix(t.arcOutput);
 	mix(t.visibleLayersOnly);
 	mix(t.backToBack);
+	mix(t.lagCompensation);
+	mixF(t.brush.lagTipMm);
+	mixF(t.brush.lagMaxMm);
+	mixF(t.brush.lagP1.x);
+	mixF(t.brush.lagP1.y);
+	mixF(t.brush.lagP2.x);
+	mixF(t.brush.lagP2.y);
+	mixF(t.brush.gapMaxMm);
 	mix(static_cast<uint32_t>(t.leadSteps));
 	return h;
 }
