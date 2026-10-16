@@ -15,9 +15,7 @@ namespace ecs {
 struct CBed {
 	std::string presetName;
 
-	std::vector<sProp> GetProperties() {
-		return {{0, "Preset Name", EPT_STRING, &presetName}};
-	}
+	std::vector<sProp> GetProperties() { return {{0, "Preset Name", EPT_STRING, &presetName}}; }
 };
 
 } // namespace ecs
