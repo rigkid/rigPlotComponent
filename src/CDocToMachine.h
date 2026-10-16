@@ -9,7 +9,7 @@ namespace ecs {
  * @brief Derived document to machine pose (cache) - data only.
  * @details `origin*` is machine mm of document (0,0). Axes stay +X +Y.
  * Authority is Place on `CPlotDoc` (`workspaceId`, `offsetX/Y/Z`) plus
- * `CPage::originAnchor`. Fill with `syncDocToMachineFromPlacement`; do not
+ * `CAnchor` on the doc entity. Fill with `syncDocToMachineFromPlacement`; do not
  * edit this component. No GetProperties - inspector edits would be stale.
  */
 struct CDocToMachine {

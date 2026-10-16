@@ -19,8 +19,9 @@ namespace ecs {
 /**
  * @brief Bed edit tool.
  * @details ObjectSelect = black arrow (whole paths). DirectSelect = white arrow
- * (anchors / handles). Pen* = point ops and draw. Rect / Ellipse arm a
- * drag-out shape gesture on the canvas.
+ * (anchors / handles). Pen* = point ops and draw. Rect / Ellipse / Spiral arm a
+ * drag-out shape gesture on the canvas. Brush paints pixels into a placed
+ * image; Wand click-selects a flat colour region on a placed image.
  */
 enum class PathEditTool : uint8_t {
 	DirectSelect = 0,
@@ -30,7 +31,10 @@ enum class PathEditTool : uint8_t {
 	ObjectSelect = 4,
 	Text = 5,
 	Rect = 6,
-	Ellipse = 7
+	Ellipse = 7,
+	Brush = 8,
+	Wand = 9,
+	Spiral = 10
 };
 
 /** @brief Which part of a command is under the cursor / drag. */
@@ -39,7 +43,8 @@ enum class PathEditPart : uint8_t {
 	Endpoint = 1,
 	Control1 = 2,
 	Control2 = 3,
-	Segment = 4
+	Segment = 4,
+	Fill = 5 ///< Interior of a filled path; commandIndex is -1.
 };
 
 /** @brief One selected path - layer index in PlotDoc::layerEntities() order. */
@@ -73,6 +78,20 @@ struct CPathEditSelection {
 	float textSize = 24.f;
 	/** Focused placed image on @p layerIndex (−1 = none). */
 	int imageIndex = -1;
+
+	/** Brush tool dab diameter (document units). */
+	float brushSizeMm = 4.f;
+	/** Wand tool colour tolerance, 0 (exact) .. 1 (everything). */
+	float wandTolerance = 0.25f;
+
+	/** Spiral tool full winds inside the drag box. */
+	float spiralTurns = 6.f;
+	/** 0 = Archimedean (even gaps). 1 = logarithmic (gaps widen outward). */
+	std::uint8_t spiralKind = 0;
+	/** Archimedean inner radius as a fraction of the drag box. */
+	float spiralInner = 0.02f;
+	/** Logarithmic radius multiplier per full turn. */
+	float spiralGrowth = 1.5f;
 
 	/** PenDraw in-progress segment (content mm); clear when idle. */
 	bool previewActive = false;

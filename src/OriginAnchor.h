@@ -3,8 +3,9 @@
 /**
  * @file OriginAnchor.h
  * @brief 3×3 face (+ optional Z height) cuboid cell = local origin.
- * @details Matches `rig.spatial.anchor` `point` / `height`. Origin is an offset
- * into the bounds - axes stay +X +Y +Z. Never encode origin as axis invert.
+ * @details Matches `rig.spatial.anchor` `point` / `height` (`CAnchor` is the
+ * ECS type). Origin is an offset into the bounds - axes stay +X +Y +Z. Never
+ * encode origin as axis invert.
  */
 
 #include <glm/glm.hpp>

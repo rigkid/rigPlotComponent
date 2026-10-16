@@ -5,6 +5,7 @@
 #include "CBed.h"
 #include "CCode.h"
 #include "CSnippet.h"
+#include "MachineAxesIo.h"
 #include "OriginAnchor.h"
 #include "Workzone.h"
 #include "core/TypeJson.h"
@@ -233,6 +234,15 @@ entt::entity ensureBedEntity(MEcs& ecs) {
 json bedToJson(MEcs& ecs, const std::string& name) {
 	json root;
 	root["name"] = name;
+	{
+		ecs::CBed bed;
+		for (auto e : ecs.view<ecs::CBed>()) {
+			bed = ecs.getComponent<ecs::CBed>(e);
+			break;
+		}
+		bed.ensureAxes();
+		root["axes"] = axesToJson<json>(bed.axes);
+	}
 	json zones = json::array();
 	for (auto e : ecs.view<ecs::CArtboard, ecs::CArtboardFixture>()) {
 		zones.push_back(zoneToJson(ecs.getComponent<ecs::CArtboard>(e),
@@ -290,6 +300,14 @@ bool applyBedJson(MEcs& ecs, const json& root, const std::string& path) {
 			ecs::CSnippet snip = snippetFromJson(js);
 			ecs.addComponent<ecs::CSnippet>(e, snip);
 			applySnippetCodeFromJson(ecs, e, snip, js);
+		}
+	}
+	{
+		auto& bed = ecs.getComponent<ecs::CBed>(ensureBedEntity(ecs));
+		if (root.contains("axes")) {
+			axesFromJson(root["axes"], bed.axes);
+		} else {
+			bed.axes = ecs::CBed::defaultAxes();
 		}
 	}
 	spdlog::info("[BedPresets] loaded '{}'", path);

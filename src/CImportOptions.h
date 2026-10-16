@@ -39,6 +39,22 @@ struct CImportOptions {
 	/// Convert SVG / Corel Y-down onto the Y-up host bed at import (and back on export).
 	/// svgEditor leaves this false and draws the page Y-down instead.
 	bool svgFlipY = true;
+	/// Recover a regular n-gon as a circle after DXF load. Off keeps the polyline.
+	bool dxfPromoteFacetedCircles = false;
+	/// Recover an open circular polyline as an arc after DXF load. Off keeps the polyline.
+	bool dxfPromoteFacetedArcs = false;
+	/// DXF is Y-up. Set when the host page is Y-down (svgEditor).
+	bool dxfFlipY = false;
+	/// Shift the drawing so the bbox min sits at the page origin.
+	bool dxfOriginToPage = true;
+	/// Stitch exploded LINE entities that share endpoints into polylines.
+	bool dxfJoinConnected = true;
+	/// Import DXF TEXT / MTEXT / ATTRIB as live text items.
+	bool dxfImportText = false;
+	/// Import DIMENSION graphics (*D blocks) and their measurement text.
+	bool dxfImportDimensions = false;
+	/// Put imported dimension entities on a layer named Dimensions.
+	bool dxfDimensionsOwnLayer = true;
 
 	bool clearExisting(int mode) const { return mode != static_cast<int>(ImportPlaceMode::Append); }
 
@@ -61,7 +77,15 @@ struct CImportOptions {
 				 kImportPlaceModeCount},
 				{3, "G-code Place Mode", EPT_ENUM, &gcodePlaceMode, kImportPlaceModeNames,
 				 kImportPlaceModeCount},
-				{4, "SVG Flip Y", EPT_BOOL, &svgFlipY}};
+				{4, "SVG Flip Y", EPT_BOOL, &svgFlipY},
+				{5, "DXF Promote Circles", EPT_BOOL, &dxfPromoteFacetedCircles},
+				{6, "DXF Promote Arcs", EPT_BOOL, &dxfPromoteFacetedArcs},
+				{7, "DXF Flip Y", EPT_BOOL, &dxfFlipY},
+				{8, "DXF Origin to Page", EPT_BOOL, &dxfOriginToPage},
+				{9, "DXF Join Connected", EPT_BOOL, &dxfJoinConnected},
+				{10, "DXF Import Text", EPT_BOOL, &dxfImportText},
+				{11, "DXF Import Dimensions", EPT_BOOL, &dxfImportDimensions},
+				{12, "DXF Dimensions Own Layer", EPT_BOOL, &dxfDimensionsOwnLayer}};
 	}
 };
 

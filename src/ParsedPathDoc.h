@@ -15,6 +15,7 @@
 #include "CImages.h"
 #include "CPaintLibrary.h"
 #include "CPaths.h"
+#include "CTexts.h"
 
 namespace rigkit {
 namespace plot {
@@ -33,7 +34,9 @@ enum class PathImportMode : uint8_t {
 struct PathSourceLayer {
 	std::string name;
 	glm::vec4 layerColor{0.f, 0.f, 0.f, 1.f};
+	bool visible = true;
 	ecs::CPaths paths;
+	ecs::CTexts texts;
 	std::vector<ecs::ImageItem> images; ///< SVG `<image>` placements (document units)
 };
 

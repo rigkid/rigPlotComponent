@@ -34,6 +34,7 @@
 #include "FaceInsets.h"
 #include "FillStyleIo.h"
 #include "LengthUnit.h"
+#include "MachineAxesIo.h"
 #include "OriginAnchor.h"
 #include "ToolSettingsIo.h"
 #include "core/TypeJson.h"
@@ -440,6 +441,14 @@ bool serializeImportOptions(entt::registry& reg, entt::entity e, ordered_json& j
 	j["gcodePlaceMode"] = clampPlaceMode(o.gcodePlaceMode);
 	j["svgLayerMode"] = clampSvgLayerMode(o.svgLayerMode);
 	j["svgFlipY"] = o.svgFlipY;
+	j["dxfPromoteFacetedCircles"] = o.dxfPromoteFacetedCircles;
+	j["dxfPromoteFacetedArcs"] = o.dxfPromoteFacetedArcs;
+	j["dxfFlipY"] = o.dxfFlipY;
+	j["dxfOriginToPage"] = o.dxfOriginToPage;
+	j["dxfJoinConnected"] = o.dxfJoinConnected;
+	j["dxfImportText"] = o.dxfImportText;
+	j["dxfImportDimensions"] = o.dxfImportDimensions;
+	j["dxfDimensionsOwnLayer"] = o.dxfDimensionsOwnLayer;
 	return true;
 }
 
@@ -451,6 +460,14 @@ bool deserializeImportOptions(entt::registry& reg, entt::entity e, const ordered
 	o.svgLayerMode = clampSvgLayerMode(j.value("svgLayerMode", o.svgLayerMode));
 	// Missing key stays false so older Y-down documents do not invert on export.
 	o.svgFlipY = j.value("svgFlipY", false);
+	o.dxfPromoteFacetedCircles = j.value("dxfPromoteFacetedCircles", o.dxfPromoteFacetedCircles);
+	o.dxfPromoteFacetedArcs = j.value("dxfPromoteFacetedArcs", o.dxfPromoteFacetedArcs);
+	o.dxfFlipY = j.value("dxfFlipY", o.dxfFlipY);
+	o.dxfOriginToPage = j.value("dxfOriginToPage", o.dxfOriginToPage);
+	o.dxfJoinConnected = j.value("dxfJoinConnected", o.dxfJoinConnected);
+	o.dxfImportText = j.value("dxfImportText", o.dxfImportText);
+	o.dxfImportDimensions = j.value("dxfImportDimensions", o.dxfImportDimensions);
+	o.dxfDimensionsOwnLayer = j.value("dxfDimensionsOwnLayer", o.dxfDimensionsOwnLayer);
 	reg.emplace_or_replace<ecs::CImportOptions>(e, o);
 	return true;
 }
@@ -991,14 +1008,22 @@ bool serializeBed(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CBed>(e)) {
 		return false;
 	}
-	j["presetName"] = reg.get<ecs::CBed>(e).presetName;
+	auto b = reg.get<ecs::CBed>(e);
+	b.ensureAxes();
+	j["presetName"] = b.presetName;
+	j["axes"] = axesToJson<ordered_json>(b.axes);
 	return true;
 }
 
 bool deserializeBed(entt::registry& reg, entt::entity e, const ordered_json& j) {
 	ecs::CBed b;
 	b.presetName = j.value("presetName", b.presetName);
-	reg.emplace_or_replace<ecs::CBed>(e, b);
+	if (j.contains("axes")) {
+		axesFromJson(j["axes"], b.axes);
+	} else {
+		b.ensureAxes();
+	}
+	reg.emplace_or_replace<ecs::CBed>(e, std::move(b));
 	return true;
 }
 
@@ -1605,6 +1630,7 @@ bool serializeTexts(entt::registry& reg, entt::entity e, ordered_json& j) {
 		o["fontPath"] = t.fontPath;
 		o["size"] = t.size;
 		o["baseline"] = vec2ToJson(t.baseline);
+		o["rotationDegrees"] = t.rotationDegrees;
 		o["rgba"] = vec4ToJson(t.rgba);
 		items.push_back(std::move(o));
 	}
@@ -1626,6 +1652,7 @@ bool deserializeTexts(entt::registry& reg, entt::entity e, const ordered_json& j
 			} else if (o.contains("baselineMm")) {
 				t.baseline = vec2FromJson(o["baselineMm"], t.baseline);
 			}
+			t.rotationDegrees = o.value("rotationDegrees", t.rotationDegrees);
 			if (o.contains("rgba")) {
 				t.rgba = vec4FromJson(o["rgba"], t.rgba);
 			} else if (o.contains("fill")) {

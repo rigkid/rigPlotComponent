@@ -9,13 +9,102 @@
 namespace rigkit {
 namespace ecs {
 
+/** @brief How A-axis plunger speed follows the head while the stroke is down. */
+enum class ExtrudeMode : int { Even = 0, Steady = 1 };
+
+inline constexpr const char* kExtrudeModeNames[] = {"Even", "Steady"};
+inline constexpr const char* kExtrudeModeIds[] = {"even", "steady"};
+inline constexpr int kExtrudeModeCount = 2;
+
+/** @brief Schema / JSON literal for @p mode; falls back to `even`. */
+inline const char* extrudeModeId(int mode) {
+	if (mode < 0 || mode >= kExtrudeModeCount) {
+		return kExtrudeModeIds[0];
+	}
+	return kExtrudeModeIds[mode];
+}
+
+/** @brief Parse a kebab-case extrude mode id; unknown values become Even. */
+inline int extrudeModeFromId(const std::string& id) {
+	for (int i = 0; i < kExtrudeModeCount; ++i) {
+		if (id == kExtrudeModeIds[i]) {
+			return i;
+		}
+	}
+	return static_cast<int>(ExtrudeMode::Even);
+}
+
+/** @brief Which extra axis the plunger is wired to. None leaves it out of G-code. */
+enum class ExtrudeAxis : int { A = 0, B = 1, C = 2, None = 3 };
+
+inline constexpr const char* kExtrudeAxisNames[] = {"A", "B", "C", "None"};
+inline constexpr const char* kExtrudeAxisIds[] = {"A", "B", "C", "none"};
+inline constexpr int kExtrudeAxisCount = 4;
+
+/** @brief Schema / JSON literal for @p axis; falls back to `A`. */
+inline const char* extrudeAxisId(int axis) {
+	if (axis < 0 || axis >= kExtrudeAxisCount) {
+		return kExtrudeAxisIds[0];
+	}
+	return kExtrudeAxisIds[axis];
+}
+
+/** @brief G-code word for @p axis; unknown values become A. None is unused. */
+inline char extrudeAxisLetter(int axis) {
+	if (axis == static_cast<int>(ExtrudeAxis::B)) {
+		return 'B';
+	}
+	if (axis == static_cast<int>(ExtrudeAxis::C)) {
+		return 'C';
+	}
+	return 'A';
+}
+
+/** @brief Parse an axis letter or name; unknown values become A. */
+inline int extrudeAxisFromId(const std::string& id) {
+	if (id == "B" || id == "b") {
+		return static_cast<int>(ExtrudeAxis::B);
+	}
+	if (id == "C" || id == "c") {
+		return static_cast<int>(ExtrudeAxis::C);
+	}
+	if (id == "none" || id == "None") {
+		return static_cast<int>(ExtrudeAxis::None);
+	}
+	return static_cast<int>(ExtrudeAxis::A);
+}
+
+/** @brief What the plunger does at the start of the next stroke after a retract. */
+enum class PrimeMode : int { Normal = 0, Makeup = 1 };
+
+inline constexpr const char* kPrimeModeNames[] = {"Normal", "Make up"};
+inline constexpr const char* kPrimeModeIds[] = {"normal", "makeup"};
+inline constexpr int kPrimeModeCount = 2;
+
+inline const char* primeModeId(int mode) {
+	if (mode < 0 || mode >= kPrimeModeCount) {
+		return kPrimeModeIds[0];
+	}
+	return kPrimeModeIds[mode];
+}
+
+inline int primeModeFromId(const std::string& id) {
+	for (int i = 0; i < kPrimeModeCount; ++i) {
+		if (id == kPrimeModeIds[i]) {
+			return i;
+		}
+	}
+	return static_cast<int>(PrimeMode::Normal);
+}
+
 /**
  * @brief Machine tool / feed settings - data only.
- * @details Covers the tool Z heights and feeds, the optional smooth lead
- * in / lead out motion, and the physical brush (`brush`) whose mark width
- * is driven by plunge depth (thinner at the tip, fatter at deeper
- * penetration). `presetName` tracks the last loaded/saved tool preset stem.
- * `color` is the preset's display / preview colour (saved with the preset).
+ * @details Covers the tool Z heights and feeds, the optional A-axis plunger
+ * rate, the optional smooth lead in / lead out motion, and the physical
+ * brush (`brush`) whose mark width is driven by plunge depth (thinner at
+ * the tip, fatter at deeper penetration). `presetName` tracks the last
+ * loaded/saved tool preset stem. `color` is the preset's display / preview
+ * colour (saved with the preset).
  */
 struct CToolSettings {
 	std::string presetName;
@@ -25,6 +114,37 @@ struct CToolSettings {
 	float toolUpZ = 5.0f;
 	float drawSpeed = 3000.0f;
 	float travelSpeed = 6000.0f;
+	/// Plunger cruise (mm/s) while the stroke is down. 0 emits no axis words.
+	/// Negative reverses the plunger.
+	float extrudeSpeedMmS = 0.f;
+	/// Even keeps paint per mm; Steady holds this mm/s as the head slows.
+	int extrudeMode = static_cast<int>(ExtrudeMode::Even);
+	/// Extra axis the plunger is on. A is the usual GRBL fourth axis. None = off.
+	int extrudeAxis = static_cast<int>(ExtrudeAxis::A);
+	/// Ceiling on plunger mm/s (kickstart, cruise, retract). 0 = no software cap.
+	float axisMaxMmS = 0.f;
+	/// Fast plunger travel (mm) at the start of every stroke, while XY moves. 0 = off.
+	float kickstartMm = 0.f;
+	/// XY length (mm) before stroke end where retract begins.
+	float retractStartMm = 0.f;
+	/// XY length (mm) before stroke end where retract finishes; after that, no extrude.
+	float retractFinishMm = 0.f;
+	/// Plunger travel (mm) over the start-to-finish window. Speed is derived. 0 = off.
+	float retractMm = 0.f;
+	/// After a retract: start the next stroke as usual, or push a make-up first.
+	int primeMode = static_cast<int>(PrimeMode::Normal);
+	/// Make-up plunger travel (mm) at the next stroke start. Signed; calibrate this.
+	float primeMm = 0.f;
+	/// Turn angle (deg) where the plunger starts easing off. 0 = straight.
+	float cornerFromDeg = 0.f;
+	/// Turn angle (deg) that reaches @ref cornerExtrudeMmS. 180 = reverse.
+	float cornerToDeg = 170.f;
+	/// Plunger rate (mm/s) at a turn of Corner To. Signed like Extrude. 0 = stop.
+	float cornerExtrudeMmS = 0.f;
+	/// Path length (mm) before and after a vertex the ease covers.
+	float cornerDistanceMm = 0.f;
+	/// Off leaves every corner at Extrude, whatever Dist says.
+	bool cornerEnabled = false;
 	bool slowTravels = false; ///< Prefer G1+F over G0 for travels (no rapid).
 	bool visibleLayersOnly = true;
 	/// Extra height (mm toward Tool Up) at stroke landing. 0 = land at Tool Down.
@@ -145,7 +265,22 @@ struct CToolSettings {
 				{44, "Lag P1 Y", EPT_FLOAT, &brush.lagP1.y},
 				{45, "Lag P2 X", EPT_FLOAT, &brush.lagP2.x},
 				{46, "Lag P2 Y", EPT_FLOAT, &brush.lagP2.y},
-				{47, "Gap Max", EPT_FLOAT, &brush.gapMaxMm}};
+				{47, "Gap Max", EPT_FLOAT, &brush.gapMaxMm},
+				{48, "Extrude", EPT_FLOAT, &extrudeSpeedMmS},
+				{49, "Extrude Mode", EPT_ENUM, &extrudeMode, kExtrudeModeNames, kExtrudeModeCount},
+				{50, "Extra Axis", EPT_ENUM, &extrudeAxis, kExtrudeAxisNames, kExtrudeAxisCount},
+				{51, "Max Speed", EPT_FLOAT, &axisMaxMmS},
+				{52, "Kickstart", EPT_FLOAT, &kickstartMm},
+				{53, "Retract Start", EPT_FLOAT, &retractStartMm},
+				{54, "Retract Finish", EPT_FLOAT, &retractFinishMm},
+				{55, "Retract", EPT_FLOAT, &retractMm},
+				{56, "Restart", EPT_ENUM, &primeMode, kPrimeModeNames, kPrimeModeCount},
+				{57, "Make up", EPT_FLOAT, &primeMm},
+				{58, "Corner From", EPT_FLOAT, &cornerFromDeg},
+				{59, "Corner To", EPT_FLOAT, &cornerToDeg},
+				{60, "Corner Extrude", EPT_FLOAT, &cornerExtrudeMmS},
+				{61, "Corner Dist", EPT_FLOAT, &cornerDistanceMm},
+				{62, "Corners", EPT_BOOL, &cornerEnabled}};
 	}
 };
 

@@ -22,6 +22,7 @@ struct TextItem {
 	std::string fontPath = "Roboto-Regular"; ///< Filename under AppPaths fonts (no .ttf)
 	float size = 24.f;						 ///< Em height (document units)
 	glm::vec2 baseline{0.f, 0.f};			 ///< Left end of baseline (document units)
+	float rotationDegrees = 0.f;			 ///< Counter-clockwise from +X (document space)
 	glm::vec4 rgba{0.f, 0.f, 0.f, 1.f};
 };
 

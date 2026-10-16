@@ -182,6 +182,203 @@ inline int easedTravelFeedInt(const ecs::CToolSettings& tool, float distFromStar
 						   easedTravelFeed(tool, distFromStart, distFromEnd, travelLenMm))));
 }
 
+/**
+ * @brief Plunger step and GRBL F for one drawn move of XY length @p xyLenMm.
+ * @details Even keeps paint per mm (`dA` from cruise `drawSpeed`). Steady holds
+ * plunger mm/s (`dA` from the local XY feed). F is the combined XYZ+A length
+ * per minute so the head still travels at @p fxy. Zero extrude speed returns
+ * `dA` 0 and the uncompensated feed.
+ */
+struct ExtrudeStep {
+	float dA = 0.f;
+	int feed = 1;
+};
+
+/** @brief True when the plunger is on. None or zero speed leaves the axis out of G-code. */
+inline bool extrudeEnabled(const ecs::CToolSettings& tool) {
+	return tool.extrudeAxis != static_cast<int>(ecs::ExtrudeAxis::None) &&
+		   tool.extrudeSpeedMmS != 0.f;
+}
+
+/** @brief Clamp a plunger mm/s to Max Speed. 0 Max Speed leaves @p speedMmS. */
+inline float clampAxisSpeed(const ecs::CToolSettings& tool, float speedMmS) {
+	const float cap = std::max(0.f, tool.axisMaxMmS);
+	if (cap == 0.f) {
+		return speedMmS;
+	}
+	return std::clamp(speedMmS, -cap, cap);
+}
+
+/** @brief mm before the end where retract begins. */
+inline float retractStartBeforeEndMm(const ecs::CToolSettings& tool) {
+	return std::max(0.f, tool.retractStartMm);
+}
+
+/** @brief mm before the end where retract finishes and coast starts. */
+inline float retractFinishBeforeEndMm(const ecs::CToolSettings& tool) {
+	return std::clamp(tool.retractFinishMm, 0.f, retractStartBeforeEndMm(tool));
+}
+
+/** @brief True when retract runs over a non-zero start-to-finish window. */
+inline bool retractEnabled(const ecs::CToolSettings& tool) {
+	return extrudeEnabled(tool) && tool.retractMm != 0.f &&
+		   retractStartBeforeEndMm(tool) > retractFinishBeforeEndMm(tool);
+}
+
+/** @brief Derived plunger mm/s that finishes retractMm between Start and Finish. */
+inline float retractRateMmS(const ecs::CToolSettings& tool) {
+	const float windowMm = retractStartBeforeEndMm(tool) - retractFinishBeforeEndMm(tool);
+	const float windowS = windowMm * 60.f / std::max(1.f, tool.drawSpeed);
+	if (windowS <= 1e-6f) {
+		return 0.f;
+	}
+	return clampAxisSpeed(tool, tool.retractMm / windowS);
+}
+
+/** @brief Fast plunger mm/s for the kickstart burst. Uses Max Speed when set. */
+inline float kickstartRateMmS(const ecs::CToolSettings& tool) {
+	if (tool.kickstartMm == 0.f) {
+		return 0.f;
+	}
+	const float sign = (tool.kickstartMm > 0.f) ? 1.f : -1.f;
+	const float cap = std::max(0.f, tool.axisMaxMmS);
+	if (cap > 0.f) {
+		return sign * cap;
+	}
+	return sign * std::max(5.f, std::abs(tool.extrudeSpeedMmS) * 4.f);
+}
+
+/** @brief XY length that consumes @p kickMm at the kickstart rate (Even). */
+inline float kickstartXyMm(const ecs::CToolSettings& tool, float kickMm) {
+	const float rate = std::abs(kickstartRateMmS(tool));
+	if (rate <= 1e-6f || std::abs(kickMm) <= 1e-6f) {
+		return 0.f;
+	}
+	return std::abs(kickMm) * std::max(1.f, tool.drawSpeed) / (rate * 60.f);
+}
+
+/** @brief Arc-length where the plunger switches from extrude to retract. */
+inline float retractStartDist(const ecs::CToolSettings& tool, float strokeLenMm) {
+	return std::max(0.f, strokeLenMm - retractStartBeforeEndMm(tool));
+}
+
+/** @brief Arc-length where retract is done and the rest of the stroke coasts. */
+inline float retractCoastDist(const ecs::CToolSettings& tool, float strokeLenMm) {
+	return std::max(0.f, strokeLenMm - retractFinishBeforeEndMm(tool));
+}
+
+inline ExtrudeStep extrudeStepAt(const ecs::CToolSettings& tool, float xyLenMm, float fxy,
+								 float speedMmS, bool even) {
+	const float Fxy = std::max(1.f, fxy);
+	ExtrudeStep out;
+	out.feed = std::max(1, static_cast<int>(std::lround(Fxy)));
+	if (speedMmS == 0.f || xyLenMm <= 1e-6f) {
+		return out;
+	}
+	const float Va = speedMmS * 60.f;
+	out.dA = even ? xyLenMm * Va / std::max(1.f, tool.drawSpeed) : xyLenMm * Va / Fxy;
+	out.feed = std::max(
+		1, static_cast<int>(std::lround(Fxy * std::hypot(xyLenMm, std::abs(out.dA)) / xyLenMm)));
+	return out;
+}
+
+inline ExtrudeStep extrudeStep(const ecs::CToolSettings& tool, float xyLenMm, float fxy) {
+	return extrudeStepAt(tool, xyLenMm, fxy, clampAxisSpeed(tool, tool.extrudeSpeedMmS),
+						 tool.extrudeMode != static_cast<int>(ecs::ExtrudeMode::Steady));
+}
+
+/** @brief Retract window: derived mm/s (Steady) so retractMm finishes by Finish. */
+inline ExtrudeStep retractStep(const ecs::CToolSettings& tool, float xyLenMm, float fxy) {
+	return extrudeStepAt(tool, xyLenMm, fxy, retractRateMmS(tool), false);
+}
+
+/** @brief True when corner extrusion ease is on. */
+inline bool cornerExtrudeEnabled(const ecs::CToolSettings& tool) {
+	return extrudeEnabled(tool) && tool.cornerEnabled && tool.cornerDistanceMm > 0.f;
+}
+
+/** @brief Turning angle at a vertex: 0 = straight, 180 = reverse. */
+inline float turningAngleDeg(glm::vec2 incoming, glm::vec2 outgoing) {
+	const float d =
+		std::clamp(glm::dot(unitOrFallback(incoming), unitOrFallback(outgoing)), -1.f, 1.f);
+	constexpr float kRad2Deg = 180.f / 3.14159265358979323846f;
+	return std::acos(d) * kRad2Deg;
+}
+
+/** @brief Extrude scale for a turn: cruise at From, cornerExtrudeMmS / cruise at To. */
+inline float cornerAngleScale(const ecs::CToolSettings& tool, float turnDeg) {
+	const float cruise = tool.extrudeSpeedMmS;
+	if (cruise == 0.f) {
+		return 1.f;
+	}
+	const float from = std::max(0.f, tool.cornerFromDeg);
+	const float to = std::max(from, tool.cornerToDeg);
+	float t = 0.f;
+	if (turnDeg >= to - 1e-4f) {
+		t = 1.f;
+	} else if (turnDeg > from + 1e-4f) {
+		t = (turnDeg - from) / (to - from);
+	}
+	const float speed = cruise + (tool.cornerExtrudeMmS - cruise) * t;
+	return speed / cruise;
+}
+
+/** @brief Interior vertex where the plunger eases: arc-length and scale at the kink. */
+struct CornerCut {
+	float dist = 0.f;
+	float scale = 1.f;
+};
+
+/** @brief Interior turns of @p stroke that sit at or above Corner From. */
+inline std::vector<CornerCut> strokeCornerCuts(const ecs::CToolSettings& tool,
+											   const std::vector<glm::vec2>& stroke) {
+	std::vector<CornerCut> out;
+	if (!cornerExtrudeEnabled(tool) || stroke.size() < 3) {
+		return out;
+	}
+	float dist = 0.f;
+	for (size_t i = 1; i + 1 < stroke.size(); ++i) {
+		dist += glm::length(stroke[i] - stroke[i - 1]);
+		const float turn = turningAngleDeg(stroke[i] - stroke[i - 1], stroke[i + 1] - stroke[i]);
+		const float scale = cornerAngleScale(tool, turn);
+		if (std::abs(scale - 1.f) > 1e-4f) {
+			out.push_back({dist, scale});
+		}
+	}
+	return out;
+}
+
+/** @brief Extrude scale at @p distMm: 1 outside every window, fading to the vertex scale. */
+inline float cornerExtrudeScale(const ecs::CToolSettings& tool, const std::vector<CornerCut>& cuts,
+								float distMm) {
+	if (cuts.empty()) {
+		return 1.f;
+	}
+	const float D = tool.cornerDistanceMm;
+	float s = 1.f;
+	for (const auto& c : cuts) {
+		const float d = std::abs(distMm - c.dist);
+		if (d >= D) {
+			continue;
+		}
+		const float t = 1.f - d / D;
+		s = std::min(s, 1.f + (c.scale - 1.f) * t);
+	}
+	return s;
+}
+
+/** @brief True when a corner window overlaps (fromMm, toMm]. */
+inline bool cornerWindowOverlaps(const std::vector<CornerCut>& cuts, float fromMm, float toMm,
+								 float distanceMm) {
+	const float D = std::max(0.f, distanceMm);
+	for (const auto& c : cuts) {
+		if (c.dist + D > fromMm + 1e-4f && c.dist - D < toMm - 1e-4f) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // ── Heights ──────────────────────────────────────────────────────────────────
 
 /** @brief Effective hover height above tool-down (mm), clamped to the up travel. */

@@ -1,6 +1,7 @@
 #include "ToolSettingsIo.h"
 #include "core/TypeJson.h"
 
+#include <algorithm>
 #include <string>
 
 namespace rigkit {
@@ -61,6 +62,21 @@ void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 	j["toolUpZ"] = t.toolUpZ;
 	j["drawSpeed"] = t.drawSpeed;
 	j["travelSpeed"] = t.travelSpeed;
+	j["extrudeSpeedMmS"] = t.extrudeSpeedMmS;
+	j["extrudeMode"] = ecs::extrudeModeId(t.extrudeMode);
+	j["extrudeAxis"] = ecs::extrudeAxisId(t.extrudeAxis);
+	j["axisMaxMmS"] = t.axisMaxMmS;
+	j["kickstartMm"] = t.kickstartMm;
+	j["retractStartMm"] = t.retractStartMm;
+	j["retractFinishMm"] = t.retractFinishMm;
+	j["retractMm"] = t.retractMm;
+	j["primeMode"] = ecs::primeModeId(t.primeMode);
+	j["primeMm"] = t.primeMm;
+	j["cornerFromDeg"] = t.cornerFromDeg;
+	j["cornerToDeg"] = t.cornerToDeg;
+	j["cornerExtrudeMmS"] = t.cornerExtrudeMmS;
+	j["cornerDistanceMm"] = t.cornerDistanceMm;
+	j["cornerEnabled"] = t.cornerEnabled;
 	j["slowTravels"] = t.slowTravels;
 	j["visibleLayersOnly"] = t.visibleLayersOnly;
 	j["strokeDropMm"] = t.strokeDropMm;
@@ -99,6 +115,37 @@ void toolSettingsFromJson(const json& j, ecs::CToolSettings& t) {
 	t.toolUpZ = j.value("toolUpZ", t.toolUpZ);
 	t.drawSpeed = j.value("drawSpeed", t.drawSpeed);
 	t.travelSpeed = j.value("travelSpeed", t.travelSpeed);
+	t.extrudeSpeedMmS = j.value("extrudeSpeedMmS", t.extrudeSpeedMmS);
+	if (j.contains("extrudeMode") && j["extrudeMode"].is_string()) {
+		t.extrudeMode = ecs::extrudeModeFromId(j["extrudeMode"].get<std::string>());
+	}
+	if (j.contains("extrudeAxis") && j["extrudeAxis"].is_string()) {
+		t.extrudeAxis = ecs::extrudeAxisFromId(j["extrudeAxis"].get<std::string>());
+	}
+	t.axisMaxMmS = j.value("axisMaxMmS", t.axisMaxMmS);
+	t.kickstartMm = j.value("kickstartMm", t.kickstartMm);
+	if (j.contains("retractStartMm")) {
+		t.retractStartMm = j.value("retractStartMm", t.retractStartMm);
+	} else {
+		t.retractStartMm = j.value("retractBeforeEndMm", t.retractStartMm);
+	}
+	t.retractFinishMm = j.value("retractFinishMm", t.retractFinishMm);
+	if (j.contains("retractMm")) {
+		t.retractMm = j.value("retractMm", t.retractMm);
+	} else if (j.contains("retractSpeedMmS")) {
+		const float windowMm = std::max(0.f, t.retractStartMm - t.retractFinishMm);
+		const float windowS = windowMm * 60.f / std::max(1.f, t.drawSpeed);
+		t.retractMm = j.value("retractSpeedMmS", 0.f) * windowS;
+	}
+	if (j.contains("primeMode") && j["primeMode"].is_string()) {
+		t.primeMode = ecs::primeModeFromId(j["primeMode"].get<std::string>());
+	}
+	t.primeMm = j.value("primeMm", t.primeMm);
+	t.cornerFromDeg = j.value("cornerFromDeg", t.cornerFromDeg);
+	t.cornerToDeg = j.value("cornerToDeg", t.cornerToDeg);
+	t.cornerExtrudeMmS = j.value("cornerExtrudeMmS", t.cornerExtrudeMmS);
+	t.cornerDistanceMm = j.value("cornerDistanceMm", t.cornerDistanceMm);
+	t.cornerEnabled = j.value("cornerEnabled", t.cornerEnabled);
 	t.slowTravels = j.value("slowTravels", t.slowTravels);
 	t.visibleLayersOnly = j.value("visibleLayersOnly", t.visibleLayersOnly);
 	t.strokeDropMm = j.value("strokeDropMm", t.strokeDropMm);

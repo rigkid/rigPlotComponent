@@ -1,10 +1,10 @@
 #include "DocPlacement.h"
 
+#include "CAnchor.h"
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CDocToMachine.h"
 #include "CPage.h"
-#include "OriginAnchor.h"
 
 namespace rigkit {
 namespace plot {
@@ -17,7 +17,7 @@ struct CornerInset {
 
 CornerInset docCornerInset(MEcs& ecs, uint32_t docId) {
 	glm::vec2 size{210.f, 297.f};
-	int anchor = kAnchorTopLeft;
+	ecs::CAnchor origin;
 	for (auto e : ecs.view<ecs::CPlotDoc>()) {
 		if (ecs.getComponent<ecs::CPlotDoc>(e).docId != docId) {
 			continue;
@@ -25,11 +25,13 @@ CornerInset docCornerInset(MEcs& ecs, uint32_t docId) {
 		if (ecs.hasComponent<ecs::CPage>(e)) {
 			const auto& page = ecs.getComponent<ecs::CPage>(e);
 			size = {page.width, page.height};
-			anchor = page.originAnchor;
+		}
+		if (ecs.hasComponent<ecs::CAnchor>(e)) {
+			origin = ecs.getComponent<ecs::CAnchor>(e);
 		}
 		break;
 	}
-	const glm::vec2 off = anchorOffsetMm(anchor, size);
+	const glm::vec2 off = origin.faceOffsetMm(size) + origin.offset;
 	return {off.x, off.y};
 }
 
