@@ -50,8 +50,16 @@ bool writePlacementFromDocToMachine(ecs::CPlotDoc& meta, MEcs& ecs);
 bool syncDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId);
 
 /**
- * @brief Rewrite zone-local Place after the zone Origin cell changes.
- * @details Paper stays in machine mm.
+ * @brief Sync documents on @p zoneId and every descendant workzone.
+ * @details After a parent origin/rect ride moves children, each child's
+ * attached documents must rebuild `CDocToMachine` from the new zone origin.
+ */
+bool syncDocumentsUnderZone(MEcs& ecs, const std::string& zoneId);
+
+/**
+ * @brief Rewrite zone-local Place so paper stays in machine mm after the zone Origin moves.
+ * @details Inverse of riding (`syncDocumentsAttachedToZone`). Origin-cell UI rides
+ * attached documents; use this when the sheet must not jump.
  */
 bool reexpressDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId);
 

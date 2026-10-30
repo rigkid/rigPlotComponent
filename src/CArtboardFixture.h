@@ -3,9 +3,9 @@
 #include <string>
 #include <vector>
 
-#include "ecs/PropertyReflection.h"
 #include "DocEdgeInsets.h"
 #include "OriginAnchor.h"
+#include "ecs/PropertyReflection.h"
 
 namespace rigkit {
 namespace ecs {
@@ -26,8 +26,8 @@ struct ZonePosition {
  * outer envelope - same channels as RigWorks page margins.
  */
 struct CArtboardFixture {
-	float zMin = 0.f;   ///< Floor of the volume (machine Z)
-	float height = 0.f; ///< Z extent mm; 0 to Toolpath3D falls back to tool-up Z
+	float zMin = 0.f;	///< Floor of the volume (machine Z)
+	float height = 0.f; ///< Z extent mm; 0 = flat floor (preview draws an outline, not a box)
 	/// RigWorks `rig.spatial.anchor.height` cell over [zMin, zMin+height] - the
 	/// Z the tool arrives at on a snippet detour. Max (fixture top) by default;
 	/// height 0 keeps the travel Z (no arrival move).
@@ -36,8 +36,18 @@ struct CArtboardFixture {
 	std::vector<ZonePosition> positions;
 
 	/** @brief Z of local 0 (machine mm) - the anchor height cell over [zMin, zMin+height]. */
-	float originZ() const {
-		return plot::anchorOffsetZ(originHeight, zMin, zMin + height);
+	float originZ() const { return plot::anchorOffsetZ(originHeight, zMin, zMin + height); }
+
+	/**
+	 * @brief Move the volume so local 0 sits at @p z (keeps Height).
+	 * @details Height 0: floor and local 0 are the same value.
+	 */
+	void setOriginZ(float z) {
+		if (height <= 0.f) {
+			zMin = z;
+			return;
+		}
+		zMin = z - plot::anchorOffsetZ(originHeight, 0.f, height);
 	}
 
 	std::string modelPath;

@@ -142,6 +142,21 @@ bool syncDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId) {
 	return any;
 }
 
+bool syncDocumentsUnderZone(MEcs& ecs, const std::string& zoneId) {
+	if (workspaceIsUnattached(zoneId)) {
+		return false;
+	}
+	bool any = syncDocumentsAttachedToZone(ecs, zoneId);
+	for (auto e : ecs.view<ecs::CArtboard, ecs::CArtboardFixture>()) {
+		const auto& board = ecs.getComponent<ecs::CArtboard>(e);
+		if (board.parentId != zoneId) {
+			continue;
+		}
+		any |= syncDocumentsUnderZone(ecs, board.id);
+	}
+	return any;
+}
+
 bool reexpressDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId) {
 	if (workspaceIsUnattached(zoneId)) {
 		return false;
