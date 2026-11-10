@@ -35,7 +35,7 @@ struct CGradient {
 	std::vector<CGradientStop> stops;
 	Kind kind = Kind::Linear;
 	Interp interp = Interp::RGB;  ///< Host extension
-	Spread spread = Spread::Pad;  ///< Host extension
+	Spread spread = Spread::Pad;  ///< `rig.paint.gradient` spread (pad / repeat / mirror)
 	float angle = 90.f;			  ///< Linear host stand-in for p0/p1, degrees
 	glm::vec2 center{0.5f, 0.5f}; ///< Radial host stand-in for p0
 	float innerRadius = 0.f;	  ///< Radial host stand-in

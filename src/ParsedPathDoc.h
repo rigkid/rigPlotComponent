@@ -48,6 +48,16 @@ struct PathSourceLayer {
 struct ParsedPathDoc {
 	std::vector<PathSourceLayer> layers;
 	ecs::CPaintLibrary paints;
+	struct Clip {
+		std::string id;
+		ecs::CPath path;
+	};
+	std::vector<Clip> clips;
+	struct FontFace {
+		std::string family;
+		std::string href;
+	};
+	std::vector<FontFace> fontFaces;
 	float minX = 0.f;
 	float minY = 0.f;
 	float contentW = 0.f;

@@ -65,6 +65,16 @@ struct CPaths {
 	std::vector<std::vector<float>> pathDash;
 	/// Pattern start offset (mm). Missing slot = 0.
 	std::vector<float> pathDashOffset;
+	/// 0 = butt, 1 = square, 2 = round. Missing slot = butt.
+	std::vector<uint8_t> pathStrokeCap;
+	/// 0 = miter, 1 = bevel, 2 = round. Missing slot = miter.
+	std::vector<uint8_t> pathStrokeJoin;
+	/// Miter limit. Missing slot = 4.
+	std::vector<float> pathMiterLimit;
+	/// Clip contour id (empty = none). Parallel to paths.
+	std::vector<std::string> pathClipId;
+	/// SVG / document path id (empty = none). Parallel to paths.
+	std::vector<std::string> pathId;
 
 	bool empty() const { return paths.empty(); }
 	bool isTravel(size_t i) const {
@@ -157,6 +167,11 @@ struct CPaths {
 		pathFillRule.clear();
 		pathDash.clear();
 		pathDashOffset.clear();
+		pathStrokeCap.clear();
+		pathStrokeJoin.clear();
+		pathMiterLimit.clear();
+		pathClipId.clear();
+		pathId.clear();
 	}
 };
 

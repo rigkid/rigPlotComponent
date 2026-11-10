@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <glm/glm.hpp>
 #include <string>
 #include <vector>
@@ -24,6 +25,23 @@ struct TextItem {
 	glm::vec2 baseline{0.f, 0.f};			 ///< Left end of baseline (document units)
 	float rotationDegrees = 0.f;			 ///< Counter-clockwise from +X (document space)
 	glm::vec4 rgba{0.f, 0.f, 0.f, 1.f};
+	int pathIndex = -1; ///< Layer path this run follows; -1 = straight baseline
+	std::string pathHref; ///< textPath target id when pathIndex is still unresolved
+	float startOffset = 0.f;
+	enum class OffsetMode : uint8_t { Length, Ratio };
+	enum class Method : uint8_t { Align, Stretch };
+	enum class Spacing : uint8_t { Auto, Exact };
+	enum class Side : uint8_t { Left, Right };
+	enum class Anchor : uint8_t { Start, Middle, End };
+	enum class WritingMode : uint8_t { HorizontalTb, VerticalRl, VerticalLr };
+	OffsetMode startOffsetMode = OffsetMode::Length;
+	Method method = Method::Align;
+	Spacing spacing = Spacing::Exact;
+	Side side = Side::Left;
+	Anchor anchor = Anchor::Start;
+	WritingMode writingMode = WritingMode::HorizontalTb;
+	float tracking = 0.f;
+	std::string clipId;
 };
 
 /**

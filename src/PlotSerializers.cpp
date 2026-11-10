@@ -193,6 +193,11 @@ bool serializePaths(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["pathFillRule"] = bag.pathFillRule;
 	j["pathDash"] = bag.pathDash;
 	j["pathDashOffset"] = bag.pathDashOffset;
+	j["pathStrokeCap"] = bag.pathStrokeCap;
+	j["pathStrokeJoin"] = bag.pathStrokeJoin;
+	j["pathMiterLimit"] = bag.pathMiterLimit;
+	j["pathClipId"] = bag.pathClipId;
+	j["pathId"] = bag.pathId;
 	return true;
 }
 
@@ -248,6 +253,21 @@ bool deserializePaths(entt::registry& reg, entt::entity e, const ordered_json& j
 	}
 	if (j.contains("pathDashOffset") && j["pathDashOffset"].is_array()) {
 		bag.pathDashOffset = j["pathDashOffset"].get<std::vector<float>>();
+	}
+	if (j.contains("pathStrokeCap") && j["pathStrokeCap"].is_array()) {
+		bag.pathStrokeCap = j["pathStrokeCap"].get<std::vector<uint8_t>>();
+	}
+	if (j.contains("pathStrokeJoin") && j["pathStrokeJoin"].is_array()) {
+		bag.pathStrokeJoin = j["pathStrokeJoin"].get<std::vector<uint8_t>>();
+	}
+	if (j.contains("pathMiterLimit") && j["pathMiterLimit"].is_array()) {
+		bag.pathMiterLimit = j["pathMiterLimit"].get<std::vector<float>>();
+	}
+	if (j.contains("pathClipId") && j["pathClipId"].is_array()) {
+		bag.pathClipId = j["pathClipId"].get<std::vector<std::string>>();
+	}
+	if (j.contains("pathId") && j["pathId"].is_array()) {
+		bag.pathId = j["pathId"].get<std::vector<std::string>>();
 	}
 	reg.emplace_or_replace<ecs::CPaths>(e, std::move(bag));
 	return true;
@@ -1632,6 +1652,15 @@ bool serializeTexts(entt::registry& reg, entt::entity e, ordered_json& j) {
 		o["baseline"] = vec2ToJson(t.baseline);
 		o["rotationDegrees"] = t.rotationDegrees;
 		o["rgba"] = vec4ToJson(t.rgba);
+		o["pathIndex"] = t.pathIndex;
+		if (!t.pathHref.empty()) {
+			o["pathHref"] = t.pathHref;
+		}
+		o["startOffset"] = t.startOffset;
+		o["tracking"] = t.tracking;
+		if (!t.clipId.empty()) {
+			o["clipId"] = t.clipId;
+		}
 		items.push_back(std::move(o));
 	}
 	j["items"] = std::move(items);
@@ -1658,6 +1687,11 @@ bool deserializeTexts(entt::registry& reg, entt::entity e, const ordered_json& j
 			} else if (o.contains("fill")) {
 				t.rgba = vec4FromJson(o["fill"], t.rgba);
 			}
+			t.pathIndex = o.value("pathIndex", t.pathIndex);
+			t.pathHref = o.value("pathHref", t.pathHref);
+			t.startOffset = o.value("startOffset", t.startOffset);
+			t.tracking = o.value("tracking", t.tracking);
+			t.clipId = o.value("clipId", t.clipId);
 			bag.items.push_back(std::move(t));
 		}
 	}
