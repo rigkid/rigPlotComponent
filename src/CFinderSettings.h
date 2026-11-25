@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "PlotFinderType.h"
@@ -251,6 +252,7 @@ enum class StampDither : int {
  * @brief Resize / filter / process before StampGrid maps to gradation.
  * @details Cell pitch comes from the tool die when `useToolStampSize` is set.
  * One colour / one pad this pass — multi-pad plates later.
+ * Empty image buckets burn into the excess workzone (wrap when full).
  */
 struct StampProcessSettings {
 	int dither = static_cast<int>(StampDither::FloydSteinberg);
@@ -262,6 +264,8 @@ struct StampProcessSettings {
 	float cellWMm = 10.f;
 	float cellHMm = 10.f;
 	float skipWhite = 0.92f; ///< brightness above this → no stamp
+	/// Bed workzone id for Schedule A burns. Empty = skip empty buckets.
+	std::string excessZoneId = "stamp_excess";
 };
 
 /**

@@ -1276,7 +1276,8 @@ bool serializeFinder(entt::registry& reg, entt::entity e, ordered_json& j) {
 						 {"useToolStampSize", s.stampProcess.useToolStampSize},
 						 {"cellWMm", s.stampProcess.cellWMm},
 						 {"cellHMm", s.stampProcess.cellHMm},
-						 {"skipWhite", s.stampProcess.skipWhite}};
+						 {"skipWhite", s.stampProcess.skipWhite},
+						 {"excessZoneId", s.stampProcess.excessZoneId}};
 	return true;
 }
 
@@ -1512,6 +1513,7 @@ bool deserializeFinder(entt::registry& reg, entt::entity e, const ordered_json& 
 		s.stampProcess.cellWMm = p.value("cellWMm", s.stampProcess.cellWMm);
 		s.stampProcess.cellHMm = p.value("cellHMm", s.stampProcess.cellHMm);
 		s.stampProcess.skipWhite = p.value("skipWhite", s.stampProcess.skipWhite);
+		s.stampProcess.excessZoneId = p.value("excessZoneId", s.stampProcess.excessZoneId);
 	}
 	reg.emplace_or_replace<ecs::CFinderSettings>(e, s);
 	return true;
