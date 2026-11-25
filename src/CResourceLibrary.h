@@ -15,7 +15,7 @@ namespace rigkit {
 namespace ecs {
 
 /// Source file type a library entry points at.
-enum class ResourceKind { Svg = 0, Dxf = 1, Gcode = 2, Obj = 3 };
+enum class ResourceKind { Svg = 0, Dxf = 1, Gcode = 2, Obj = 3, Image = 4 };
 
 /** @brief One library row - path + display name; no GPU thumbs in POD. */
 struct ResourceEntry {
@@ -25,7 +25,7 @@ struct ResourceEntry {
 };
 
 /**
- * @brief Doc-owned Resources library (SVG / DXF / G-code / OBJ).
+ * @brief Doc-owned Resources library (SVG / DXF / G-code / OBJ / Image).
  * @details Lives on the plot-doc entity. Snippets are bed-scoped (`CSnippet`).
  * OBJ rows pair with `scene-prop:` mesh entities in Toolpath 3D.
  */

@@ -240,6 +240,30 @@ struct CurveFitSettings {
 	int handleMode = static_cast<int>(CurveHandleMode::CollinearSmooth);
 };
 
+/** @brief Dither for stamp-resolution process (before gradation map). */
+enum class StampDither : int {
+	None = 0,
+	FloydSteinberg = 1,
+	Bayer = 2
+};
+
+/**
+ * @brief Resize / filter / process before StampGrid maps to gradation.
+ * @details Cell pitch comes from the tool die when `useToolStampSize` is set.
+ * One colour / one pad this pass — multi-pad plates later.
+ */
+struct StampProcessSettings {
+	int dither = static_cast<int>(StampDither::FloydSteinberg);
+	bool invert = false;
+	float contrast = 1.f;	 ///< 1 = linear; >1 expands midtones
+	float blackPoint = 0.f;	 ///< brightness 0..1 crushed to black
+	float whitePoint = 1.f;	 ///< brightness 0..1 crushed to white
+	bool useToolStampSize = true;
+	float cellWMm = 10.f;
+	float cellHMm = 10.f;
+	float skipWhite = 0.92f; ///< brightness above this → no stamp
+};
+
 /**
  * @brief Per-layer finder selection + settings bag - data only.
  * @details Holds tuning for every finder type so switching does not lose fields.
@@ -271,6 +295,7 @@ struct CFinderSettings {
 	CompositeFinderSettings compositeFinder;
 	PaintStrokesSettings paintStrokes;
 	CurveFitSettings curveFit;
+	StampProcessSettings stampProcess;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Brush Index", EPT_INT, &brushIndex},

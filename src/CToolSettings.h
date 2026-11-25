@@ -4,10 +4,35 @@
 #include <string>
 #include <vector>
 #include "CBrush.h"
+#include "CKnife.h"
+#include "CStamp.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
 namespace ecs {
+
+/** @brief Which tip profile the tool holds. Brush / Stamp / Knife stay on the tool together. */
+enum class ToolProfileKind : int { Brush = 0, Stamp = 1, Knife = 2 };
+
+inline constexpr const char* kToolProfileKindNames[] = {"Brush", "Stamp", "Knife"};
+inline constexpr const char* kToolProfileKindIds[] = {"brush", "stamp", "knife"};
+inline constexpr int kToolProfileKindCount = 3;
+
+inline const char* toolProfileKindId(int kind) {
+	if (kind < 0 || kind >= kToolProfileKindCount) {
+		return kToolProfileKindIds[0];
+	}
+	return kToolProfileKindIds[kind];
+}
+
+inline int toolProfileKindFromId(const std::string& id) {
+	for (int i = 0; i < kToolProfileKindCount; ++i) {
+		if (id == kToolProfileKindIds[i]) {
+			return i;
+		}
+	}
+	return static_cast<int>(ToolProfileKind::Brush);
+}
 
 /** @brief How A-axis plunger speed follows the head while the stroke is down. */
 enum class ExtrudeMode : int { Even = 0, Steady = 1 };
@@ -100,15 +125,17 @@ inline int primeModeFromId(const std::string& id) {
 /**
  * @brief Machine tool / feed settings - data only.
  * @details Covers the tool Z heights and feeds, the optional A-axis plunger
- * rate, the optional smooth lead in / lead out motion, and the physical
- * brush (`brush`) whose mark width is driven by plunge depth (thinner at
- * the tip, fatter at deeper penetration). `presetName` tracks the last
- * loaded/saved tool preset stem. `color` is the preset's display / preview
- * colour (saved with the preset).
+ * rate, the optional smooth lead in / lead out motion, and the tip profile
+ * (`profileKind` + `brush` / `stamp` / `knife`). Brush mark width is driven
+ * by plunge depth; stamp and knife use a constant footprint. `presetName`
+ * tracks the last loaded/saved tool preset stem. `color` is the preset's
+ * display / preview colour (saved with the preset).
  */
 struct CToolSettings {
 	std::string presetName;
 	glm::vec4 color{0.2f, 0.2f, 0.2f, 1.f};
+	/// Active tip family. All three profile objects stay filled for presets.
+	int profileKind = static_cast<int>(ToolProfileKind::Brush);
 
 	float toolDownZ = 0.0f;
 	float toolUpZ = 5.0f;
@@ -156,12 +183,17 @@ struct CToolSettings {
 	float toolContactZ = 0.0f;
 	/// Hair in the holder. Width-vs-depth lives here; mounting Z stays above.
 	CBrush brush;
+	/// Fixed die footprint and pad-load opacities.
+	CStamp stamp;
+	/// Kerf and blade geometry. Offset does not move G-code XY by itself.
+	CKnife knife;
 	/// Keep every stroke in the same direction so lead-ins sit together
 	/// and lead-outs sit together. Merge/sort will not reverse to shorten
 	/// hops. S Fill drops its joins so each row can lift and get fed.
 	bool backToBack = false;
 	/// Warp the emitted tool center ahead of the contact path by lag(z).
 	/// Off leaves the machine on the artwork; the mark then trails.
+	/// Brush-only; stamp and knife ignore lag.
 	bool lagCompensation = false;
 
 	/// Replace the square tool-up / travel / tool-down corner with a curved XYZ
@@ -280,7 +312,15 @@ struct CToolSettings {
 				{59, "Corner To", EPT_FLOAT, &cornerToDeg},
 				{60, "Corner Extrude", EPT_FLOAT, &cornerExtrudeMmS},
 				{61, "Corner Dist", EPT_FLOAT, &cornerDistanceMm},
-				{62, "Corners", EPT_BOOL, &cornerEnabled}};
+				{62, "Corners", EPT_BOOL, &cornerEnabled},
+				{63, "Profile", EPT_ENUM, &profileKind, kToolProfileKindNames,
+				 kToolProfileKindCount},
+				{64, "Stamp Width", EPT_FLOAT, &stamp.widthMm},
+				{65, "Stamp Height", EPT_FLOAT, &stamp.heightMm},
+				{66, "Stamp Shape", EPT_ENUM, &stamp.shape, kStampShapeNames, kStampShapeCount},
+				{67, "Kerf", EPT_FLOAT, &knife.kerfMm},
+				{68, "Knife Offset", EPT_FLOAT, &knife.offsetMm},
+				{69, "Blade Angle", EPT_FLOAT, &knife.angleDeg}};
 	}
 };
 

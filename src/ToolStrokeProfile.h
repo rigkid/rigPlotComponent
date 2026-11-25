@@ -120,8 +120,12 @@ inline float lagShape01(const ecs::CBrush& brush, float t) {
 /**
  * @brief Contact-patch lag (mm) at absolute machine Z.
  * @details Trails the handle axis. Zero taper height holds @c lagTipMm.
+ * Stamp and knife have no lag.
  */
 inline float lagAtZ(const ecs::CToolSettings& tool, float z) {
+	if (tool.profileKind != static_cast<int>(ecs::ToolProfileKind::Brush)) {
+		return 0.f;
+	}
 	const float tip = std::max(0.f, tool.brush.lagTipMm);
 	const float maxL = std::max(0.f, tool.brush.lagMaxMm);
 	const float H = std::max(0.f, tool.brush.taperHeightMm);
@@ -135,8 +139,12 @@ inline float lagAtZ(const ecs::CToolSettings& tool, float z) {
 /**
  * @brief Tip-to-patch-center gap (mm) at absolute machine Z.
  * @details Zero at contact, linear to @c gapMaxMm at full taper depth.
+ * Stamp and knife have no gap.
  */
 inline float gapAtZ(const ecs::CToolSettings& tool, float z) {
+	if (tool.profileKind != static_cast<int>(ecs::ToolProfileKind::Brush)) {
+		return 0.f;
+	}
 	const float gap = std::max(0.f, tool.brush.gapMaxMm);
 	if (gap <= 1e-6f) {
 		return 0.f;
@@ -146,11 +154,18 @@ inline float gapAtZ(const ecs::CToolSettings& tool, float z) {
 
 /**
  * @brief Mark width (mm) at absolute machine Z.
- * @details Depth is measured below toolContactZ in the plunge direction
+ * @details Brush: depth below toolContactZ in the plunge direction
  * (toward toolDownZ from toolUpZ). Zero taper height reproduces a constant-width
- * pen. Above contact the width clamps to tip width.
+ * pen. Above contact the width clamps to tip width. Stamp: constant die width.
+ * Knife: constant kerf.
  */
 inline float widthAtZ(const ecs::CToolSettings& tool, float z) {
+	if (tool.profileKind == static_cast<int>(ecs::ToolProfileKind::Stamp)) {
+		return std::max(0.f, tool.stamp.widthMm);
+	}
+	if (tool.profileKind == static_cast<int>(ecs::ToolProfileKind::Knife)) {
+		return std::max(0.f, tool.knife.kerfMm);
+	}
 	const float tip = std::max(0.f, tool.brush.tipWidthMm);
 	const float maxW = std::max(tip, tool.brush.maxWidthMm);
 	const float H = std::max(0.f, tool.brush.taperHeightMm);
@@ -169,9 +184,13 @@ inline float widthAtZ(const ecs::CToolSettings& tool, float z) {
  * @brief Absolute machine Z that produces @p widthMm on this tool's brush.
  * @details Inverse of @ref widthAtZ. Bisects plunge depth over 0 to taper
  * height. Widths outside the tip-to-max range clamp to that range. A zero
- * taper (constant-width pen) returns Tool Down Z.
+ * taper (constant-width pen) returns Tool Down Z. Stamp and knife return
+ * Tool Down Z (constant mark width).
  */
 inline float zAtWidth(const ecs::CToolSettings& tool, float widthMm) {
+	if (tool.profileKind != static_cast<int>(ecs::ToolProfileKind::Brush)) {
+		return tool.toolDownZ;
+	}
 	const float tip = std::max(0.f, tool.brush.tipWidthMm);
 	const float maxW = std::max(tip, tool.brush.maxWidthMm);
 	const float H = std::max(0.f, tool.brush.taperHeightMm);

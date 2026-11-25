@@ -24,6 +24,7 @@
 #include "CResourceLibrary.h"
 #include "CSnippet.h"
 #include "CSourcePlacement.h"
+#include "CStampPreview.h"
 #include "CTexts.h"
 #include "CToolPaint.h"
 #include "CToolSettings.h"
@@ -190,6 +191,7 @@ bool serializePaths(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["pathZOffsets"] = bag.pathZOffsets;
 	j["pathTravel"] = bag.pathTravel;
 	j["pathLiteral"] = bag.pathLiteral;
+	j["pathStampStep"] = bag.pathStampStep;
 	j["pathFillRule"] = bag.pathFillRule;
 	j["pathDash"] = bag.pathDash;
 	j["pathDashOffset"] = bag.pathDashOffset;
@@ -244,6 +246,9 @@ bool deserializePaths(entt::registry& reg, entt::entity e, const ordered_json& j
 	}
 	if (j.contains("pathLiteral") && j["pathLiteral"].is_array()) {
 		bag.pathLiteral = j["pathLiteral"].get<std::vector<uint8_t>>();
+	}
+	if (j.contains("pathStampStep") && j["pathStampStep"].is_array()) {
+		bag.pathStampStep = j["pathStampStep"].get<std::vector<int8_t>>();
 	}
 	if (j.contains("pathFillRule") && j["pathFillRule"].is_array()) {
 		bag.pathFillRule = j["pathFillRule"].get<std::vector<uint8_t>>();
@@ -384,6 +389,8 @@ const char* resourceKindToString(ecs::ResourceKind k) {
 		return "gcode";
 	case ecs::ResourceKind::Obj:
 		return "obj";
+	case ecs::ResourceKind::Image:
+		return "image";
 	}
 	return "svg";
 }
@@ -397,6 +404,9 @@ ecs::ResourceKind resourceKindFromString(const std::string& s) {
 	}
 	if (s == "obj") {
 		return ecs::ResourceKind::Obj;
+	}
+	if (s == "image") {
+		return ecs::ResourceKind::Image;
 	}
 	return ecs::ResourceKind::Svg;
 }
@@ -875,6 +885,8 @@ bool serializeFixture(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["modelRotX"] = f.modelRotX;
 	j["modelRotY"] = f.modelRotY;
 	j["modelRotZ"] = f.modelRotZ;
+	j["toolAction"] = ecs::zoneToolActionId(f.toolAction);
+	j["toolPreset"] = f.toolPreset;
 	ordered_json positions = ordered_json::array();
 	for (const auto& pos : f.positions) {
 		positions.push_back({{"x", pos.x},
@@ -909,6 +921,10 @@ bool deserializeFixture(entt::registry& reg, entt::entity e, const ordered_json&
 	f.modelRotX = j.value("modelRotX", f.modelRotX);
 	f.modelRotY = j.value("modelRotY", f.modelRotY);
 	f.modelRotZ = j.value("modelRotZ", f.modelRotZ);
+	if (j.contains("toolAction") && j["toolAction"].is_string()) {
+		f.toolAction = ecs::zoneToolActionFromId(j["toolAction"].get<std::string>());
+	}
+	f.toolPreset = j.value("toolPreset", f.toolPreset);
 	if (j.contains("positions") && j["positions"].is_array()) {
 		for (const auto& jp : j["positions"]) {
 			ecs::ZonePosition pos;
@@ -937,7 +953,7 @@ bool serializeSnippet(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["intervalMinMm"] = r.intervalMinMm;
 	j["intervalMaxMm"] = r.intervalMaxMm;
 	j["zoneId"] = r.zoneId;
-	j["useZonePosition"] = r.useZonePosition;
+	j["zoneLanding"] = static_cast<int>(r.zoneLanding);
 	j["positionIndex"] = r.positionIndex;
 	j["countTravel"] = r.countTravel;
 	j["intervalFire"] = static_cast<int>(r.fire);
@@ -978,7 +994,14 @@ bool deserializeSnippet(entt::registry& reg, entt::entity e, const ordered_json&
 		r.intervalMaxMm = mm;
 	}
 	r.zoneId = j.value("zoneId", r.zoneId);
-	r.useZonePosition = j.value("useZonePosition", r.useZonePosition);
+	if (j.contains("zoneLanding")) {
+		const int land = j.value("zoneLanding", static_cast<int>(ecs::ZoneLanding::Origin));
+		if (land >= 0 && land <= static_cast<int>(ecs::ZoneLanding::RandomMargin)) {
+			r.zoneLanding = static_cast<ecs::ZoneLanding>(land);
+		}
+	} else if (j.value("useZonePosition", false)) {
+		r.zoneLanding = ecs::ZoneLanding::Position;
+	}
 	r.positionIndex = j.value("positionIndex", r.positionIndex);
 	r.countTravel = j.value("countTravel", r.countTravel);
 	r.fire = ecs::readIntervalFire(j.contains("intervalFire"), j.value("intervalFire", 0),
@@ -1096,7 +1119,7 @@ bool deserializeStats(entt::registry& reg, entt::entity e, const ordered_json& j
 }
 
 ecs::PlotFinderType clampFinderType(int raw) {
-	constexpr int kMax = static_cast<int>(ecs::PlotFinderType::CurveFit);
+	constexpr int kMax = static_cast<int>(ecs::PlotFinderType::StampGrid);
 	if (raw < 0 || raw > kMax) {
 		return ecs::PlotFinderType::ParallelHatch;
 	}
@@ -1245,6 +1268,15 @@ bool serializeFinder(entt::registry& reg, entt::entity e, ordered_json& j) {
 					 {"fitError", s.curveFit.fitError},
 					 {"cornerAngleDeg", s.curveFit.cornerAngleDeg},
 					 {"handleMode", s.curveFit.handleMode}};
+	j["stampProcess"] = {{"dither", s.stampProcess.dither},
+						 {"invert", s.stampProcess.invert},
+						 {"contrast", s.stampProcess.contrast},
+						 {"blackPoint", s.stampProcess.blackPoint},
+						 {"whitePoint", s.stampProcess.whitePoint},
+						 {"useToolStampSize", s.stampProcess.useToolStampSize},
+						 {"cellWMm", s.stampProcess.cellWMm},
+						 {"cellHMm", s.stampProcess.cellHMm},
+						 {"skipWhite", s.stampProcess.skipWhite}};
 	return true;
 }
 
@@ -1468,6 +1500,19 @@ bool deserializeFinder(entt::registry& reg, entt::entity e, const ordered_json& 
 		s.curveFit.cornerAngleDeg = p.value("cornerAngleDeg", s.curveFit.cornerAngleDeg);
 		s.curveFit.handleMode = p.value("handleMode", s.curveFit.handleMode);
 	}
+	if (j.contains("stampProcess")) {
+		const auto& p = j["stampProcess"];
+		s.stampProcess.dither = p.value("dither", s.stampProcess.dither);
+		s.stampProcess.invert = p.value("invert", s.stampProcess.invert);
+		s.stampProcess.contrast = p.value("contrast", s.stampProcess.contrast);
+		s.stampProcess.blackPoint = p.value("blackPoint", s.stampProcess.blackPoint);
+		s.stampProcess.whitePoint = p.value("whitePoint", s.stampProcess.whitePoint);
+		s.stampProcess.useToolStampSize =
+			p.value("useToolStampSize", s.stampProcess.useToolStampSize);
+		s.stampProcess.cellWMm = p.value("cellWMm", s.stampProcess.cellWMm);
+		s.stampProcess.cellHMm = p.value("cellHMm", s.stampProcess.cellHMm);
+		s.stampProcess.skipWhite = p.value("skipWhite", s.stampProcess.skipWhite);
+	}
 	reg.emplace_or_replace<ecs::CFinderSettings>(e, s);
 	return true;
 }
@@ -1484,6 +1529,9 @@ bool serializeRaster(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["drawY"] = r.drawY;
 	j["drawW"] = r.drawW;
 	j["drawH"] = r.drawH;
+	if (!r.sourcePath.empty()) {
+		j["sourcePath"] = r.sourcePath;
+	}
 	return true;
 }
 
@@ -1495,7 +1543,40 @@ bool deserializeRaster(entt::registry& reg, entt::entity e, const ordered_json& 
 	r.drawY = j.value("drawY", r.drawY);
 	r.drawW = j.value("drawW", r.drawW);
 	r.drawH = j.value("drawH", r.drawH);
+	r.sourcePath = j.value("sourcePath", r.sourcePath);
 	reg.emplace_or_replace<ecs::CWorkingRaster>(e, std::move(r));
+	return true;
+}
+
+bool serializeStampPreview(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CStampPreview>(e)) {
+		return false;
+	}
+	const auto& p = reg.get<ecs::CStampPreview>(e);
+	// Frame / grid meta only - cells rebuild from working raster + process + die.
+	j["cols"] = p.cols;
+	j["rows"] = p.rows;
+	j["cellW"] = p.cellW;
+	j["cellH"] = p.cellH;
+	j["drawX"] = p.drawX;
+	j["drawY"] = p.drawY;
+	j["drawW"] = p.drawW;
+	j["drawH"] = p.drawH;
+	return true;
+}
+
+bool deserializeStampPreview(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CStampPreview p;
+	p.cols = j.value("cols", p.cols);
+	p.rows = j.value("rows", p.rows);
+	p.cellW = j.value("cellW", p.cellW);
+	p.cellH = j.value("cellH", p.cellH);
+	p.drawX = j.value("drawX", p.drawX);
+	p.drawY = j.value("drawY", p.drawY);
+	p.drawW = j.value("drawW", p.drawW);
+	p.drawH = j.value("drawH", p.drawH);
+	p.inputKey = 0; // force rebuild after load
+	reg.emplace_or_replace<ecs::CStampPreview>(e, std::move(p));
 	return true;
 }
 
@@ -1779,6 +1860,7 @@ bool serializeToolpath3D(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["showModels"] = v.showModels;
 	j["showPaper"] = v.showPaper;
 	j["showEnvelope"] = v.showEnvelope;
+	j["showStampMarks"] = v.showStampMarks;
 	j["lineWidth"] = v.lineWidth;
 	j["speedHeatmap"] = v.speedHeatmap;
 	j["brushTouch"] = v.brushTouch;
@@ -1795,6 +1877,7 @@ bool deserializeToolpath3D(entt::registry& reg, entt::entity e, const ordered_js
 	v.showModels = j.value("showModels", v.showModels);
 	v.showPaper = j.value("showPaper", v.showPaper);
 	v.showEnvelope = j.value("showEnvelope", v.showEnvelope);
+	v.showStampMarks = j.value("showStampMarks", v.showStampMarks);
 	v.lineWidth = j.value("lineWidth", v.lineWidth);
 	v.speedHeatmap = j.value("speedHeatmap", v.speedHeatmap);
 	v.brushTouch = j.value("brushTouch", v.brushTouch);
@@ -1864,6 +1947,8 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 										serializeFinder, deserializeFinder);
 	addSerializer<ecs::CWorkingRaster>(registry, "WorkingRaster", "x.rigkit.working_raster",
 									   serializeRaster, deserializeRaster);
+	addSerializer<ecs::CStampPreview>(registry, "StampPreview", "x.rigkit.stamp_preview",
+									  serializeStampPreview, deserializeStampPreview);
 	addSerializer<ecs::CPlotPipeline>(registry, "PlotPipeline", "x.rigkit.plot_pipeline",
 									  serializePipeline, deserializePipeline);
 	addSerializer<ecs::CCropmarkSettings>(registry, "CropmarkSettings",

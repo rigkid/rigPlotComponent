@@ -5,6 +5,7 @@
 #include "CArtboardFixture.h"
 #include "CDocToMachine.h"
 #include "CPage.h"
+#include "Workzone.h"
 
 namespace rigkit {
 namespace plot {
@@ -75,8 +76,10 @@ glm::vec2 machineCornerFromCache(MEcs& ecs, uint32_t docId) {
 
 void writeMachineOffsetsFromCache(ecs::CPlotDoc& meta, MEcs& ecs) {
 	const glm::vec2 corner = machineCornerFromCache(ecs, meta.docId);
+	const auto t = readDocToMachine(ecs, meta.docId);
 	meta.offsetX = corner.x;
 	meta.offsetY = corner.y;
+	meta.offsetZ = t.originZ;
 }
 
 bool writeZoneOffsetsFromCache(ecs::CPlotDoc& meta, MEcs& ecs) {
@@ -90,6 +93,10 @@ bool writeZoneOffsetsFromCache(ecs::CPlotDoc& meta, MEcs& ecs) {
 	const auto t = readDocToMachine(ecs, meta.docId);
 	meta.offsetX = (t.originX - anchor.x) + inset.ax;
 	meta.offsetY = (t.originY - anchor.y) + inset.ay;
+	if (ecs.hasComponent<ecs::CArtboardFixture>(we)) {
+		const auto& fix = ecs.getComponent<ecs::CArtboardFixture>(we);
+		meta.offsetZ = t.originZ - fix.originZ();
+	}
 	return true;
 }
 
@@ -100,10 +107,15 @@ bool syncDocToMachineFromPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docI
 	const auto inset = docCornerInset(ecs, meta.docId);
 	ecs::CDocToMachine t = readDocToMachine(ecs, docId);
 
-	const entt::entity we = attachedZone(ecs, meta.workspaceId);
+	entt::entity we = attachedZone(ecs, meta.workspaceId);
+	// Canvas is the sheet itself - attaching the document to it would chase its own origin.
+	if (we != entt::null && ecs.getComponent<ecs::CArtboard>(we).id == kCanvasZoneId) {
+		we = entt::null;
+	}
 	if (we == entt::null) {
 		t.originX = meta.offsetX - inset.ax;
 		t.originY = meta.offsetY - inset.ay;
+		t.originZ = meta.offsetZ;
 	} else {
 		const auto& board = ecs.getComponent<ecs::CArtboard>(we);
 		const glm::vec2 anchorMach = board.originMm();
@@ -115,6 +127,21 @@ bool syncDocToMachineFromPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docI
 		}
 	}
 	writeDocToMachine(ecs, docId, t);
+
+	float pageW = 210.f;
+	float pageH = 297.f;
+	for (auto e : ecs.view<ecs::CPlotDoc>()) {
+		if (ecs.getComponent<ecs::CPlotDoc>(e).docId != docId) {
+			continue;
+		}
+		if (ecs.hasComponent<ecs::CPage>(e)) {
+			const auto& page = ecs.getComponent<ecs::CPage>(e);
+			pageW = page.width > 1.f ? page.width : pageW;
+			pageH = page.height > 1.f ? page.height : pageH;
+		}
+		break;
+	}
+	syncCanvasWorkzone(ecs, docId, pageW, pageH);
 	return true;
 }
 
@@ -203,7 +230,10 @@ void nudgeDocumentPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, floa
 void placeDocOriginAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, glm::vec2 machineMm) {
 	normalizeDocumentWorkspaceId(meta.workspaceId);
 	const auto inset = docCornerInset(ecs, meta.docId);
-	const entt::entity we = attachedZone(ecs, meta.workspaceId);
+	entt::entity we = attachedZone(ecs, meta.workspaceId);
+	if (we != entt::null && ecs.getComponent<ecs::CArtboard>(we).id == kCanvasZoneId) {
+		we = entt::null;
+	}
 	if (we == entt::null) {
 		meta.offsetX = machineMm.x + inset.ax;
 		meta.offsetY = machineMm.y + inset.ay;
@@ -213,6 +243,50 @@ void placeDocOriginAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, glm::vec2 machineMm
 		meta.offsetY = machineMm.y - anchor.y + inset.ay;
 	}
 	syncDocToMachineFromPlacement(meta, ecs, meta.docId);
+}
+
+void placeDocPlaneAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, float machineZ) {
+	normalizeDocumentWorkspaceId(meta.workspaceId);
+	entt::entity we = attachedZone(ecs, meta.workspaceId);
+	if (we != entt::null && ecs.getComponent<ecs::CArtboard>(we).id == kCanvasZoneId) {
+		we = entt::null;
+	}
+	if (we != entt::null && ecs.hasComponent<ecs::CArtboardFixture>(we)) {
+		const auto& fix = ecs.getComponent<ecs::CArtboardFixture>(we);
+		meta.offsetZ = machineZ - fix.originZ();
+	} else {
+		meta.offsetZ = machineZ;
+	}
+	syncDocToMachineFromPlacement(meta, ecs, meta.docId);
+}
+
+void resizeDocumentPage(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, float widthMm,
+						float heightMm) {
+	normalizeDocumentWorkspaceId(meta.workspaceId);
+	syncDocToMachineFromPlacement(meta, ecs, docId);
+	const ecs::CDocToMachine kept = readDocToMachine(ecs, docId);
+	const entt::entity e = plotDocEntity(ecs, docId);
+	if (e == entt::null || !ecs.hasComponent<ecs::CPage>(e)) {
+		return;
+	}
+	auto& page = ecs.getComponent<ecs::CPage>(e);
+	page.width = widthMm < 1.f ? 1.f : widthMm;
+	page.height = heightMm < 1.f ? 1.f : heightMm;
+	placeDocOriginAtMachine(meta, ecs, {kept.originX, kept.originY});
+}
+
+void alignDocumentToDatum(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId) {
+	normalizeDocumentWorkspaceId(meta.workspaceId);
+	entt::entity we = attachedZone(ecs, meta.workspaceId);
+	if (we != entt::null && ecs.getComponent<ecs::CArtboard>(we).id == kCanvasZoneId) {
+		we = entt::null;
+	}
+	if (we == entt::null) {
+		placeDocOriginAtMachine(meta, ecs, {0.f, 0.f});
+		return;
+	}
+	placeDocOriginAtMachine(meta, ecs, ecs.getComponent<ecs::CArtboard>(we).originMm());
+	(void)docId;
 }
 
 } // namespace plot

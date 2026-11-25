@@ -38,7 +38,8 @@ enum class PlotFinderType : uint8_t {
 	VoronoiFill,
 	CompositeFinder,
 	PaintStrokes, ///< full-coverage brush-stroke daubs along the edge-tangent field
-	CurveFit	  ///< threshold contours + Schneider cubic fit (constrained handles)
+	CurveFit,	  ///< threshold contours + Schneider cubic fit (constrained handles)
+	StampGrid	  ///< resize/process cells then map to CStamp.gradation (one pad colour)
 };
 
 } // namespace ecs

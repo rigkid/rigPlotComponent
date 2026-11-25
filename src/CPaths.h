@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <vector>
 
 #include "CFillLibrary.h"
@@ -42,6 +42,11 @@ struct CPaths {
 	/// stroke is never split, and no pickup fires between the previous stroke
 	/// and it. Emit-time only - never persisted.
 	std::vector<uint8_t> pathNoPickup;
+	/// Stamp load step for StampGrid paths (-1 = not a stamp).
+	/// 0 = first impression after pad re-ink; higher = later in the same load.
+	/// Serialized - without it a reload traces the die outline instead of pressing
+	/// once at the centre.
+	std::vector<int8_t> pathStampStep;
 	/// 1 = follow authored XYZ (snippet G-code preview). No Smooth Leads / hop
 	/// fillets - export dumps that body verbatim, so preview must not invent
 	/// approach curves around it.
@@ -77,24 +82,16 @@ struct CPaths {
 	std::vector<std::string> pathId;
 
 	bool empty() const { return paths.empty(); }
-	bool isTravel(size_t i) const {
-		return i < pathTravel.size() && pathTravel[i] != 0;
+	bool isTravel(size_t i) const { return i < pathTravel.size() && pathTravel[i] != 0; }
+	bool isLiteral(size_t i) const { return i < pathLiteral.size() && pathLiteral[i] != 0; }
+	bool isNoPickup(size_t i) const { return i < pathNoPickup.size() && pathNoPickup[i] != 0; }
+	/** @brief Gradation step for path @p i, or -1 when unset / not a stamp. */
+	int stampStep(size_t i) const {
+		return i < pathStampStep.size() ? static_cast<int>(pathStampStep[i]) : -1;
 	}
-	bool isLiteral(size_t i) const {
-		return i < pathLiteral.size() && pathLiteral[i] != 0;
-	}
-	bool isNoPickup(size_t i) const {
-		return i < pathNoPickup.size() && pathNoPickup[i] != 0;
-	}
-	bool isNoFlip(size_t i) const {
-		return i < pathNoFlip.size() && pathNoFlip[i] != 0;
-	}
-	bool hasPath3d(size_t i) const {
-		return i < path3d.size() && path3d[i].commands.size() >= 2;
-	}
-	bool isFilled(size_t i) const {
-		return i < pathFilled.size() && pathFilled[i] != 0;
-	}
+	bool isNoFlip(size_t i) const { return i < pathNoFlip.size() && pathNoFlip[i] != 0; }
+	bool hasPath3d(size_t i) const { return i < path3d.size() && path3d[i].commands.size() >= 2; }
+	bool isFilled(size_t i) const { return i < pathFilled.size() && pathFilled[i] != 0; }
 	bool isStroked(size_t i) const {
 		if (i < pathStroked.size()) {
 			return pathStroked[i] != 0;
@@ -114,9 +111,7 @@ struct CPaths {
 	int32_t fillStyle(size_t i) const {
 		return i < pathFillStyle.size() ? pathFillStyle[i] : kFillStyleNone;
 	}
-	bool isEvenOdd(size_t i) const {
-		return i < pathFillRule.size() && pathFillRule[i] != 0;
-	}
+	bool isEvenOdd(size_t i) const { return i < pathFillRule.size() && pathFillRule[i] != 0; }
 	/** @brief True when this path carries a usable dash pattern. */
 	bool isDashed(size_t i) const {
 		if (i >= pathDash.size()) {
@@ -129,9 +124,7 @@ struct CPaths {
 		}
 		return false;
 	}
-	float dashOffset(size_t i) const {
-		return i < pathDashOffset.size() ? pathDashOffset[i] : 0.f;
-	}
+	float dashOffset(size_t i) const { return i < pathDashOffset.size() ? pathDashOffset[i] : 0.f; }
 	/** @brief Climb fillet into travel @p i; @p fallback when the slot is unset. */
 	float hopFilletOutMm(size_t i, float fallback) const {
 		if (i >= pathFilletOutMm.size() || pathFilletOutMm[i] < 0.f) {
@@ -159,6 +152,7 @@ struct CPaths {
 		pathZOffsets.clear();
 		pathTravel.clear();
 		pathNoPickup.clear();
+		pathStampStep.clear();
 		pathLiteral.clear();
 		pathNoFlip.clear();
 		path3d.clear();

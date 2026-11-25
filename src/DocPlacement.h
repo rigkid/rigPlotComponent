@@ -65,9 +65,32 @@ bool reexpressDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId);
 
 /**
  * @brief Set Place so document (0,0) sits at @p machineMm, then sync.
- * @details Keeps the current attach mode. Does not parent to a root zone.
+ * @details Document (0,0) is the bottom-left of the page (+Y up). Keeps the
+ * current attach mode. A canvas attach is unattached machine mm. Does not
+ * parent to a root zone.
  */
 void placeDocOriginAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, glm::vec2 machineMm);
+
+/**
+ * @brief Set Place so the sheet plane sits at @p machineZ, then sync.
+ * @details Machine mm of document Z. Keeps the current attach mode. A canvas
+ * attach is unattached machine mm. Tool up and tool down are added to this.
+ */
+void placeDocPlaneAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, float machineZ);
+
+/**
+ * @brief Change page size without moving document (0,0).
+ * @details The bottom-left stays in machine mm. A shorter page brings the top
+ * down. The origin cell moves when it sits on the top or the center.
+ */
+void resizeDocumentPage(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, float widthMm,
+						float heightMm);
+
+/**
+ * @brief Put document (0,0) on machine 0, or on the attached zone origin.
+ * @details The page then occupies +X +Y from that corner.
+ */
+void alignDocumentToDatum(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId);
 
 } // namespace plot
 } // namespace rigkit

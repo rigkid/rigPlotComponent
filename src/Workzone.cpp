@@ -1,5 +1,8 @@
 #include "Workzone.h"
 
+#include "CDocToMachine.h"
+#include "OriginAnchor.h"
+
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -184,6 +187,64 @@ entt::entity ensureRootEnvelope(MEcs& ecs, const Envelope& seed) {
 	ecs::CArtboard board;
 	ecs::CArtboardFixture fixture;
 	defaultRootWorkzone(board, fixture, seed);
+	writeWorkzone(ecs, e, board, fixture);
+	return e;
+}
+
+entt::entity syncCanvasWorkzone(MEcs& ecs, uint32_t docId, float pageWMm, float pageHMm) {
+	ensureRootEnvelope(ecs);
+	const float w = std::max(1.f, pageWMm);
+	const float h = std::max(1.f, pageHMm);
+
+	ecs::CDocToMachine xform;
+	for (auto e : ecs.view<ecs::CPlotDoc>()) {
+		if (ecs.getComponent<ecs::CPlotDoc>(e).docId != docId) {
+			continue;
+		}
+		if (ecs.hasComponent<ecs::CDocToMachine>(e)) {
+			xform = ecs.getComponent<ecs::CDocToMachine>(e);
+		}
+		break;
+	}
+
+	std::string parentId;
+	if (const entt::entity root = firstRootZone(ecs); root != entt::null) {
+		const auto& rootBoard = ecs.getComponent<ecs::CArtboard>(root);
+		if (rootBoard.id != kCanvasZoneId) {
+			parentId = rootBoard.id;
+		}
+	}
+
+	entt::entity e = findZoneById(ecs, kCanvasZoneId);
+	ecs::CArtboard board;
+	ecs::CArtboardFixture fixture;
+	if (e != entt::null) {
+		board = ecs.getComponent<ecs::CArtboard>(e);
+		fixture = ecs.getComponent<ecs::CArtboardFixture>(e);
+	} else {
+		e = ecs.createEntity("workzone-canvas");
+		board.id = kCanvasZoneId;
+		board.name = "Canvas";
+		board.sortOrder = 1;
+		board.originAnchor = kAnchorBottomLeft;
+		board.color = {0.96f, 0.95f, 0.93f, 0.35f};
+		fixture.originHeight = kAnchorHeightMin;
+		fixture.margins = {};
+		fixture.height = 0.f;
+	}
+	board.id = kCanvasZoneId;
+	board.name = board.name.empty() ? "Canvas" : board.name;
+	board.parentId = parentId;
+	// Sheet corner, not the page's top cell. A top-left doc anchor used to
+	// keep the top fixed, so a shorter page climbed off machine 0.
+	board.originAnchor = kAnchorBottomLeft;
+	board.size = {w, h};
+	board.setOriginMm({xform.originX, xform.originY});
+	fixture.originHeight = kAnchorHeightMin;
+	fixture.height = 0.f;
+	// Flat sheet: local 0 is the document plane. Tool up / down add to this.
+	fixture.setOriginZ(xform.originZ);
+	board.visible = true;
 	writeWorkzone(ecs, e, board, fixture);
 	return e;
 }

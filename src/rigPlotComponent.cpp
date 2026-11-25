@@ -8,6 +8,8 @@
 #include "CArtboardFixture.h"
 #include "CBed.h"
 #include "CBrush.h"
+#include "CKnife.h"
+#include "CStamp.h"
 #include "CBedView.h"
 #include "CBorderSettings.h"
 #include "CCompositePass.h"
@@ -35,6 +37,7 @@
 #include "CToolpath3DPreview.h"
 #include "CToolpathStats.h"
 #include "CToolSettings.h"
+#include "CStampPreview.h"
 #include "CWorkingRaster.h"
 #include "PlotSerializers.h"
 #include "rigProject.h"
@@ -79,6 +82,8 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CBed>("Bed", true);
 	ecs->registerComponent<ecs::CToolSettings>("ToolSettings", true);
 	ecs->registerComponent<ecs::CBrush>("Brush", true);
+	ecs->registerComponent<ecs::CStamp>("Stamp", true);
+	ecs->registerComponent<ecs::CKnife>("Knife", true);
 	ecs->registerComponent<ecs::CArtboard>("Artboard", true);
 	ecs->registerComponent<ecs::CArtboardFixture>("ArtboardFixture", true);
 	ecs->registerComponent<ecs::CSnippet>("Snippet", true);
@@ -87,6 +92,7 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CToolpath3DPreview>("Toolpath3DPreview", true);
 	ecs->registerComponent<ecs::CFinderSettings>("FinderSettings", true);
 	ecs->registerComponent<ecs::CWorkingRaster>("WorkingRaster", true);
+	ecs->registerComponent<ecs::CStampPreview>("StampPreview", true);
 	ecs->registerComponent<ecs::CPlotPipeline>("PlotPipeline", true);
 	ecs->registerComponent<ecs::CCropmarkSettings>("CropmarkSettings", true);
 	ecs->registerComponent<ecs::CBorderSettings>("BorderSettings", true);

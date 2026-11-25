@@ -41,6 +41,16 @@ enum class DivideScheme : uint8_t {
 	Equal = 1,
 };
 
+/// Where a detour lands in the target workzone (XY only; Z is Origin Height).
+enum class ZoneLanding : uint8_t {
+	/// Zone local 0 (Origin anchor XY).
+	Origin = 0,
+	/// Named fixture position (`positionIndex`).
+	Position = 1,
+	/// Uniform random XY inside the margin-inset AABB.
+	RandomMargin = 2,
+};
+
 /**
  * @brief Map a stored Interval fire, or the older betweenStrokes flag.
  * @param hasIntervalFire True when the document wrote `intervalFire`.
@@ -74,9 +84,9 @@ struct CSnippet {
 	/// Interval: high end of counted motion (mm) between fires.
 	float intervalMaxMm = 500.f;
 	std::string zoneId;
-	/// Land on a ZonePosition instead of the zone origin (local 0).
-	bool useZonePosition = false;
-	/// ZonePosition to land on when `useZonePosition` is set.
+	/// XY land mode on the target workzone.
+	ZoneLanding zoneLanding = ZoneLanding::Origin;
+	/// ZonePosition to land on when `zoneLanding` is Position.
 	int positionIndex = 0;
 	bool countTravel = false;
 	/// Interval: where fires land (mid-stroke, every stroke, lookahead, auto-divide).
@@ -95,19 +105,22 @@ struct CSnippet {
 		static constexpr const char* kFireNames[] = {"Mid Stroke", "Every Stroke",
 													 "Between Strokes", "Auto Interval"};
 		static constexpr const char* kDivideNames[] = {"Halves/Quarters", "Equal Parts"};
+		static constexpr const char* kLandingNames[] = {"Origin", "Position", "Random (margins)"};
 		return {{0, "Enabled", EPT_BOOL, &enabled},
 				{1, "Name", EPT_STRING, &name},
 				{2, "Path", EPT_STRING, &path},
 				{3, "Interval Min (mm)", EPT_FLOAT, &intervalMinMm},
 				{4, "Interval Max (mm)", EPT_FLOAT, &intervalMaxMm},
 				{5, "Zone Id", EPT_STRING, &zoneId},
-				{6, "Loop Count", EPT_INT, &loopCount},
-				{7, "Start at 0", EPT_BOOL, &startAtZero},
-				{8, "Count Travel", EPT_BOOL, &countTravel},
-				{9, "Fire", EPT_ENUM, reinterpret_cast<int*>(&fire), kFireNames, 4},
-				{10, "Divide", EPT_ENUM, reinterpret_cast<int*>(&divideScheme), kDivideNames, 2},
-				{11, "On (mm)", EPT_FLOAT, &onMmOverride},
-				{12, "Off (mm)", EPT_FLOAT, &offMmOverride}};
+				{6, "Landing", EPT_ENUM, reinterpret_cast<int*>(&zoneLanding), kLandingNames, 3},
+				{7, "Position Index", EPT_INT, &positionIndex},
+				{8, "Loop Count", EPT_INT, &loopCount},
+				{9, "Start at 0", EPT_BOOL, &startAtZero},
+				{10, "Count Travel", EPT_BOOL, &countTravel},
+				{11, "Fire", EPT_ENUM, reinterpret_cast<int*>(&fire), kFireNames, 4},
+				{12, "Divide", EPT_ENUM, reinterpret_cast<int*>(&divideScheme), kDivideNames, 2},
+				{13, "On (mm)", EPT_FLOAT, &onMmOverride},
+				{14, "Off (mm)", EPT_FLOAT, &offMmOverride}};
 	}
 };
 

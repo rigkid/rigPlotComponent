@@ -68,6 +68,8 @@ json zoneToJson(const ecs::CArtboard& a, const ecs::CArtboardFixture& f) {
 	j["modelRotX"] = f.modelRotX;
 	j["modelRotY"] = f.modelRotY;
 	j["modelRotZ"] = f.modelRotZ;
+	j["toolAction"] = ecs::zoneToolActionId(f.toolAction);
+	j["toolPreset"] = f.toolPreset;
 	json positions = json::array();
 	for (const auto& pos : f.positions) {
 		positions.push_back({{"x", pos.x},
@@ -126,6 +128,10 @@ WorkzoneSnap zoneFromJson(const json& j) {
 	f.modelRotX = j.value("modelRotX", f.modelRotX);
 	f.modelRotY = j.value("modelRotY", f.modelRotY);
 	f.modelRotZ = j.value("modelRotZ", f.modelRotZ);
+	if (j.contains("toolAction") && j["toolAction"].is_string()) {
+		f.toolAction = ecs::zoneToolActionFromId(j["toolAction"].get<std::string>());
+	}
+	f.toolPreset = j.value("toolPreset", f.toolPreset);
 	if (j.contains("positions") && j["positions"].is_array()) {
 		for (const auto& jp : j["positions"]) {
 			ecs::ZonePosition pos;
@@ -150,7 +156,7 @@ json snippetToJson(const ecs::CSnippet& s, const ecs::CCode* code) {
 	j["intervalMinMm"] = s.intervalMinMm;
 	j["intervalMaxMm"] = s.intervalMaxMm;
 	j["zoneId"] = s.zoneId;
-	j["useZonePosition"] = s.useZonePosition;
+	j["zoneLanding"] = static_cast<int>(s.zoneLanding);
 	j["positionIndex"] = s.positionIndex;
 	j["countTravel"] = s.countTravel;
 	j["intervalFire"] = static_cast<int>(s.fire);
@@ -183,7 +189,14 @@ ecs::CSnippet snippetFromJson(const json& j) {
 		s.intervalMaxMm = mm;
 	}
 	s.zoneId = j.value("zoneId", s.zoneId);
-	s.useZonePosition = j.value("useZonePosition", s.useZonePosition);
+	if (j.contains("zoneLanding")) {
+		const int land = j.value("zoneLanding", static_cast<int>(ecs::ZoneLanding::Origin));
+		if (land >= 0 && land <= static_cast<int>(ecs::ZoneLanding::RandomMargin)) {
+			s.zoneLanding = static_cast<ecs::ZoneLanding>(land);
+		}
+	} else if (j.value("useZonePosition", false)) {
+		s.zoneLanding = ecs::ZoneLanding::Position;
+	}
 	s.positionIndex = j.value("positionIndex", s.positionIndex);
 	s.countTravel = j.value("countTravel", s.countTravel);
 	s.fire = ecs::readIntervalFire(j.contains("intervalFire"), j.value("intervalFire", 0),

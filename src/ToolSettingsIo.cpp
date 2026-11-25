@@ -55,9 +55,68 @@ void brushFromJson(const json& j, ecs::CBrush& b) {
 	b.gapMaxMm = j.value("gapMaxMm", b.gapMaxMm);
 }
 
+void stampToJson(const ecs::CStamp& s, json& j) {
+	j["shape"] = ecs::stampShapeId(s.shape);
+	j["widthMm"] = s.widthMm;
+	j["heightMm"] = s.heightMm;
+	json outline = json::array();
+	for (const auto& p : s.outline) {
+		outline.push_back({p.x, p.y});
+	}
+	j["outline"] = outline;
+	json gradation = json::array();
+	for (float v : s.gradation) {
+		gradation.push_back(v);
+	}
+	j["gradation"] = gradation;
+}
+
+void stampFromJson(const json& j, ecs::CStamp& s) {
+	if (j.contains("shape") && j["shape"].is_string()) {
+		s.shape = ecs::stampShapeFromId(j["shape"].get<std::string>());
+	}
+	s.widthMm = j.value("widthMm", s.widthMm);
+	s.heightMm = j.value("heightMm", s.heightMm);
+	if (j.contains("outline") && j["outline"].is_array()) {
+		s.outline.clear();
+		for (const auto& pt : j["outline"]) {
+			if (pt.is_array() && pt.size() >= 2) {
+				s.outline.push_back({pt[0].get<float>(), pt[1].get<float>()});
+			}
+		}
+		if (s.outline.empty()) {
+			s.outline = ecs::defaultStampOutline();
+		}
+	}
+	if (j.contains("gradation") && j["gradation"].is_array()) {
+		s.gradation.clear();
+		for (const auto& v : j["gradation"]) {
+			if (v.is_number()) {
+				s.gradation.push_back(std::clamp(v.get<float>(), 0.f, 1.f));
+			}
+		}
+		if (s.gradation.empty()) {
+			s.gradation = ecs::defaultStampGradation();
+		}
+	}
+}
+
+void knifeToJson(const ecs::CKnife& k, json& j) {
+	j["kerfMm"] = k.kerfMm;
+	j["offsetMm"] = k.offsetMm;
+	j["angleDeg"] = k.angleDeg;
+}
+
+void knifeFromJson(const json& j, ecs::CKnife& k) {
+	k.kerfMm = j.value("kerfMm", k.kerfMm);
+	k.offsetMm = j.value("offsetMm", k.offsetMm);
+	k.angleDeg = j.value("angleDeg", k.angleDeg);
+}
+
 void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 	j["presetName"] = t.presetName;
 	j["color"] = colorToJson(t.color);
+	j["profileKind"] = ecs::toolProfileKindId(t.profileKind);
 	j["toolDownZ"] = t.toolDownZ;
 	j["toolUpZ"] = t.toolUpZ;
 	j["drawSpeed"] = t.drawSpeed;
@@ -85,6 +144,12 @@ void toolSettingsToJson(const ecs::CToolSettings& t, json& j) {
 	json brush;
 	brushToJson(t.brush, brush);
 	j["brush"] = brush;
+	json stamp;
+	stampToJson(t.stamp, stamp);
+	j["stamp"] = stamp;
+	json knife;
+	knifeToJson(t.knife, knife);
+	j["knife"] = knife;
 	j["backToBack"] = t.backToBack;
 	j["lagCompensation"] = t.lagCompensation;
 	j["smoothLeads"] = t.smoothLeads;
@@ -110,6 +175,9 @@ void toolSettingsFromJson(const json& j, ecs::CToolSettings& t) {
 	t.presetName = j.value("presetName", t.presetName);
 	if (j.contains("color")) {
 		t.color = colorFromJson(j["color"], t.color);
+	}
+	if (j.contains("profileKind") && j["profileKind"].is_string()) {
+		t.profileKind = ecs::toolProfileKindFromId(j["profileKind"].get<std::string>());
 	}
 	t.toolDownZ = j.value("toolDownZ", t.toolDownZ);
 	t.toolUpZ = j.value("toolUpZ", t.toolUpZ);
@@ -163,6 +231,12 @@ void toolSettingsFromJson(const json& j, ecs::CToolSettings& t) {
 		t.brush.taperP1.y = j.value("toolTaperP1y", t.brush.taperP1.y);
 		t.brush.taperP2.x = j.value("toolTaperP2x", t.brush.taperP2.x);
 		t.brush.taperP2.y = j.value("toolTaperP2y", t.brush.taperP2.y);
+	}
+	if (j.contains("stamp") && j["stamp"].is_object()) {
+		stampFromJson(j["stamp"], t.stamp);
+	}
+	if (j.contains("knife") && j["knife"].is_object()) {
+		knifeFromJson(j["knife"], t.knife);
 	}
 	t.backToBack = j.value("backToBack", t.backToBack);
 	t.lagCompensation = j.value("lagCompensation", t.lagCompensation);

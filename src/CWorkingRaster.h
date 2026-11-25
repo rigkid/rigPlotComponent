@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 #include "ecs/PropertyReflection.h"
 
@@ -20,6 +21,12 @@ struct CWorkingRaster {
 	float drawY = 0.f;
 	float drawW = 0.f;
 	float drawH = 0.f;
+	/** @brief Bumped when grey bytes change so stamp preview can invalidate. */
+	uint32_t revision = 0;
+	/// File the grey bytes were loaded from. Pixel bytes are not persisted in
+	/// `.rig`, so a reopened document reloads them from here (or from the
+	/// layer's placed `CImages` item). Empty when built in memory.
+	std::string sourcePath;
 
 	bool empty() const { return w <= 0 || h <= 0 || grey.size() < static_cast<size_t>(w * h); }
 

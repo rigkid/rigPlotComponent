@@ -27,6 +27,9 @@ namespace plot {
  */
 inline constexpr const char* kLegacyWorkspaceId = "machine";
 
+/** @brief Artwork sheet on the bed - size tracks `CPage`, pose tracks document placement. */
+inline constexpr const char* kCanvasZoneId = "canvas";
+
 /** @brief True when the entity has both artboard and fixture. */
 inline bool isWorkzone(const MEcs& ecs, entt::entity e) {
 	return e != entt::null && ecs.registry().all_of<ecs::CArtboard>(e) &&
@@ -103,6 +106,14 @@ void defaultRootWorkzone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture,
  * @details Created from @p seed when missing. Existing roots are left alone.
  */
 entt::entity ensureRootEnvelope(MEcs& ecs, const Envelope& seed = {});
+
+/**
+ * @brief Keep the Canvas workzone locked to the white artwork sheet.
+ * @details Size = page mm. Machine position = document (0,0) on the bed
+ * (`CDocToMachine`), including the sheet plane Z. Parent is the Machine root
+ * when present. Creates the zone when missing.
+ */
+entt::entity syncCanvasWorkzone(MEcs& ecs, uint32_t docId, float pageWMm, float pageHMm);
 
 /** @brief True if setting @p childId's parent to @p parentId would cycle. */
 bool wouldCreateParentCycle(MEcs& ecs, const std::string& childId, const std::string& parentId);

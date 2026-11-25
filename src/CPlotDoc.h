@@ -18,8 +18,8 @@ namespace ecs {
  * Relay uses. Workzones stay on separate entities (`CArtboard` +
  * `CArtboardFixture`). Placement is dual-mode - the envelope is a limit box,
  * not a scene parent:
- * - `workspaceId` empty (or leftover `"machine"`): unattached; `offsetX/Y`
- *   are **machine mm** of the Doc Origin corner.
+ * - `workspaceId` empty (or leftover `"machine"`): unattached; `offsetX/Y/Z`
+ *   are **machine mm** of the Doc Origin corner. Z is the sheet plane.
  * - workzone set: `offsetX/Y/Z` are **zone-local mm** from the zone origin
  *   cell; the document rides with that zone. `originHeight` is the zone
  *   envelope cell (min / center / max Z) that local 0 sits on; `offsetZ` is
@@ -37,7 +37,8 @@ struct CPlotDoc {
 	/// Artboard id this document is placed on. Empty = unattached (machine mm).
 	std::string workspaceId;
 	/// Place X/Y/Z: machine mm of Doc Origin when unattached; zone-local mm from
-	/// the origin cell when attached. Z is from the `originHeight` envelope cell.
+	/// the origin cell when attached. Unattached Z is the sheet plane. Attached
+	/// Z is extra from the `originHeight` envelope cell.
 	float offsetX = 0.f;
 	float offsetY = 0.f;
 	float offsetZ = 0.f;

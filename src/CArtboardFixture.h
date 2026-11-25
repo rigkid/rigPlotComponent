@@ -19,6 +19,39 @@ struct ZonePosition {
 };
 
 /**
+ * @brief What a snippet detour into this workzone does to the live stamp tool.
+ * @details Colour stays on `CToolSettings`; the zone only names an action.
+ * Emit / preview apply this when the detour fires - the zone itself holds no
+ * behaviour code.
+ */
+enum class ZoneToolAction : int {
+	None = 0,	  ///< Geometry only.
+	LoadTool = 1, ///< Load `toolPreset` and reset stamp load step to 0.
+	ResetLoad = 2, ///< Keep tool / colour; reset stamp load step to 0.
+	Clean = 3,	  ///< Clear the load (empty ink) without changing colour.
+};
+
+inline constexpr const char* kZoneToolActionNames[] = {"None", "Load Tool", "Reset Load", "Clean"};
+inline constexpr const char* kZoneToolActionIds[] = {"none", "load_tool", "reset_load", "clean"};
+inline constexpr int kZoneToolActionCount = 4;
+
+inline const char* zoneToolActionId(int action) {
+	if (action < 0 || action >= kZoneToolActionCount) {
+		return kZoneToolActionIds[0];
+	}
+	return kZoneToolActionIds[action];
+}
+
+inline int zoneToolActionFromId(const std::string& id) {
+	for (int i = 0; i < kZoneToolActionCount; ++i) {
+		if (id == kZoneToolActionIds[i]) {
+			return i;
+		}
+	}
+	return static_cast<int>(ZoneToolAction::None);
+}
+
+/**
  * @brief Machine-fixture extras on an artboard (dip / wipe / dish).
  * @details Pair with `CArtboard` on the same entity. Presence of this component
  * is what makes a board a fixture rather than a page. A workzone id lives on
@@ -34,6 +67,10 @@ struct CArtboardFixture {
 	int originHeight = plot::kAnchorHeightMax;
 	BoxInsets margins{5.f, 5.f, 5.f, 5.f, 0.f, 0.f};
 	std::vector<ZonePosition> positions;
+	/// On-visit tool mutation for stamp pads / cleaning dishes.
+	int toolAction = static_cast<int>(ZoneToolAction::None);
+	/// Preset stem under `tools/` when @ref toolAction is LoadTool.
+	std::string toolPreset;
 
 	/** @brief Z of local 0 (machine mm) - the anchor height cell over [zMin, zMin+height]. */
 	float originZ() const { return plot::anchorOffsetZ(originHeight, zMin, zMin + height); }
@@ -68,7 +105,10 @@ struct CArtboardFixture {
 				 plot::kOriginAnchorHeightCount},
 				{3, "Model Path", EPT_STRING, &modelPath},
 				{4, "Model Visible", EPT_BOOL, &modelVisible},
-				{5, "Model Scale", EPT_FLOAT, &modelScale}};
+				{5, "Model Scale", EPT_FLOAT, &modelScale},
+				{6, "Tool Action", EPT_ENUM, &toolAction, kZoneToolActionNames,
+				 kZoneToolActionCount},
+				{7, "Tool Preset", EPT_STRING, &toolPreset}};
 	}
 };
 

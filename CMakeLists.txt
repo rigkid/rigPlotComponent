@@ -46,6 +46,8 @@ add_library(${PACK_NAME} STATIC
 	src/DocPlacement.cpp
 	src/DocPlacement.h
 	src/CBrush.h
+	src/CStamp.h
+	src/CKnife.h
 	src/ToolSettingsIo.cpp
 	src/ToolSettingsIo.h
 	src/ToolPresets.cpp

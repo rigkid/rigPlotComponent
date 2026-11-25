@@ -1,8 +1,15 @@
+#include "CAnchor.h"
+#include "CArtboard.h"
+#include "CArtboardFixture.h"
 #include "CBrush.h"
+#include "CDocToMachine.h"
 #include "CFillLibrary.h"
+#include "CPage.h"
 #include "CPath.h"
 #include "CPaths.h"
+#include "CPlotDoc.h"
 #include "CToolSettings.h"
+#include "DocPlacement.h"
 #include "Envelope.h"
 #include "FillPresets.h"
 #include "FillStyleIo.h"
@@ -12,7 +19,9 @@
 #include "ToolLagMotion.h"
 #include "ToolLeadMotion.h"
 #include "ToolStrokeProfile.h"
+#include "Workzone.h"
 #include "core/json.h"
+#include "ecs/MEcs.h"
 
 #include <cmath>
 #include <cstdio>
@@ -371,6 +380,47 @@ int main() {
 	const std::vector<glm::vec2> lagLine{{0.f, 0.f}, {10.f, 0.f}};
 	const std::vector<float> lagZ{0.f, 0.f};
 	const auto warped = rigkit::plot::compensateLag(lagLine, lagZ, lagT);
+	// Top-left page anchor used to pin the top edge: Align put the sheet in -Y,
+	// and a shorter page climbed toward 0. Document (0,0) stays on the datum.
+	bool pageStays = false;
+	{
+		rigkit::MEcs ecs;
+		const auto e = ecs.createEntity("doc");
+		rigkit::ecs::CPlotDoc meta;
+		meta.docId = 7;
+		ecs.addComponent(e, meta);
+		rigkit::ecs::CPage page;
+		page.width = 100.f;
+		page.height = 200.f;
+		ecs.addComponent(e, page);
+		rigkit::ecs::CAnchor anchor;
+		anchor.point = rigkit::ecs::CAnchor::kPointTopLeft;
+		ecs.addComponent(e, anchor);
+		ecs.addComponent(e, rigkit::ecs::CDocToMachine{});
+		auto& m = ecs.getComponent<rigkit::ecs::CPlotDoc>(e);
+		rigkit::plot::alignDocumentToDatum(m, ecs, m.docId);
+		const auto aligned = ecs.getComponent<rigkit::ecs::CDocToMachine>(e);
+		rigkit::plot::resizeDocumentPage(m, ecs, m.docId, 100.f, 80.f);
+		const auto shrunk = ecs.getComponent<rigkit::ecs::CDocToMachine>(e);
+		const auto zone = rigkit::plot::findZoneById(ecs, rigkit::plot::kCanvasZoneId);
+		pageStays = nearEq(aligned.originX, 0.f) && nearEq(aligned.originY, 0.f) &&
+					nearEq(shrunk.originY, 0.f) && nearEq(m.offsetY, 80.f) && zone != entt::null;
+		if (pageStays) {
+			const auto& board = ecs.getComponent<rigkit::ecs::CArtboard>(zone);
+			const auto& fixture = ecs.getComponent<rigkit::ecs::CArtboardFixture>(zone);
+			pageStays = board.originAnchor == rigkit::plot::kAnchorBottomLeft &&
+						nearEq(board.pos.y, 0.f) && nearEq(board.size.y, 80.f) &&
+						nearEq(fixture.height, 0.f);
+		}
+		if (pageStays) {
+			rigkit::plot::placeDocPlaneAtMachine(m, ecs, -50.f);
+			const auto plane = ecs.getComponent<rigkit::ecs::CDocToMachine>(e);
+			const auto& planeFix = ecs.getComponent<rigkit::ecs::CArtboardFixture>(zone);
+			pageStays = nearEq(m.offsetZ, -50.f) && nearEq(plane.originZ, -50.f) &&
+						nearEq(planeFix.originZ(), -50.f) && nearEq(plane.originY, 0.f);
+		}
+	}
+
 	const bool lagWarp = warped.xy.size() >= 2 && nearEq(warped.xy.front().y, 0.f) &&
 						 nearEq(warped.xy.back().y, 0.f) &&
 						 nearEq(warped.xy.front().x - lagLine.front().x, 1.f) &&
@@ -380,7 +430,7 @@ int main() {
 				"offok=%d grew=%d sameY=%d shrink=%d zok=%d zwarn=%d widthok=%d zinv=%d bounds=%d "
 				"depthok=%d filletok=%d shrinks=%d hopcomp=%d settles=%d rounds=%d radius=%d "
 				"curves=%d anchors=%d split=%d dash=%d wave=%d extring=%d leadring=%d zigzag=%d "
-				"lag=%d gap=%d lagwarp=%d\n",
+				"lag=%d gap=%d lagwarp=%d page=%d\n",
 				poly.size(), art.minX, art.maxX, leads.minX, leads.maxX, overlapped.minX,
 				overlapped.maxX, offMatchesArt ? 1 : 0, grewBothEnds ? 1 : 0, sameY ? 1 : 0,
 				overlapShrinks ? 1 : 0, zOk ? 1 : 0, zWarn ? 1 : 0, widthOk ? 1 : 0, zInvOk ? 1 : 0,
@@ -388,12 +438,13 @@ int main() {
 				filletShrinks ? 1 : 0, hopCompOk ? 1 : 0, settles ? 1 : 0, liftRounds ? 1 : 0,
 				liftRadius ? 1 : 0, curvesSplit ? 1 : 0, anchorsOk ? 1 : 0, splitOk ? 1 : 0,
 				dashOk ? 1 : 0, waveOk ? 1 : 0, extOnRing ? 1 : 0, leadOnRing ? 1 : 0,
-				(zigLoad && zigRound) ? 1 : 0, lagEnds ? 1 : 0, gapEnds ? 1 : 0, lagWarp ? 1 : 0);
+				(zigLoad && zigRound) ? 1 : 0, lagEnds ? 1 : 0, gapEnds ? 1 : 0, lagWarp ? 1 : 0,
+				pageStays ? 1 : 0);
 
 	const bool ok = poly.size() >= 3 && offMatchesArt && grewBothEnds && sameY && overlapShrinks &&
 					zOk && zWarn && widthOk && zInvOk && boundsOk && boundsCatch && depthParallel &&
 					filletOk && filletShrinks && hopCompOk && settles && liftRounds && liftRadius &&
 					curvesSplit && anchorsOk && splitOk && dashOk && waveOk && extOnRing &&
-					leadOnRing && zigLoad && zigRound && lagEnds && gapEnds && lagWarp;
+					leadOnRing && zigLoad && zigRound && lagEnds && gapEnds && lagWarp && pageStays;
 	return ok ? 0 : 1;
 }

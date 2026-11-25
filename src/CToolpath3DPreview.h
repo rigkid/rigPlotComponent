@@ -21,9 +21,12 @@ struct CToolpath3DPreview {
 	bool showModels = true;
 	bool showPaper = false;
 	bool showEnvelope = false;
+	/// Die footprints at sheet Z (reference only - the tool presses at the centre).
+	bool showStampMarks = true;
 
-	/// Toolpath line thickness in pixels. GL line width is capped by the driver
-	/// (hairline only on many core / GLES parts), so views clamp to what it reports.
+	/// Toolpath stroke thickness in screen pixels. Does not change with window
+	/// size or zoom. The present adds one pixel so a hairline still covers a
+	/// pixel center.
 	float lineWidth = 1.f;
 	/// Colour segments by programmed feed instead of the draw / travel role colours.
 	bool speedHeatmap = false;
@@ -57,7 +60,9 @@ struct CToolpath3DPreview {
 				{3, "Show Models", EPT_BOOL, &showModels},
 				{4, "Line Width", EPT_FLOAT, &lineWidth},
 				{5, "Speed Heatmap", EPT_BOOL, &speedHeatmap},
-				{6, "Brush Touch", EPT_BOOL, &brushTouch}};
+				{6, "Brush Touch", EPT_BOOL, &brushTouch},
+				{7, "Show Stamp Marks", EPT_BOOL, &showStampMarks},
+				{8, "Show Workzones", EPT_BOOL, &showZones}};
 	}
 };
 
