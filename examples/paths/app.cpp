@@ -33,6 +33,8 @@ namespace {
 using Cmd = rigkit::ecs::CPath::Cmd;
 using rigkit::ecs::CPath;
 using rigkit::ecs::CPaths;
+using rigkit::IRenderer;
+using rigkit::Paint;
 
 constexpr float kPi = 3.14159265f;
 constexpr float kCardW = 148.f;
@@ -649,23 +651,6 @@ void emitProjected(const std::vector<StrokeRun>& runs, const rigkit::ecs::CCamer
 	}
 }
 
-void uploadColored(IRenderer& r, GpuMeshId& id, const std::vector<glm::vec2>& pts,
-				   const std::vector<glm::vec4>& cols) {
-	if (!id) {
-		id = r.createGpuMesh(true);
-	}
-	if (!id || pts.size() < 2) {
-		return;
-	}
-	GpuMeshData data;
-	data.positions = pts.data();
-	data.positionCount = pts.size();
-	data.colors = cols.data();
-	data.colorCount = cols.size();
-	data.mode = GpuMeshMode::Lines;
-	r.updateGpuMesh(id, data);
-}
-
 int g_fpsShown = 0;
 int g_fpsFrames = 0;
 float g_fpsAge = 0.f;
@@ -863,8 +848,6 @@ std::vector<StrokeRun> g_backRuns;
 std::vector<StrokeRun> g_starRuns;
 std::vector<StrokeRun> g_solidRuns;
 std::vector<glm::vec2> g_cardOutline;
-GpuMeshId g_inkMesh;
-GpuMeshId g_motionMesh;
 entt::entity g_cam = entt::null;
 float g_wheel = 0.f;
 
@@ -1033,13 +1016,11 @@ void PathsApp::setup() {
 		}
 
 		r->resetMatrix();
-		uploadColored(*r, g_inkMesh, inkPts, inkCols);
-		uploadColored(*r, g_motionMesh, motPts, motCols);
-		if (g_inkMesh) {
-			r->drawGpuMesh(g_inkMesh, Paint::stroke(kGold, std::max(1.2f, 0.45f * pxPerMm)));
+		if (inkPts.size() >= 2) {
+			r->drawLines(inkPts, Paint::stroke(kGold, std::max(1.2f, 0.45f * pxPerMm)));
 		}
-		if (g_motionMesh) {
-			r->drawGpuMesh(g_motionMesh, Paint::stroke(kCopper, std::max(1.4f, 0.85f * pxPerMm)));
+		if (motPts.size() >= 2) {
+			r->drawLines(motPts, Paint::stroke(kCopper, std::max(1.4f, 0.85f * pxPerMm)));
 		}
 		drawFps(*r, engine->getCurrentFrameRate(), engine->getDeltaTime());
 	});
