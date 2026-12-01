@@ -1,5 +1,6 @@
 #pragma once
 
+#include <glm/glm.hpp>
 #include <string>
 #include <vector>
 
@@ -242,38 +243,90 @@ struct CurveFitSettings {
 };
 
 /** @brief Dither for stamp-resolution process (before gradation map). */
-enum class StampDither : int {
-	None = 0,
-	FloydSteinberg = 1,
-	Bayer = 2
+enum class StampDither : int { None = 0, FloydSteinberg = 1, Bayer = 2 };
+
+/**
+ * @brief Which ink plate StampGrid pulls from a colour source.
+ * @details Grey keeps the existing greyscale working raster. Process and RGB
+ * channels separate a colour file; CustomInk projects onto `inkRgb`.
+ */
+enum class StampSeparation : int {
+	Grey = 0,
+	Cyan = 1,
+	Magenta = 2,
+	Yellow = 3,
+	Key = 4,
+	Red = 5,
+	Green = 6,
+	Blue = 7,
+	CustomInk = 8
 };
+
+inline constexpr const char* kStampSeparationNames[] = {
+	"Grey", "Cyan", "Magenta", "Yellow", "Key", "Red", "Green", "Blue", "Custom Ink"};
+inline constexpr const char* kStampSeparationIds[] = {"grey", "cyan",  "magenta", "yellow", "key",
+													  "red",  "green", "blue",	  "custom"};
+inline constexpr int kStampSeparationCount = 9;
+
+inline const char* stampSeparationId(int separation) {
+	if (separation < 0 || separation >= kStampSeparationCount) {
+		return kStampSeparationIds[0];
+	}
+	return kStampSeparationIds[separation];
+}
+
+inline int stampSeparationFromId(const std::string& id) {
+	for (int i = 0; i < kStampSeparationCount; ++i) {
+		if (id == kStampSeparationIds[i]) {
+			return i;
+		}
+	}
+	return static_cast<int>(StampSeparation::Grey);
+}
 
 /**
  * @brief Resize / filter / process before StampGrid maps to gradation.
  * @details Cell pitch comes from the tool die when `useToolStampSize` is set.
- * One colour / one pad this pass — multi-pad plates later.
- * Empty image buckets burn into the excess workzone (wrap when full).
+ * Separation picks an ink plate from a colour source; Grey leaves the
+ * greyscale working raster alone. Tone filters (contrast / black / white /
+ * invert / dither) are the ink-matching controls after separation.
+ * A load stops at its lightest artwork stamp. Empty steps before that stamp
+ * burn into the excess workzone (wrap when full), unless
+ * `redistributeLeftovers` redirects them onto remaining dark artwork cells.
+ * Leftover ink after the lightest artwork stamp is not dumped before reload.
  */
 struct StampProcessSettings {
 	int dither = static_cast<int>(StampDither::FloydSteinberg);
 	bool invert = false;
-	float contrast = 1.f;	 ///< 1 = linear; >1 expands midtones
-	float blackPoint = 0.f;	 ///< brightness 0..1 crushed to black
-	float whitePoint = 1.f;	 ///< brightness 0..1 crushed to white
+	float contrast = 1.f;	///< 1 = linear; >1 expands midtones
+	float blackPoint = 0.f; ///< brightness 0..1 crushed to black
+	float whitePoint = 1.f; ///< brightness 0..1 crushed to white
 	bool useToolStampSize = true;
 	float cellWMm = 10.f;
 	float cellHMm = 10.f;
 	float skipWhite = 0.92f; ///< brightness above this → no stamp
-	/// Bed workzone id for Schedule A burns. Empty = skip empty buckets.
+	/// Bed workzone id for gap burns on the way to a lighter stamp.
+	/// Empty = skip those presses (unless redistributed onto dark cells).
 	std::string excessZoneId = "stamp_excess";
+	/// Gap burns hit remaining dark artwork cells instead of the excess zone.
+	/// Falls back to excess when no dark target remains.
+	bool redistributeLeftovers = false;
+	/// Ink plate from a colour source (`Grey` = keep greyscale raster).
+	int separation = static_cast<int>(StampSeparation::Grey);
+	/// Custom-ink preview colour (sRGB 0-1). Used when separation is CustomInk.
+	glm::vec3 inkRgb{0.f, 0.f, 0.f};
+	/// Ink gain for separation (matches `color::separateCmyk` strength).
+	float inkStrength = 1.f;
 };
 
 /**
  * @brief Per-layer finder selection + settings bag - data only.
  * @details Holds tuning for every finder type so switching does not lose fields.
- * Algorithms live in rigPlotFinders.
+ * Algorithms live in rigPlotFinders. `presetName` tracks the last loaded/saved
+ * host finder preset stem under user/settings/finders/.
  */
 struct CFinderSettings {
+	std::string presetName;
 	int brushIndex = 0;
 	PlotFinderType plotFinderType = PlotFinderType::ParallelHatch;
 
@@ -302,10 +355,11 @@ struct CFinderSettings {
 	StampProcessSettings stampProcess;
 
 	std::vector<sProp> GetProperties() {
-		return {{0, "Brush Index", EPT_INT, &brushIndex},
-				{1, "Hatch Angle", EPT_FLOAT, &parallelHatch.angle},
-				{2, "Hatch Spacing", EPT_FLOAT, &parallelHatch.lineSpacing},
-				{3, "Hatch Min Bright", EPT_FLOAT, &parallelHatch.minBrightness}};
+		return {{0, "Preset Name", EPT_STRING, &presetName},
+				{1, "Brush Index", EPT_INT, &brushIndex},
+				{2, "Hatch Angle", EPT_FLOAT, &parallelHatch.angle},
+				{3, "Hatch Spacing", EPT_FLOAT, &parallelHatch.lineSpacing},
+				{4, "Hatch Min Bright", EPT_FLOAT, &parallelHatch.minBrightness}};
 	}
 };
 

@@ -56,6 +56,7 @@ void brushFromJson(const json& j, ecs::CBrush& b) {
 }
 
 void stampToJson(const ecs::CStamp& s, json& j) {
+	j["presetName"] = s.presetName;
 	j["shape"] = ecs::stampShapeId(s.shape);
 	j["widthMm"] = s.widthMm;
 	j["heightMm"] = s.heightMm;
@@ -69,9 +70,27 @@ void stampToJson(const ecs::CStamp& s, json& j) {
 		gradation.push_back(v);
 	}
 	j["gradation"] = gradation;
+	// 1-based base-stamp numbers, as shown in the tool panel (Stamp 1 = first).
+	json gradientMakeup = json::array();
+	for (const auto& level : s.gradientMakeup) {
+		json presses = json::array();
+		for (const int step : level) {
+			presses.push_back(step + 1);
+		}
+		gradientMakeup.push_back(presses);
+	}
+	j["gradientMakeup"] = gradientMakeup;
+	j["pressureFullMm"] = s.pressureFullMm;
+	j["pressureLightMm"] = s.pressureLightMm;
+	json pressureMix = json::array();
+	for (float v : s.pressureMix) {
+		pressureMix.push_back(v);
+	}
+	j["pressureMix"] = pressureMix;
 }
 
 void stampFromJson(const json& j, ecs::CStamp& s) {
+	s.presetName = j.value("presetName", s.presetName);
 	if (j.contains("shape") && j["shape"].is_string()) {
 		s.shape = ecs::stampShapeFromId(j["shape"].get<std::string>());
 	}
@@ -97,6 +116,44 @@ void stampFromJson(const json& j, ecs::CStamp& s) {
 		}
 		if (s.gradation.empty()) {
 			s.gradation = ecs::defaultStampGradation();
+		}
+	}
+	if (j.contains("gradientMakeup") && j["gradientMakeup"].is_array()) {
+		s.gradientMakeup.clear();
+		const int bases = static_cast<int>(s.gradation.size());
+		for (const auto& level : j["gradientMakeup"]) {
+			if (!level.is_array()) {
+				continue;
+			}
+			std::vector<int> presses;
+			for (const auto& v : level) {
+				if (v.is_number()) {
+					const int step = v.get<int>() - 1; // JSON is 1-based.
+					if (step >= 0 && step < bases) {
+						presses.push_back(step);
+					}
+				}
+			}
+			if (!presses.empty()) {
+				s.gradientMakeup.push_back(std::move(presses));
+			}
+		}
+		if (s.gradientMakeup.empty()) {
+			s.gradientMakeup = ecs::defaultStampGradientMakeup();
+		}
+	}
+	// Full is signed (negative = plunge). Max offset is abs lift; ≥ Full.
+	s.pressureFullMm = j.value("pressureFullMm", s.pressureFullMm);
+	s.pressureLightMm = std::abs(j.value("pressureLightMm", s.pressureLightMm));
+	if (s.pressureLightMm < s.pressureFullMm) {
+		s.pressureLightMm = s.pressureFullMm;
+	}
+	if (j.contains("pressureMix") && j["pressureMix"].is_array()) {
+		s.pressureMix.clear();
+		for (const auto& v : j["pressureMix"]) {
+			if (v.is_number()) {
+				s.pressureMix.push_back(std::clamp(v.get<float>(), 0.f, 1.f));
+			}
 		}
 	}
 }

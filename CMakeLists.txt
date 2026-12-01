@@ -48,14 +48,21 @@ add_library(${PACK_NAME} STATIC
 	src/CBrush.h
 	src/CStamp.h
 	src/CKnife.h
+	src/ToolStampPressure.h
 	src/ToolSettingsIo.cpp
 	src/ToolSettingsIo.h
 	src/ToolPresets.cpp
 	src/ToolPresets.h
+	src/StampPresets.cpp
+	src/StampPresets.h
 	src/FillStyleIo.cpp
 	src/FillStyleIo.h
 	src/FillPresets.cpp
 	src/FillPresets.h
+	src/FinderSettingsIo.cpp
+	src/FinderSettingsIo.h
+	src/FinderPresets.cpp
+	src/FinderPresets.h
 	src/PlotterPresets.cpp
 	src/PlotterPresets.h
 	src/PlotSerializers.cpp
