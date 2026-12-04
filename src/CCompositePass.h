@@ -2,15 +2,16 @@
 
 /**
  * @file
- * @brief Blend modes and the opt-in FBO composite pass component for a plot layer.
- * @details Data plus name and GLSL string helpers; the bake and blit themselves live in
- * rigCompositor, which also owns the FBO and texture handles.
+ * @brief Opt-in FBO composite pass component for a plot layer.
+ * @details Blend modes come from `CRenderBlend.h` (`rigComponent`); the bake
+ * and blit themselves live in `rigCompositor`, which owns the FBO and texture
+ * handles.
  */
 
-#include <cstdint>
 #include <entt/entt.hpp>
 #include <string>
 #include <vector>
+#include "CRenderBlend.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
@@ -24,55 +25,8 @@ namespace ecs {
 enum class CompositeMaskSource : int { None = 0, PathIndex = 1, PaintedFbo = 2, SubtreeAlpha = 3 };
 
 inline constexpr const char* kCompositeMaskSourceNames[] = {"None", "Path Index", "Painted Fbo",
-															 "Subtree Alpha"};
+															"Subtree Alpha"};
 inline constexpr int kCompositeMaskSourceCount = 4;
-
-/**
- * @brief `rig.render.blend` modes. Integers match `CRenderBlend` - do not reorder.
- */
-enum class BlendMode : int {
-	Normal = 0,
-	Multiply,
-	Screen,
-	Overlay,
-	Darken,
-	Lighten,
-	Add,
-	Subtract,
-	Difference,
-	Exclusion,
-	HardLight,
-	SoftLight,
-	ColorDodge,
-	ColorBurn,
-	Hue,
-	Saturation,
-	Color,
-	Luminosity,
-	Disabled
-};
-
-/// Wire names - same order as BlendMode / CRenderBlend / `rig.render.blend`.
-inline constexpr const char* kBlendModeNames[] = {
-	"normal",	  "multiply",	"screen",	   "overlay",	  "darken",		"lighten",
-	"add",		  "subtract",	"difference",  "exclusion",	  "hard-light", "soft-light",
-	"color-dodge", "color-burn", "hue",		   "saturation",  "color",		"luminosity",
-	"disabled"};
-
-/// GLSL `#define` identifiers - same order as kBlendModeNames.
-inline constexpr const char* kBlendModeGlslNames[] = {
-	"BLEND_NORMAL",		"BLEND_MULTIPLY",	  "BLEND_SCREEN",	  "BLEND_OVERLAY",
-	"BLEND_DARKEN",		"BLEND_LIGHTEN",	  "BLEND_ADD",		  "BLEND_SUBTRACT",
-	"BLEND_DIFFERENCE", "BLEND_EXCLUSION",	  "BLEND_HARD_LIGHT",  "BLEND_SOFT_LIGHT",
-	"BLEND_COLOR_DODGE","BLEND_COLOR_BURN",	  "BLEND_HUE",		  "BLEND_SATURATION",
-	"BLEND_COLOR",		"BLEND_LUMINOSITY",	  "BLEND_DISABLED"};
-
-inline constexpr int kBlendModeCount =
-	static_cast<int>(sizeof(kBlendModeNames) / sizeof(kBlendModeNames[0]));
-
-static_assert(kBlendModeCount == static_cast<int>(BlendMode::Disabled) + 1);
-static_assert(kBlendModeCount ==
-			  static_cast<int>(sizeof(kBlendModeGlslNames) / sizeof(kBlendModeGlslNames[0])));
 
 /**
  * @brief Optional FBO composite pass on a plot layer entity.
@@ -89,29 +43,21 @@ struct CCompositePass {
 	int samples = -1;
 
 	std::vector<sProp> GetProperties() {
-		return {
-			{0, "Mask Source", EPT_ENUM, &maskSource, kCompositeMaskSourceNames,
-			 kCompositeMaskSourceCount},
-			{1, "Mask Path", EPT_INT, &maskPathIndex},
-			{2, "Blend Mode", EPT_ENUM, &blendMode, kBlendModeNames, kBlendModeCount},
-			{3, "Dirty", EPT_BOOL, &dirty},
-			{4, "Invert Mask", EPT_BOOL, &invertMask},
-			{5, "MSAA", EPT_INT, &samples}};
+		return {{0, "Mask Source", EPT_ENUM, &maskSource, kCompositeMaskSourceNames,
+				 kCompositeMaskSourceCount},
+				{1, "Mask Path", EPT_INT, &maskPathIndex},
+				{2, "Blend Mode", EPT_ENUM, &blendMode, kBlendModeNames, kBlendModeCount},
+				{3, "Dirty", EPT_BOOL, &dirty},
+				{4, "Invert Mask", EPT_BOOL, &invertMask},
+				{5, "MSAA", EPT_INT, &samples}};
 	}
 };
 
 /** @brief Mark @p entity's pass dirty (and any future parent chain). */
 void markCompositePassDirty(entt::registry& registry, entt::entity entity);
 
-const char* blendModeToString(BlendMode mode);
-BlendMode blendModeFromString(const std::string& name);
-
-/** @brief GLSL `#define` lines for BlendMode ordinals (insert after `#version`). */
-std::string blendModeGlslDefines();
-
 const char* compositeMaskSourceToString(CompositeMaskSource src);
 CompositeMaskSource compositeMaskSourceFromString(const std::string& name);
 
 } // namespace ecs
 } // namespace rigkit
-
