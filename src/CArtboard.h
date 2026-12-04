@@ -24,7 +24,7 @@ struct BoardBoxMm {
 
 /**
  * @brief A named rect on the bed - artwork board or machine fixture.
- * @details Storage is millimetres. Display unit lives on `CPlotDoc`.
+ * @details Storage is millimetres. Display unit lives on `CVectorDoc`.
  * Role-specific data is separate: `CArtboardFixture` (height, snippet
  * positions, OBJ prop). A workzone is this board plus `CArtboardFixture`
  * on the same entity; `id` is the workzone id snippets and documents attach

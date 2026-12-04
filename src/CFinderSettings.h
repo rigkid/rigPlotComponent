@@ -246,6 +246,40 @@ struct CurveFitSettings {
 enum class StampDither : int { None = 0, FloydSteinberg = 1, Bayer = 2 };
 
 /**
+ * @brief Where gap burns go when a pad load walks empty steps.
+ * @details ExcessZone fills the excess workzone. Redistribute overstamps the
+ * darkest artwork cells. Pattern walks a geometric order inside the excess
+ * zone. SecondaryPlate ranks excess cells by the greyscale image assigned to
+ * that excess workzone (`ImageItem.zoneId`) and matches burn opacity to tone.
+ */
+enum class StampLeftoverMode : int {
+	ExcessZone = 0,
+	Redistribute = 1,
+	Pattern = 2,
+	SecondaryPlate = 3
+};
+
+inline constexpr const char* kStampLeftoverModeNames[] = {
+	"Excess zone", "Redistribute", "Pattern", "Secondary plate"};
+inline constexpr int kStampLeftoverModeCount = 4;
+
+/**
+ * @brief Fill order for Pattern leftover mode inside the excess zone.
+ * @details Nearest keeps tip-aware unused-cell picks (legacy Excess zone).
+ * Spiral / Phyllotaxis / Hilbert precompute a unique cell order, then wrap.
+ */
+enum class StampExcessPattern : int {
+	Nearest = 0,
+	Spiral = 1,
+	Phyllotaxis = 2,
+	Hilbert = 3
+};
+
+inline constexpr const char* kStampExcessPatternNames[] = {
+	"Nearest", "Spiral", "Phyllotaxis", "Hilbert"};
+inline constexpr int kStampExcessPatternCount = 4;
+
+/**
  * @brief Which ink plate StampGrid pulls from a colour source.
  * @details Grey keeps the existing greyscale working raster. Process and RGB
  * channels separate a colour file; CustomInk projects onto `inkRgb`.
@@ -291,9 +325,10 @@ inline int stampSeparationFromId(const std::string& id) {
  * greyscale working raster alone. Tone filters (contrast / black / white /
  * invert / dither) are the ink-matching controls after separation.
  * A load stops at its lightest artwork stamp. Empty steps before that stamp
- * burn into the excess workzone (wrap when full), unless
- * `redistributeLeftovers` redirects them onto remaining dark artwork cells.
- * Leftover ink after the lightest artwork stamp is not dumped before reload.
+ * follow `leftoverMode` (excess zone, redistribute, pattern, or secondary
+ * plate). A darker recipe with no cell is not required. Lighter stamps are
+ * left alone. Leftover ink after the lightest artwork stamp is not dumped
+ * before reload.
  */
 struct StampProcessSettings {
 	int dither = static_cast<int>(StampDither::FloydSteinberg);
@@ -306,17 +341,22 @@ struct StampProcessSettings {
 	float cellHMm = 10.f;
 	float skipWhite = 0.92f; ///< brightness above this → no stamp
 	/// Bed workzone id for gap burns on the way to a lighter stamp.
-	/// Empty = skip those presses (unless redistributed onto dark cells).
+	/// Empty = skip those presses (unless redistributed onto the heaviest stamps).
 	std::string excessZoneId = "stamp_excess";
-	/// Gap burns hit remaining dark artwork cells instead of the excess zone.
-	/// Falls back to excess when no dark target remains.
-	bool redistributeLeftovers = false;
+	/// Where gap burns land (`StampLeftoverMode`).
+	int leftoverMode = static_cast<int>(StampLeftoverMode::ExcessZone);
+	/// Geometric fill order when `leftoverMode` is Pattern.
+	int excessPattern = static_cast<int>(StampExcessPattern::Nearest);
 	/// Ink plate from a colour source (`Grey` = keep greyscale raster).
 	int separation = static_cast<int>(StampSeparation::Grey);
 	/// Custom-ink preview colour (sRGB 0-1). Used when separation is CustomInk.
 	glm::vec3 inkRgb{0.f, 0.f, 0.f};
 	/// Ink gain for separation (matches `color::separateCmyk` strength).
 	float inkStrength = 1.f;
+
+	bool redistributeLeftovers() const {
+		return leftoverMode == static_cast<int>(StampLeftoverMode::Redistribute);
+	}
 };
 
 /**

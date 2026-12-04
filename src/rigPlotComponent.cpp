@@ -26,7 +26,7 @@
 #include "CPathEditSelection.h"
 #include "CPathGpuCache.h"
 #include "CPaths.h"
-#include "CPlotDoc.h"
+#include "CVectorDoc.h"
 #include "CPlotLayer.h"
 #include "CPlotPipeline.h"
 #include "CResourceLibrary.h"
@@ -70,14 +70,15 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CPaintLibrary>("PaintLibrary", true);
 	ecs->registerComponent<ecs::CFillLibrary>("FillLibrary", true);
 	ecs->registerComponent<ecs::CFillCache>("FillCache", true);
+	ecs->registerComponent<ecs::CResource>("Resource", true);
 	ecs->registerComponent<ecs::CResourceLibrary>("ResourceLibrary", true);
 	ecs->registerComponent<ecs::CImportOptions>("ImportOptions", true);
 	ecs->registerComponent<ecs::CPlotLayer>("PlotLayer", true);
 	ecs->registerComponent<ecs::CLayerEffects>("LayerEffects", true);
 	ecs->registerComponent<ecs::CCompositePass>("CompositePass", true);
 	ecs->registerComponent<ecs::CPathGpuCache>("PathGpuCache", true);
-	ecs->registerComponent<ecs::CPlotDoc>("PlotDoc", true);
-	ecs->registerComponent<ecs::CPlotDocRef>("PlotDocRef", true);
+	ecs->registerComponent<ecs::CVectorDoc>("VectorDoc", true);
+	ecs->registerComponent<ecs::CVectorDocRef>("VectorDocRef", true);
 	ecs->registerComponent<ecs::CDocToMachine>("DocToMachine", true);
 	ecs->registerComponent<ecs::CBed>("Bed", true);
 	ecs->registerComponent<ecs::CToolSettings>("ToolSettings", true);

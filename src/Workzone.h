@@ -12,7 +12,7 @@
 
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
-#include "CPlotDoc.h"
+#include "CVectorDoc.h"
 #include "Envelope.h"
 #include "ecs/MEcs.h"
 
@@ -74,7 +74,7 @@ entt::entity firstRootZone(const MEcs& ecs);
 /**
  * @brief Resolve a **zone** parent id (bed tree), not a document Place.
  * @details Empty or `"machine"` to first root's `id`. Do not call this on
- * `CPlotDoc::workspaceId` - that empty token is unattached machine mm.
+ * `CVectorDoc::workspaceId` - that empty token is unattached machine mm.
  */
 std::string resolveWorkspaceId(const MEcs& ecs, const std::string& workspaceId);
 
@@ -92,10 +92,10 @@ void applyEnvelopeToZone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture,
 bool unionRootEnvelopes(const MEcs& ecs, Envelope& out);
 
 /** @brief Envelope of an attached zone, or the union of root envelopes. */
-Envelope envelopeForDocument(const MEcs& ecs, const ecs::CPlotDoc& meta);
+Envelope envelopeForDocument(const MEcs& ecs, const ecs::CVectorDoc& meta);
 
 /** @brief Attached workzone, or null when Place is unattached machine mm. */
-entt::entity attachedZoneEntity(const MEcs& ecs, const ecs::CPlotDoc& meta);
+entt::entity attachedZoneEntity(const MEcs& ecs, const ecs::CVectorDoc& meta);
 
 /** @brief Default top-level envelope zone (name Machine, id `envelope`). */
 void defaultRootWorkzone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture,

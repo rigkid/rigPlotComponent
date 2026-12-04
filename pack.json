@@ -2,10 +2,10 @@
   "name": "rigPlotComponent",
   "url": "https://github.com/rigkid/rigPlotComponent.git",
   "ref": "main",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Rigkid",
   "license": "MIT Rigkid Contributors",
-  "description": "Plotter domain POD components (CPaths bags, layers, artboards, pen, bed). DATA ONLY. General CPath lives in rigComponent.",
+  "description": "Plotter domain POD components (CPaths bags, layers, artboards, pen, bed) plus format / pipeline / emit registries. DATA + registry seams.",
   "dependencies": [
     {
       "name": "rigComponent",

@@ -144,14 +144,14 @@ bool unionRootEnvelopes(const MEcs& ecs, Envelope& out) {
 	return true;
 }
 
-entt::entity attachedZoneEntity(const MEcs& ecs, const ecs::CPlotDoc& meta) {
+entt::entity attachedZoneEntity(const MEcs& ecs, const ecs::CVectorDoc& meta) {
 	if (meta.workspaceId.empty() || meta.workspaceId == kLegacyWorkspaceId) {
 		return entt::null;
 	}
 	return findZoneById(ecs, meta.workspaceId);
 }
 
-Envelope envelopeForDocument(const MEcs& ecs, const ecs::CPlotDoc& meta) {
+Envelope envelopeForDocument(const MEcs& ecs, const ecs::CVectorDoc& meta) {
 	if (const entt::entity e = attachedZoneEntity(ecs, meta); e != entt::null) {
 		return envelopeFromZone(ecs.registry().get<ecs::CArtboard>(e),
 								ecs.registry().get<ecs::CArtboardFixture>(e));
@@ -197,8 +197,8 @@ entt::entity syncCanvasWorkzone(MEcs& ecs, uint32_t docId, float pageWMm, float 
 	const float h = std::max(1.f, pageHMm);
 
 	ecs::CDocToMachine xform;
-	for (auto e : ecs.view<ecs::CPlotDoc>()) {
-		if (ecs.getComponent<ecs::CPlotDoc>(e).docId != docId) {
+	for (auto e : ecs.view<ecs::CVectorDoc>()) {
+		if (ecs.getComponent<ecs::CVectorDoc>(e).docId != docId) {
 			continue;
 		}
 		if (ecs.hasComponent<ecs::CDocToMachine>(e)) {

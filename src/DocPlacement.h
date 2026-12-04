@@ -3,7 +3,7 @@
 #include <glm/glm.hpp>
 #include <string>
 
-#include "CPlotDoc.h"
+#include "CVectorDoc.h"
 #include "Workzone.h"
 #include "ecs/MEcs.h"
 
@@ -23,13 +23,13 @@ inline void normalizeDocumentWorkspaceId(std::string& workspaceId) {
 }
 
 /**
- * @brief Fill `CDocToMachine` from Place fields (`CPlotDoc` + `CPage` origin).
+ * @brief Fill `CDocToMachine` from Place fields (`CVectorDoc` + `CPage` origin).
  * @details Place is the authority. The cache is emit/canvas convenience only.
  */
-bool syncDocToMachineFromPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId);
+bool syncDocToMachineFromPlacement(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId);
 
 /** @brief Nudge Place in the active frame (machine mm or zone-local), then sync. */
-void nudgeDocumentPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, float deltaDocX,
+void nudgeDocumentPlacement(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId, float deltaDocX,
 							float deltaDocY);
 
 /**
@@ -37,14 +37,14 @@ void nudgeDocumentPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, floa
  * @details Empty @p zoneId = unattached machine mm. Does not parent the
  * document to the first root.
  */
-void assignDocumentWorkzone(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId,
+void assignDocumentWorkzone(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId,
 							const std::string& zoneId);
 
 /**
  * @brief Bake current cache origin into Place (attach/detach / origin-cell).
  * @return false when attached to a missing zone (fields untouched).
  */
-bool writePlacementFromDocToMachine(ecs::CPlotDoc& meta, MEcs& ecs);
+bool writePlacementFromDocToMachine(ecs::CVectorDoc& meta, MEcs& ecs);
 
 /** @brief Re-derive cache for documents whose Place rides @p zoneId. */
 bool syncDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId);
@@ -69,28 +69,28 @@ bool reexpressDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId);
  * current attach mode. A canvas attach is unattached machine mm. Does not
  * parent to a root zone.
  */
-void placeDocOriginAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, glm::vec2 machineMm);
+void placeDocOriginAtMachine(ecs::CVectorDoc& meta, MEcs& ecs, glm::vec2 machineMm);
 
 /**
  * @brief Set Place so the sheet plane sits at @p machineZ, then sync.
  * @details Machine mm of document Z. Keeps the current attach mode. A canvas
  * attach is unattached machine mm. Tool up and tool down are added to this.
  */
-void placeDocPlaneAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, float machineZ);
+void placeDocPlaneAtMachine(ecs::CVectorDoc& meta, MEcs& ecs, float machineZ);
 
 /**
  * @brief Change page size without moving document (0,0).
  * @details The bottom-left stays in machine mm. A shorter page brings the top
  * down. The origin cell moves when it sits on the top or the center.
  */
-void resizeDocumentPage(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, float widthMm,
+void resizeDocumentPage(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId, float widthMm,
 						float heightMm);
 
 /**
  * @brief Put document (0,0) on machine 0, or on the attached zone origin.
  * @details The page then occupies +X +Y from that corner.
  */
-void alignDocumentToDatum(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId);
+void alignDocumentToDatum(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId);
 
 } // namespace plot
 } // namespace rigkit

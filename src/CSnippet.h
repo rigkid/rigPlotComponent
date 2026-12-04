@@ -70,7 +70,7 @@ inline IntervalFire readIntervalFire(bool hasIntervalFire, int intervalFire, boo
 /**
  * @brief Bed-level G-code snippet action (dip / wipe) - data only.
  * @details One POD: file path + zone target + trigger. No separate rule /
- * resource-entry indirection. Bed-scoped (no CPlotDocRef).
+ * resource-entry indirection. Bed-scoped (no CVectorDocRef).
  */
 struct CSnippet {
 	int sortOrder = 0;

@@ -18,7 +18,7 @@
 #include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
 #include "CPaths.h"
-#include "CPlotDoc.h"
+#include "CVectorDoc.h"
 #include "CPlotLayer.h"
 #include "CPlotPipeline.h"
 #include "CResourceLibrary.h"
@@ -418,7 +418,11 @@ bool serializeResourceLibrary(entt::registry& reg, entt::entity e, ordered_json&
 	}
 	const auto& lib = reg.get<ecs::CResourceLibrary>(e);
 	ordered_json arr = ordered_json::array();
-	for (const auto& entry : lib.entries) {
+	for (const entt::entity id : lib.items) {
+		if (!reg.valid(id) || !reg.all_of<ecs::CResource>(id)) {
+			continue;
+		}
+		const auto& entry = reg.get<ecs::CResource>(id);
 		arr.push_back({{"kind", resourceKindToString(entry.kind)},
 					   {"path", entry.path},
 					   {"name", entry.name}});
@@ -434,14 +438,16 @@ bool deserializeResourceLibrary(entt::registry& reg, entt::entity e, const order
 			if (!row.is_object()) {
 				continue;
 			}
-			ecs::ResourceEntry entry;
 			if (row.value("kind", std::string{"svg"}) == "snippet") {
 				continue;
 			}
+			const entt::entity id = reg.create();
+			ecs::CResource entry;
 			entry.kind = resourceKindFromString(row.value("kind", std::string{"svg"}));
 			entry.path = row.value("path", std::string{});
 			entry.name = row.value("name", std::string{});
-			lib.entries.push_back(std::move(entry));
+			reg.emplace<ecs::CResource>(id, std::move(entry));
+			lib.items.push_back(id);
 		}
 	}
 	reg.emplace_or_replace<ecs::CResourceLibrary>(e, std::move(lib));
@@ -760,11 +766,11 @@ void artboardFromJson(entt::registry& reg, entt::entity e, const ordered_json& j
 	a.gridStepMm = j.value("gridStepMm", a.gridStepMm);
 }
 
-bool serializePlotDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
-	if (!reg.all_of<ecs::CPlotDoc>(e)) {
+bool serializeVectorDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CVectorDoc>(e)) {
 		return false;
 	}
-	auto& d = reg.get<ecs::CPlotDoc>(e);
+	auto& d = reg.get<ecs::CVectorDoc>(e);
 	j["name"] = d.name;
 	j["displayUnit"] = lengthUnitToString(d.displayUnit);
 	j["sourcePath"] = d.sourcePath;
@@ -780,8 +786,8 @@ bool serializePlotDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
 	return true;
 }
 
-bool deserializePlotDoc(entt::registry& reg, entt::entity e, const ordered_json& j) {
-	ecs::CPlotDoc d;
+bool deserializeVectorDoc(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CVectorDoc d;
 	d.name = j.value("name", d.name);
 	if (j.contains("displayUnit") && j["displayUnit"].is_string()) {
 		d.displayUnit = lengthUnitFromString(j["displayUnit"].get<std::string>(), d.displayUnit);
@@ -798,22 +804,22 @@ bool deserializePlotDoc(entt::registry& reg, entt::entity e, const ordered_json&
 		d.originHeight = plot::originAnchorHeightFromId(j["originHeight"].get<std::string>());
 	}
 	d.flattenTolMm = j.value("flattenTolMm", d.flattenTolMm);
-	reg.emplace_or_replace<ecs::CPlotDoc>(e, d);
+	reg.emplace_or_replace<ecs::CVectorDoc>(e, d);
 	return true;
 }
 
-bool serializePlotDocRef(entt::registry& reg, entt::entity e, ordered_json& j) {
-	if (!reg.all_of<ecs::CPlotDocRef>(e)) {
+bool serializeVectorDocRef(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CVectorDocRef>(e)) {
 		return false;
 	}
-	j["docId"] = reg.get<ecs::CPlotDocRef>(e).docId;
+	j["docId"] = reg.get<ecs::CVectorDocRef>(e).docId;
 	return true;
 }
 
-bool deserializePlotDocRef(entt::registry& reg, entt::entity e, const ordered_json& j) {
-	ecs::CPlotDocRef r;
+bool deserializeVectorDocRef(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CVectorDocRef r;
 	r.docId = j.value("docId", r.docId);
-	reg.emplace_or_replace<ecs::CPlotDocRef>(e, r);
+	reg.emplace_or_replace<ecs::CVectorDocRef>(e, r);
 	return true;
 }
 
@@ -1417,6 +1423,10 @@ bool serializeImages(entt::registry& reg, entt::entity e, ordered_json& j) {
 		o["pos"] = vec2ToJson(img.pos);
 		o["size"] = vec2ToJson(img.size);
 		o["opacity"] = img.opacity;
+		o["sharp"] = img.sharp;
+		if (!img.zoneId.empty()) {
+			o["zoneId"] = img.zoneId;
+		}
 		items.push_back(std::move(o));
 	}
 	j["items"] = std::move(items);
@@ -1436,6 +1446,8 @@ bool deserializeImages(entt::registry& reg, entt::entity e, const ordered_json& 
 				img.size = vec2FromJson(o["size"], img.size);
 			}
 			img.opacity = o.value("opacity", img.opacity);
+			img.sharp = o.value("sharp", img.sharp);
+			img.zoneId = o.value("zoneId", img.zoneId);
 			bag.items.push_back(std::move(img));
 		}
 	}
@@ -1547,10 +1559,10 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 									   serializeCompositePass, deserializeCompositePass);
 	addSerializer<ecs::CLayerEffects>(registry, "LayerEffects", "x.rigkit.layer_effects",
 									  serializeLayerEffects, deserializeLayerEffects);
-	addSerializer<ecs::CPlotDoc>(registry, "PlotDoc", "x.rigkit.plot_doc", serializePlotDoc,
-								 deserializePlotDoc);
-	addSerializer<ecs::CPlotDocRef>(registry, "PlotDocRef", "x.rigkit.plot_doc_ref",
-									serializePlotDocRef, deserializePlotDocRef);
+	addSerializer<ecs::CVectorDoc>(registry, "VectorDoc", "x.rigkit.vector_doc", serializeVectorDoc,
+								 deserializeVectorDoc);
+	addSerializer<ecs::CVectorDocRef>(registry, "VectorDocRef", "x.rigkit.vector_doc_ref",
+									serializeVectorDocRef, deserializeVectorDocRef);
 	addSerializer<ecs::CToolSettings>(registry, "ToolSettings", "x.rigkit.tool_settings",
 									  serializeTool, deserializeTool);
 	addSerializer<ecs::CBrush>(registry, "Brush", "x.rigkit.paint_brush", serializeBrush,

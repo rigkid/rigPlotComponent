@@ -12,7 +12,7 @@ into them. No Update/Draw systems.
 | `CPlotLayer` | Order, visibility, colour, name, tool, generator (identity only) |
 | `CCompositePass` | Mask + blend for a layer |
 | `CArtboard` / `CArtboardFixture` | Named board on the bed; fixture extras make a workzone |
-| `CPlotDoc` / `CBed` / `CBedView` | Document session, bed singleton, mm / px view |
+| `CVectorDoc` / `CBed` / `CBedView` | Document session, bed singleton, mm / px view |
 | `CToolSettings` | Feeds, Z, smooth leads, travel fillet, taper |
 | `CPaintLibrary` / `CGradient` | Doc-owned paints that path indices point into |
 | Path helpers | Flatten, dash, bounds, arcs, envelope - pure over POD |

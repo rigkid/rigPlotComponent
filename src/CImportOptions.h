@@ -25,9 +25,12 @@ inline constexpr const char* kSvgLayerModeNames[] = {"All Layers", "Single Layer
 													 "Colors to Layers"};
 inline constexpr int kSvgLayerModeCount = 3;
 
+inline constexpr const char* kDxfExportVersionNames[] = {"R12", "R2000"};
+inline constexpr int kDxfExportVersionCount = 2;
+
 /**
  * @brief Per-format import/place options on the plot-doc entity - data only.
- * @details Honored by PlotDoc::importSvg / importDxf / importGcode when placing.
+ * @details Honored by VectorDoc::importFile / exportFile via PlotFormatRegistry codecs.
  * Mode ints match @ref rigkit::ecs::ImportPlaceMode and @ref plot::PathImportMode.
  */
 struct CImportOptions {
@@ -55,6 +58,25 @@ struct CImportOptions {
 	bool dxfImportDimensions = false;
 	/// Put imported dimension entities on a layer named Dimensions.
 	bool dxfDimensionsOwnLayer = true;
+
+	/// DXF export AutoCAD version (0 = R12, 1 = R2000).
+	int dxfExportVersion = 1;
+	/// DXF export: emit cubic/quad Bezier runs as native SPLINE entities (R2000).
+	bool dxfExportSplinesAsSplines = true;
+	/// DXF export: flatten arcs and curves to straight polylines (off keeps arcs/bulges/splines).
+	bool dxfExportCurvesAsPolylines = false;
+	/// DXF export: stitch connected straight segments before writing.
+	bool dxfExportMergeEndpoints = false;
+	/// DXF export: endpoint join tolerance in mm.
+	float dxfExportMergeTolMm = 0.02f;
+	/// DXF export: include hidden layers.
+	bool dxfExportHiddenLayers = false;
+	/// DXF export: uniform scale factor applied on save.
+	float dxfExportScale = 1.f;
+	/// DXF export: promote regular polygon chains to native CIRCLE entities.
+	bool dxfExportPromoteCircles = false;
+	/// DXF export: promote faceted arc spans to native ARC / bulge entities.
+	bool dxfExportPromoteArcs = false;
 
 	bool clearExisting(int mode) const { return mode != static_cast<int>(ImportPlaceMode::Append); }
 
@@ -85,7 +107,17 @@ struct CImportOptions {
 				{9, "DXF Join Connected", EPT_BOOL, &dxfJoinConnected},
 				{10, "DXF Import Text", EPT_BOOL, &dxfImportText},
 				{11, "DXF Import Dimensions", EPT_BOOL, &dxfImportDimensions},
-				{12, "DXF Dimensions Own Layer", EPT_BOOL, &dxfDimensionsOwnLayer}};
+				{12, "DXF Dimensions Own Layer", EPT_BOOL, &dxfDimensionsOwnLayer},
+				{13, "DXF Export Version", EPT_ENUM, &dxfExportVersion, kDxfExportVersionNames,
+				 kDxfExportVersionCount},
+				{14, "DXF Export Splines", EPT_BOOL, &dxfExportSplinesAsSplines},
+				{15, "DXF Export Curves as Polylines", EPT_BOOL, &dxfExportCurvesAsPolylines},
+				{16, "DXF Export Merge Endpoints", EPT_BOOL, &dxfExportMergeEndpoints},
+				{17, "DXF Export Merge Tol (mm)", EPT_FLOAT, &dxfExportMergeTolMm},
+				{18, "DXF Export Hidden Layers", EPT_BOOL, &dxfExportHiddenLayers},
+				{19, "DXF Export Scale", EPT_FLOAT, &dxfExportScale},
+				{20, "DXF Export Promote Circles", EPT_BOOL, &dxfExportPromoteCircles},
+				{21, "DXF Export Promote Arcs", EPT_BOOL, &dxfExportPromoteArcs}};
 	}
 };
 

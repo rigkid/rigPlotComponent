@@ -164,7 +164,8 @@ void finderSettingsToJson(const ecs::CFinderSettings& s, json& j) {
 		{"cellHMm", s.stampProcess.cellHMm},
 		{"skipWhite", s.stampProcess.skipWhite},
 		{"excessZoneId", s.stampProcess.excessZoneId},
-		{"redistributeLeftovers", s.stampProcess.redistributeLeftovers},
+		{"leftoverMode", s.stampProcess.leftoverMode},
+		{"excessPattern", s.stampProcess.excessPattern},
 		{"separation", ecs::stampSeparationId(s.stampProcess.separation)},
 		{"inkRgb", {s.stampProcess.inkRgb.x, s.stampProcess.inkRgb.y, s.stampProcess.inkRgb.z}},
 		{"inkStrength", s.stampProcess.inkStrength}};
@@ -403,8 +404,14 @@ void finderSettingsFromJson(const json& j, ecs::CFinderSettings& s) {
 		s.stampProcess.cellHMm = p.value("cellHMm", s.stampProcess.cellHMm);
 		s.stampProcess.skipWhite = p.value("skipWhite", s.stampProcess.skipWhite);
 		s.stampProcess.excessZoneId = p.value("excessZoneId", s.stampProcess.excessZoneId);
-		s.stampProcess.redistributeLeftovers =
-			p.value("redistributeLeftovers", s.stampProcess.redistributeLeftovers);
+		if (p.contains("leftoverMode")) {
+			s.stampProcess.leftoverMode = p.value("leftoverMode", s.stampProcess.leftoverMode);
+		} else if (p.value("redistributeLeftovers", false)) {
+			// Older presets stored a bool; map onto Redistribute.
+			s.stampProcess.leftoverMode =
+				static_cast<int>(ecs::StampLeftoverMode::Redistribute);
+		}
+		s.stampProcess.excessPattern = p.value("excessPattern", s.stampProcess.excessPattern);
 		if (p.contains("separation")) {
 			if (p["separation"].is_string()) {
 				s.stampProcess.separation =

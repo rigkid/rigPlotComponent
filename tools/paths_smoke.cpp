@@ -7,7 +7,7 @@
 #include "CPage.h"
 #include "CPath.h"
 #include "CPaths.h"
-#include "CPlotDoc.h"
+#include "CVectorDoc.h"
 #include "CToolSettings.h"
 #include "DocPlacement.h"
 #include "Envelope.h"
@@ -386,7 +386,7 @@ int main() {
 	{
 		rigkit::MEcs ecs;
 		const auto e = ecs.createEntity("doc");
-		rigkit::ecs::CPlotDoc meta;
+		rigkit::ecs::CVectorDoc meta;
 		meta.docId = 7;
 		ecs.addComponent(e, meta);
 		rigkit::ecs::CPage page;
@@ -397,7 +397,7 @@ int main() {
 		anchor.point = rigkit::ecs::CAnchor::kPointTopLeft;
 		ecs.addComponent(e, anchor);
 		ecs.addComponent(e, rigkit::ecs::CDocToMachine{});
-		auto& m = ecs.getComponent<rigkit::ecs::CPlotDoc>(e);
+		auto& m = ecs.getComponent<rigkit::ecs::CVectorDoc>(e);
 		rigkit::plot::alignDocumentToDatum(m, ecs, m.docId);
 		const auto aligned = ecs.getComponent<rigkit::ecs::CDocToMachine>(e);
 		rigkit::plot::resizeDocumentPage(m, ecs, m.docId, 100.f, 80.f);

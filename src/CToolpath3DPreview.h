@@ -11,7 +11,7 @@ namespace ecs {
 /**
  * @brief Host-only Toolpath 3D preview prefs (layer toggles + Z exaggeration).
  * @details Does not speak a Rig schema. Orbit / projection live on a linked
- * `CCamera` + `CTransform` entity (see PlotDoc::ensureToolpathScene).
+ * `CCamera` + `CTransform` entity (see VectorDoc::ensureToolpathScene).
  */
 struct CToolpath3DPreview {
 	float zExaggeration = 1.f;

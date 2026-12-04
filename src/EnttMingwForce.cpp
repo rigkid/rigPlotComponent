@@ -7,6 +7,7 @@
  * small so those instantiations are reliably defined, then call
  * @ref forcePlotEnttViewSymbols from an always-linked TU.
  */
+#include "CAssetRef.h"
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
@@ -22,7 +23,7 @@
 #include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
 #include "CPaths.h"
-#include "CPlotDoc.h"
+#include "CVectorDoc.h"
 #include "CPlotLayer.h"
 #include "CPlotPipeline.h"
 #include "CResourceLibrary.h"
@@ -62,10 +63,12 @@ void forcePlotEnttViewSymbols() {
 	forceViewSymbols<ecs::CFillLibrary>();
 	forceViewSymbols<ecs::CFillCache>();
 	forceViewSymbols<ecs::CResourceLibrary>();
+	forceViewSymbols<ecs::CResource>();
+	forceViewSymbols<ecs::CAssetRef>();
 	forceViewSymbols<ecs::CImportOptions>();
 	forceViewSymbols<ecs::CPlotLayer>();
-	forceViewSymbols<ecs::CPlotDoc>();
-	forceViewSymbols<ecs::CPlotDocRef>();
+	forceViewSymbols<ecs::CVectorDoc>();
+	forceViewSymbols<ecs::CVectorDocRef>();
 	forceViewSymbols<ecs::CToolSettings>();
 	forceViewSymbols<ecs::CArtboard>();
 	forceViewSymbols<ecs::CArtboardFixture>();

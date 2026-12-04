@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <glm/vec2.hpp>
 #include <string>
 #include <vector>
 #include "ecs/PropertyReflection.h"
@@ -10,8 +11,9 @@ namespace ecs {
 
 /**
  * @brief Greyscale working image for finders - data only.
- * @details `grey` is w*h bytes (0 = black, 255 = white). Draw rect is mm for
- * pixel <-> world mapping. No GPU / window handles.
+ * @details `grey` is w*h bytes (0 = black, 255 = white), row 0 at the top of
+ * the file. The draw rect is document units (+Y up on the plot bed), so row 0
+ * maps to `drawY + drawH`. No GPU / window handles.
  */
 struct CWorkingRaster {
 	int w = 0;
@@ -37,7 +39,20 @@ struct CWorkingRaster {
 		return grey[static_cast<size_t>(y * w + x)];
 	}
 
-	/** @brief Sample with bilinear-ish nearest at mm position in draw rect. */
+	/**
+	 * @brief Map a file pixel to the draw rect.
+	 * @details Row 0 is the top of the file and lands on `drawY + drawH`.
+	 */
+	glm::vec2 pixelToDocument(float px, float py) const {
+		if (w <= 1 || h <= 1) {
+			return {drawX, drawY};
+		}
+		const float u = px / static_cast<float>(w - 1);
+		const float v = py / static_cast<float>(h - 1);
+		return {drawX + u * drawW, drawY + (1.f - v) * drawH};
+	}
+
+	/** @brief Nearest sample at a point in the draw rect. */
 	uint8_t sampleMm(float mmX, float mmY) const {
 		if (empty() || drawW <= 0.f || drawH <= 0.f) {
 			return 255;
@@ -48,7 +63,7 @@ struct CWorkingRaster {
 			return 255;
 		}
 		const int x = static_cast<int>(u * static_cast<float>(w - 1) + 0.5f);
-		const int y = static_cast<int>(v * static_cast<float>(h - 1) + 0.5f);
+		const int y = static_cast<int>((1.f - v) * static_cast<float>(h - 1) + 0.5f);
 		return sample(x, y);
 	}
 

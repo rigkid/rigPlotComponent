@@ -9,7 +9,7 @@
 #include "packs/rigComponent/src/rigComponent.h"
 #include "packs/rigPlotComponent/src/CArtboard.h"
 #include "packs/rigPlotComponent/src/CPaths.h"
-#include "packs/rigPlotComponent/src/CPlotDoc.h"
+#include "packs/rigPlotComponent/src/CVectorDoc.h"
 #include "packs/rigPlotComponent/src/CPlotLayer.h"
 #include "packs/rigPlotComponent/src/PathFlatten.h"
 #include "packs/rigPlotComponent/src/rigPlotComponent.h"
@@ -375,7 +375,7 @@ void addLayer(rigkit::MEcs& ecs, int index, const std::string& name, const glm::
 	meta.color = color;
 	ecs.addComponent<rigkit::ecs::CPlotLayer>(layer, meta);
 	ecs.addComponent<CPaths>(layer, bag);
-	ecs.addComponent<rigkit::ecs::CPlotDocRef>(layer, rigkit::ecs::CPlotDocRef{1});
+	ecs.addComponent<rigkit::ecs::CVectorDocRef>(layer, rigkit::ecs::CVectorDocRef{1});
 }
 
 CPaths buildFront() {
@@ -910,13 +910,13 @@ void PathsApp::setup() {
 	board.color = kStockFront;
 	board.visible = true;
 
-	rigkit::ecs::CPlotDoc doc;
+	rigkit::ecs::CVectorDoc doc;
 	doc.name = "the-star";
 	doc.docId = 1;
 	doc.workspaceId = board.id;
 
 	auto docEntity = ecs->createEntity("plot-doc");
-	ecs->addComponent<rigkit::ecs::CPlotDoc>(docEntity, doc);
+	ecs->addComponent<rigkit::ecs::CVectorDoc>(docEntity, doc);
 
 	auto boardEntity = ecs->createEntity("artboard");
 	ecs->addComponent<rigkit::ecs::CArtboard>(boardEntity, board);

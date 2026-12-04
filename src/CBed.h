@@ -16,7 +16,7 @@ struct MachineAxis {
 /**
  * @brief Bed singleton metadata - data only.
  * @details One entity per project. Workzones and snippets are bed-scoped (no
- * CPlotDocRef). `presetName` tracks the last loaded/saved bed preset stem.
+ * CVectorDocRef). `presetName` tracks the last loaded/saved bed preset stem.
  * `axes` is one record per G-code letter; `sign` is +1 or -1 (travel
  * direction, not the origin cell).
  */

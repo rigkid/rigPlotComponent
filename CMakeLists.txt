@@ -47,6 +47,8 @@ add_library(${PACK_NAME} STATIC
 	src/DocPlacement.h
 	src/CBrush.h
 	src/CStamp.h
+	src/StampFootprint.cpp
+	src/StampFootprint.h
 	src/CKnife.h
 	src/ToolStampPressure.h
 	src/ToolSettingsIo.cpp
@@ -67,6 +69,12 @@ add_library(${PACK_NAME} STATIC
 	src/PlotterPresets.h
 	src/PlotSerializers.cpp
 	src/PlotSerializers.h
+	src/PlotFormatRegistry.cpp
+	src/PlotFormatRegistry.h
+	src/PlotPipelineRegistry.cpp
+	src/PlotPipelineRegistry.h
+	src/PlotEmitRegistry.cpp
+	src/PlotEmitRegistry.h
 	src/EnttMingwForce.cpp
 )
 target_link_libraries(${PACK_NAME} PUBLIC rigkit)

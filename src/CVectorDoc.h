@@ -13,7 +13,7 @@ namespace rigkit {
 namespace ecs {
 
 /**
- * @brief Plot-document session fields on the singleton doc entity.
+ * @brief Vector-document session fields on the singleton doc entity.
  * @details Page trim lives on `CPage` (`rig.layout.page`) - same type
  * Relay uses. Workzones stay on separate entities (`CArtboard` +
  * `CArtboardFixture`). Placement is dual-mode - the envelope is a limit box,
@@ -26,7 +26,7 @@ namespace ecs {
  *   extra from there.
  * `workspaceId` matches `CArtboard::id`. Empty does not become the first root.
  */
-struct CPlotDoc {
+struct CVectorDoc {
 	std::string name = "Untitled";
 	LengthUnit displayUnit = LengthUnit::Millimetre;
 	std::string sourcePath;
@@ -62,8 +62,8 @@ struct CPlotDoc {
 	}
 };
 
-/** @brief Scopes a layer (or other entity) to a plot document id. */
-struct CPlotDocRef {
+/** @brief Scopes a layer (or other entity) to a vector document id. */
+struct CVectorDocRef {
 	static constexpr bool kNoProperties = true;
 
 	uint32_t docId = 0;

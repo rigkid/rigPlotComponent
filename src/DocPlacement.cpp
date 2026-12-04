@@ -19,8 +19,8 @@ struct CornerInset {
 CornerInset docCornerInset(MEcs& ecs, uint32_t docId) {
 	glm::vec2 size{210.f, 297.f};
 	ecs::CAnchor origin;
-	for (auto e : ecs.view<ecs::CPlotDoc>()) {
-		if (ecs.getComponent<ecs::CPlotDoc>(e).docId != docId) {
+	for (auto e : ecs.view<ecs::CVectorDoc>()) {
+		if (ecs.getComponent<ecs::CVectorDoc>(e).docId != docId) {
 			continue;
 		}
 		if (ecs.hasComponent<ecs::CPage>(e)) {
@@ -37,8 +37,8 @@ CornerInset docCornerInset(MEcs& ecs, uint32_t docId) {
 }
 
 entt::entity plotDocEntity(MEcs& ecs, uint32_t docId) {
-	for (auto e : ecs.view<ecs::CPlotDoc>()) {
-		if (ecs.getComponent<ecs::CPlotDoc>(e).docId == docId) {
+	for (auto e : ecs.view<ecs::CVectorDoc>()) {
+		if (ecs.getComponent<ecs::CVectorDoc>(e).docId == docId) {
 			return e;
 		}
 	}
@@ -74,7 +74,7 @@ glm::vec2 machineCornerFromCache(MEcs& ecs, uint32_t docId) {
 	return {t.originX + inset.ax, t.originY + inset.ay};
 }
 
-void writeMachineOffsetsFromCache(ecs::CPlotDoc& meta, MEcs& ecs) {
+void writeMachineOffsetsFromCache(ecs::CVectorDoc& meta, MEcs& ecs) {
 	const glm::vec2 corner = machineCornerFromCache(ecs, meta.docId);
 	const auto t = readDocToMachine(ecs, meta.docId);
 	meta.offsetX = corner.x;
@@ -82,7 +82,7 @@ void writeMachineOffsetsFromCache(ecs::CPlotDoc& meta, MEcs& ecs) {
 	meta.offsetZ = t.originZ;
 }
 
-bool writeZoneOffsetsFromCache(ecs::CPlotDoc& meta, MEcs& ecs) {
+bool writeZoneOffsetsFromCache(ecs::CVectorDoc& meta, MEcs& ecs) {
 	const entt::entity we = attachedZone(ecs, meta.workspaceId);
 	if (we == entt::null) {
 		return false;
@@ -102,7 +102,7 @@ bool writeZoneOffsetsFromCache(ecs::CPlotDoc& meta, MEcs& ecs) {
 
 } // namespace
 
-bool syncDocToMachineFromPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId) {
+bool syncDocToMachineFromPlacement(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId) {
 	normalizeDocumentWorkspaceId(meta.workspaceId);
 	const auto inset = docCornerInset(ecs, meta.docId);
 	ecs::CDocToMachine t = readDocToMachine(ecs, docId);
@@ -130,8 +130,8 @@ bool syncDocToMachineFromPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docI
 
 	float pageW = 210.f;
 	float pageH = 297.f;
-	for (auto e : ecs.view<ecs::CPlotDoc>()) {
-		if (ecs.getComponent<ecs::CPlotDoc>(e).docId != docId) {
+	for (auto e : ecs.view<ecs::CVectorDoc>()) {
+		if (ecs.getComponent<ecs::CVectorDoc>(e).docId != docId) {
 			continue;
 		}
 		if (ecs.hasComponent<ecs::CPage>(e)) {
@@ -145,7 +145,7 @@ bool syncDocToMachineFromPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docI
 	return true;
 }
 
-bool writePlacementFromDocToMachine(ecs::CPlotDoc& meta, MEcs& ecs) {
+bool writePlacementFromDocToMachine(ecs::CVectorDoc& meta, MEcs& ecs) {
 	normalizeDocumentWorkspaceId(meta.workspaceId);
 	if (workspaceIsUnattached(meta.workspaceId)) {
 		writeMachineOffsetsFromCache(meta, ecs);
@@ -159,8 +159,8 @@ bool syncDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId) {
 		return false;
 	}
 	bool any = false;
-	for (auto e : ecs.view<ecs::CPlotDoc>()) {
-		auto& meta = ecs.getComponent<ecs::CPlotDoc>(e);
+	for (auto e : ecs.view<ecs::CVectorDoc>()) {
+		auto& meta = ecs.getComponent<ecs::CVectorDoc>(e);
 		if (meta.workspaceId != zoneId) {
 			continue;
 		}
@@ -189,8 +189,8 @@ bool reexpressDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId) {
 		return false;
 	}
 	bool any = false;
-	for (auto e : ecs.view<ecs::CPlotDoc>()) {
-		auto& meta = ecs.getComponent<ecs::CPlotDoc>(e);
+	for (auto e : ecs.view<ecs::CVectorDoc>()) {
+		auto& meta = ecs.getComponent<ecs::CVectorDoc>(e);
 		if (meta.workspaceId != zoneId) {
 			continue;
 		}
@@ -200,7 +200,7 @@ bool reexpressDocumentsAttachedToZone(MEcs& ecs, const std::string& zoneId) {
 	return any;
 }
 
-void assignDocumentWorkzone(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId,
+void assignDocumentWorkzone(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId,
 							const std::string& zoneId) {
 	std::string next = zoneId;
 	normalizeDocumentWorkspaceId(next);
@@ -219,7 +219,7 @@ void assignDocumentWorkzone(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId,
 	syncDocToMachineFromPlacement(meta, ecs, docId);
 }
 
-void nudgeDocumentPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, float deltaDocX,
+void nudgeDocumentPlacement(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId, float deltaDocX,
 							float deltaDocY) {
 	normalizeDocumentWorkspaceId(meta.workspaceId);
 	meta.offsetX += deltaDocX;
@@ -227,7 +227,7 @@ void nudgeDocumentPlacement(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, floa
 	syncDocToMachineFromPlacement(meta, ecs, docId);
 }
 
-void placeDocOriginAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, glm::vec2 machineMm) {
+void placeDocOriginAtMachine(ecs::CVectorDoc& meta, MEcs& ecs, glm::vec2 machineMm) {
 	normalizeDocumentWorkspaceId(meta.workspaceId);
 	const auto inset = docCornerInset(ecs, meta.docId);
 	entt::entity we = attachedZone(ecs, meta.workspaceId);
@@ -245,7 +245,7 @@ void placeDocOriginAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, glm::vec2 machineMm
 	syncDocToMachineFromPlacement(meta, ecs, meta.docId);
 }
 
-void placeDocPlaneAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, float machineZ) {
+void placeDocPlaneAtMachine(ecs::CVectorDoc& meta, MEcs& ecs, float machineZ) {
 	normalizeDocumentWorkspaceId(meta.workspaceId);
 	entt::entity we = attachedZone(ecs, meta.workspaceId);
 	if (we != entt::null && ecs.getComponent<ecs::CArtboard>(we).id == kCanvasZoneId) {
@@ -260,7 +260,7 @@ void placeDocPlaneAtMachine(ecs::CPlotDoc& meta, MEcs& ecs, float machineZ) {
 	syncDocToMachineFromPlacement(meta, ecs, meta.docId);
 }
 
-void resizeDocumentPage(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, float widthMm,
+void resizeDocumentPage(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId, float widthMm,
 						float heightMm) {
 	normalizeDocumentWorkspaceId(meta.workspaceId);
 	syncDocToMachineFromPlacement(meta, ecs, docId);
@@ -275,7 +275,7 @@ void resizeDocumentPage(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId, float wi
 	placeDocOriginAtMachine(meta, ecs, {kept.originX, kept.originY});
 }
 
-void alignDocumentToDatum(ecs::CPlotDoc& meta, MEcs& ecs, uint32_t docId) {
+void alignDocumentToDatum(ecs::CVectorDoc& meta, MEcs& ecs, uint32_t docId) {
 	normalizeDocumentWorkspaceId(meta.workspaceId);
 	entt::entity we = attachedZone(ecs, meta.workspaceId);
 	if (we != entt::null && ecs.getComponent<ecs::CArtboard>(we).id == kCanvasZoneId) {

@@ -47,7 +47,7 @@ enum class PathEditPart : uint8_t {
 	Fill = 5 ///< Interior of a filled path; commandIndex is -1.
 };
 
-/** @brief One selected path - layer index in PlotDoc::layerEntities() order. */
+/** @brief One selected path - layer index in VectorDoc::layerEntities() order. */
 struct PathSelRef {
 	int layerIndex = -1;
 	int pathIndex = -1;

@@ -3,8 +3,8 @@
 /**
  * @file
  * @brief Vector import IR - layers of `CPaths` before they reach the ECS.
- * @details Plain data. The format packs (rigSvg, rigDxf, rigGCode) fill it and
- * rigPlotter drains it; no parser lives here.
+ * @details Plain data. Format packs (rigSvg, rigDxf, rigGCode) fill it through
+ * PlotFormatRegistry; VectorDoc::importFile commits it into ECS. No parser lives here.
  */
 
 #include <glm/glm.hpp>
