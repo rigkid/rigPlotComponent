@@ -1,6 +1,9 @@
 #include "Workzone.h"
 
 #include "CDocToMachine.h"
+#include "CImages.h"
+#include "CStampPreview.h"
+#include "CWorkingRaster.h"
 #include "OriginAnchor.h"
 
 #include <algorithm>
@@ -270,6 +273,37 @@ bool wouldCreateParentCycle(MEcs& ecs, const std::string& childId, const std::st
 	return false;
 }
 
+void rideZoneImages(MEcs& ecs, const std::string& zoneId, float dx, float dy) {
+	if (zoneId.empty() || (dx == 0.f && dy == 0.f)) {
+		return;
+	}
+	for (auto e : ecs.view<ecs::CImages>()) {
+		auto& images = ecs.getComponent<ecs::CImages>(e);
+		bool movedAny = false;
+		for (auto& item : images.items) {
+			if (item.zoneId == zoneId) {
+				item.pos.x += dx;
+				item.pos.y += dy;
+				movedAny = true;
+			}
+		}
+		if (!movedAny) {
+			continue;
+		}
+		if (ecs.hasComponent<ecs::CWorkingRaster>(e)) {
+			auto& r = ecs.getComponent<ecs::CWorkingRaster>(e);
+			r.drawX += dx;
+			r.drawY += dy;
+			++r.revision;
+		}
+		if (ecs.hasComponent<ecs::CStampPreview>(e)) {
+			auto& p = ecs.getComponent<ecs::CStampPreview>(e);
+			p.drawX += dx;
+			p.drawY += dy;
+		}
+	}
+}
+
 void rideChildZones(MEcs& ecs, const std::string& parentId, float dx, float dy, float dz,
 					int depth) {
 	if (depth > 32 || parentId.empty() || (dx == 0.f && dy == 0.f && dz == 0.f)) {
@@ -288,6 +322,7 @@ void rideChildZones(MEcs& ecs, const std::string& parentId, float dx, float dy, 
 			pos.x += dx;
 			pos.y += dy;
 		}
+		rideZoneImages(ecs, board.id, dx, dy);
 		rideChildZones(ecs, board.id, dx, dy, dz, depth + 1);
 	}
 }
@@ -408,6 +443,32 @@ std::string zoneOverflowWarnings(const MEcs& ecs, float eps) {
 		ss << w;
 	}
 	return ss.str();
+}
+
+bool workzoneDocumentRect(const MEcs& ecs, entt::entity docEntity, const std::string& zoneId,
+						  float& minX, float& minY, float& maxX, float& maxY) {
+	if (zoneId.empty() || docEntity == entt::null) {
+		return false;
+	}
+	const entt::entity ze = findZoneById(ecs, zoneId);
+	if (ze == entt::null || !ecs.registry().all_of<ecs::CArtboard>(ze)) {
+		return false;
+	}
+	const auto& board = ecs.registry().get<ecs::CArtboard>(ze);
+	ecs::CDocToMachine xform{};
+	if (ecs.registry().all_of<ecs::CDocToMachine>(docEntity)) {
+		xform = ecs.registry().get<ecs::CDocToMachine>(docEntity);
+	}
+	const glm::vec2 d00 = xform.machineToDocument({board.pos.x, board.pos.y});
+	const glm::vec2 d10 = xform.machineToDocument({board.pos.x + board.size.x, board.pos.y});
+	const glm::vec2 d11 =
+		xform.machineToDocument({board.pos.x + board.size.x, board.pos.y + board.size.y});
+	const glm::vec2 d01 = xform.machineToDocument({board.pos.x, board.pos.y + board.size.y});
+	minX = std::min(std::min(d00.x, d10.x), std::min(d11.x, d01.x));
+	maxX = std::max(std::max(d00.x, d10.x), std::max(d11.x, d01.x));
+	minY = std::min(std::min(d00.y, d10.y), std::min(d11.y, d01.y));
+	maxY = std::max(std::max(d00.y, d10.y), std::max(d11.y, d01.y));
+	return maxX > minX && maxY > minY;
 }
 
 } // namespace plot

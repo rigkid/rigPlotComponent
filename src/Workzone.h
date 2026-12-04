@@ -121,9 +121,19 @@ bool wouldCreateParentCycle(MEcs& ecs, const std::string& childId, const std::st
 /**
  * @brief Recursively offset child zones (and their positions) by @p dx/@p dy/@p dz.
  * @details Absolute machine-mm storage - children ride when the parent moves.
+ * Also moves any zone-bound `CImages` (and their working raster / stamp preview)
+ * riding on each child zone.
  */
 void rideChildZones(MEcs& ecs, const std::string& parentId, float dx, float dy, float dz = 0.f,
 					int depth = 0);
+
+/**
+ * @brief Offset placed images (and their working raster / stamp preview frames)
+ * assigned to @p zoneId by (@p dx, @p dy) in document/machine mm.
+ * @details Called whenever a workzone translates (drag, panel edit, parent ride,
+ * undo) so images placed inside a zone travel with that zone.
+ */
+void rideZoneImages(MEcs& ecs, const std::string& zoneId, float dx, float dy);
 
 /** @brief Align a child zone's rect inside its parent. Axes: -1 / 0 / +1; 99 = leave. */
 void alignZoneInParent(ecs::CArtboard& child, ecs::CArtboardFixture& childFix,
@@ -150,6 +160,13 @@ std::string zoneOverflowWarning(const ecs::CArtboard& child, const ecs::CArtboar
 
 /** @brief All child-overflow warnings, joined with newlines. */
 std::string zoneOverflowWarnings(const MEcs& ecs, float eps = 0.5f);
+
+/**
+ * @brief Document-space AABB of workzone @p zoneId using @p docEntity's CDocToMachine.
+ * @return False when @p zoneId is missing or has zero area.
+ */
+bool workzoneDocumentRect(const MEcs& ecs, entt::entity docEntity, const std::string& zoneId,
+						  float& minX, float& minY, float& maxX, float& maxY);
 
 } // namespace plot
 } // namespace rigkit

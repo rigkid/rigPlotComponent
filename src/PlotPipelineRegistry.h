@@ -24,7 +24,6 @@
 #include "CPaths.h"
 #include "CPlotPipeline.h"
 #include "CStamp.h"
-#include "CStampPreview.h"
 #include "CToolSettings.h"
 #include "CWorkingRaster.h"
 
@@ -45,34 +44,6 @@ struct LayerEffectZone {
 	float maxX = 0.f;
 	float maxY = 0.f;
 };
-
-/**
- * @brief Excess burn grid in the same space as stamp preview path centres.
- * @details Host resolves the workzone rect and cell pitch. cols/rows 0
- * disables burns. bright is optional SecondaryPlate density (0 = black, 1 =
- * white); size must equal cols * rows when set.
- */
-struct StampExcessGrid {
-	float originX = 0.f;
-	float originY = 0.f;
-	float cellW = 10.f;
-	float cellH = 10.f;
-	int cols = 0;
-	int rows = 0;
-	std::vector<float> bright;
-
-	int capacity() const { return (cols > 0 && rows > 0) ? cols * rows : 0; }
-
-	bool hasBrightness() const {
-		return static_cast<int>(bright.size()) == capacity() && capacity() > 0;
-	}
-};
-
-/**
- * @brief Sample @p raster into @p grid.bright (cell centres, 0 = black).
- * @details Outside the raster draw rect stays white (1). Cleared when empty.
- */
-void fillStampExcessBrightness(StampExcessGrid& grid, const ecs::CWorkingRaster& raster);
 
 /**
  * @brief Optional finder / processor / generator slots for one MEcs world.
@@ -98,29 +69,9 @@ struct PlotPipelineRegistry {
 	// Finders / raster
 	std::function<bool(const std::string&, int&, int&)> probeImageSize;
 	std::function<bool(const std::string&, ecs::CWorkingRaster&, float, float)> loadGreyscaleFile;
-	std::function<bool(const std::string&, const ecs::StampProcessSettings&, float, float, float,
-					   float, const std::string&, ecs::CWorkingRaster&)>
-		separateImageToWorkingRaster;
-	std::function<glm::vec3(const ecs::StampProcessSettings&)> stampSeparationPreviewRgb;
 	std::function<int(const ecs::CWorkingRaster&, const ecs::CFinderSettings&, ecs::CPaths&,
 					  const ecs::CStamp*)>
 		runFinder;
-	std::function<int(const ecs::CWorkingRaster&, const ecs::StampProcessSettings&,
-					  const ecs::CStamp&, ecs::CPaths&, ecs::CStampPreview&, const StampExcessGrid&)>
-		runStampGrid;
-	std::function<uint64_t(const ecs::CWorkingRaster&, const ecs::StampProcessSettings&,
-						   const ecs::CStamp&)>
-		stampPreviewInputKey;
-	std::function<ecs::CStampPreview(const ecs::CWorkingRaster&, const ecs::StampProcessSettings&,
-									 const ecs::CStamp&)>
-		buildStampPreview;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&, int, int)> emitPressureTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)> emitOverstampTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)>
-		emitOverstampMixTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)>
-		emitOverstampStackTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)> emitGradientTestGrid;
 };
 
 /** @brief Pipeline registry for @p ecs (created on first use). */

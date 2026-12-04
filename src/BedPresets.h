@@ -7,6 +7,9 @@
 namespace rigkit {
 namespace plot {
 
+/** @brief Ensure a singleton `CBed` entity exists; create when missing. */
+entt::entity ensureBedEntity(MEcs& ecs);
+
 /**
  * @brief Save / load bed setups (zones + snippets) under data/settings/beds/.
  * @details Zone JSON matches the Artboard + ArtboardFixture / Snippet .rig

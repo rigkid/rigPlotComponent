@@ -29,7 +29,6 @@
 #include "CVectorDoc.h"
 #include "CPlotLayer.h"
 #include "CPlotPipeline.h"
-#include "CResourceLibrary.h"
 #include "CSnippet.h"
 #include "CSourcePlacement.h"
 #include "CTexts.h"
@@ -70,8 +69,6 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CPaintLibrary>("PaintLibrary", true);
 	ecs->registerComponent<ecs::CFillLibrary>("FillLibrary", true);
 	ecs->registerComponent<ecs::CFillCache>("FillCache", true);
-	ecs->registerComponent<ecs::CResource>("Resource", true);
-	ecs->registerComponent<ecs::CResourceLibrary>("ResourceLibrary", true);
 	ecs->registerComponent<ecs::CImportOptions>("ImportOptions", true);
 	ecs->registerComponent<ecs::CPlotLayer>("PlotLayer", true);
 	ecs->registerComponent<ecs::CLayerEffects>("LayerEffects", true);

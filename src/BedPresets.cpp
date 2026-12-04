@@ -235,15 +235,6 @@ void clearBedEntities(MEcs& ecs) {
 	}
 }
 
-entt::entity ensureBedEntity(MEcs& ecs) {
-	for (auto e : ecs.view<ecs::CBed>()) {
-		return e;
-	}
-	auto e = ecs.createEntity("bed");
-	ecs.addComponent<ecs::CBed>(e, ecs::CBed{});
-	return e;
-}
-
 json bedToJson(MEcs& ecs, const std::string& name) {
 	json root;
 	root["name"] = name;
@@ -351,6 +342,15 @@ std::string sessionFileSettings() {
 }
 
 } // namespace
+
+entt::entity ensureBedEntity(MEcs& ecs) {
+	for (auto e : ecs.view<ecs::CBed>()) {
+		return e;
+	}
+	auto e = ecs.createEntity("bed");
+	ecs.addComponent<ecs::CBed>(e, ecs::CBed{});
+	return e;
+}
 
 std::string BedPresets::presetsDirectory() {
 	return AppPaths::joinPath(AppPaths::getDataDir(), "settings/beds");

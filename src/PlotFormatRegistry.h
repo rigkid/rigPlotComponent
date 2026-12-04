@@ -73,9 +73,10 @@ struct PlotFormatCodec {
 };
 
 /**
- * @brief Extension-keyed side-format codecs for one MEcs document world.
- * @details Stored on ecs.registry().ctx(). Leaf packs call registerFormat;
- * VectorDoc looks up by path extension. Case-insensitive keys (".svg").
+ * @brief Extension-keyed side-format codecs for one MEcs host.
+ * @details Stored on ecs.hostCtx() so codecs survive MEcs::exchangeDocument().
+ * Leaf packs call registerFormat; VectorDoc looks up by path extension.
+ * Case-insensitive keys (".svg").
  */
 class PlotFormatRegistry {
   public:

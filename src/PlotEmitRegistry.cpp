@@ -6,11 +6,11 @@ namespace rigkit {
 namespace plot {
 
 PlotEmitRegistry& emitRegistry(MEcs& ecs) {
-	return ecs.registry().ctx().emplace<PlotEmitRegistry>();
+	return ecs.hostCtx().emplace<PlotEmitRegistry>();
 }
 
 const PlotEmitRegistry& emitRegistry(const MEcs& ecs) {
-	return const_cast<MEcs&>(ecs).registry().ctx().emplace<PlotEmitRegistry>();
+	return const_cast<MEcs&>(ecs).hostCtx().emplace<PlotEmitRegistry>();
 }
 
 bool canEmitGCode(const MEcs& ecs) {

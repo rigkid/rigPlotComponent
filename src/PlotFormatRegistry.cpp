@@ -97,11 +97,11 @@ std::vector<std::string> PlotFormatRegistry::exportExtensions() const {
 }
 
 PlotFormatRegistry& formatRegistry(MEcs& ecs) {
-	return ecs.registry().ctx().emplace<PlotFormatRegistry>();
+	return ecs.hostCtx().emplace<PlotFormatRegistry>();
 }
 
 const PlotFormatRegistry& formatRegistry(const MEcs& ecs) {
-	return const_cast<MEcs&>(ecs).registry().ctx().emplace<PlotFormatRegistry>();
+	return const_cast<MEcs&>(ecs).hostCtx().emplace<PlotFormatRegistry>();
 }
 
 } // namespace plot

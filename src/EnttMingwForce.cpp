@@ -26,7 +26,6 @@
 #include "CVectorDoc.h"
 #include "CPlotLayer.h"
 #include "CPlotPipeline.h"
-#include "CResourceLibrary.h"
 #include "CSnippet.h"
 #include "CSourcePlacement.h"
 #include "CTexts.h"
@@ -62,8 +61,6 @@ void forcePlotEnttViewSymbols() {
 	forceViewSymbols<ecs::CPaintLibrary>();
 	forceViewSymbols<ecs::CFillLibrary>();
 	forceViewSymbols<ecs::CFillCache>();
-	forceViewSymbols<ecs::CResourceLibrary>();
-	forceViewSymbols<ecs::CResource>();
 	forceViewSymbols<ecs::CAssetRef>();
 	forceViewSymbols<ecs::CImportOptions>();
 	forceViewSymbols<ecs::CPlotLayer>();

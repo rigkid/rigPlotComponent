@@ -21,7 +21,6 @@
 #include "CVectorDoc.h"
 #include "CPlotLayer.h"
 #include "CPlotPipeline.h"
-#include "CResourceLibrary.h"
 #include "CSnippet.h"
 #include "CSourcePlacement.h"
 #include "CStampPreview.h"
@@ -377,80 +376,6 @@ bool deserializePaintLibrary(entt::registry& reg, entt::entity e, const ordered_
 		}
 	}
 	reg.emplace_or_replace<ecs::CPaintLibrary>(e, std::move(lib));
-	return true;
-}
-
-const char* resourceKindToString(ecs::ResourceKind k) {
-	switch (k) {
-	case ecs::ResourceKind::Svg:
-		return "svg";
-	case ecs::ResourceKind::Dxf:
-		return "dxf";
-	case ecs::ResourceKind::Gcode:
-		return "gcode";
-	case ecs::ResourceKind::Obj:
-		return "obj";
-	case ecs::ResourceKind::Image:
-		return "image";
-	}
-	return "svg";
-}
-
-ecs::ResourceKind resourceKindFromString(const std::string& s) {
-	if (s == "dxf") {
-		return ecs::ResourceKind::Dxf;
-	}
-	if (s == "gcode") {
-		return ecs::ResourceKind::Gcode;
-	}
-	if (s == "obj") {
-		return ecs::ResourceKind::Obj;
-	}
-	if (s == "image") {
-		return ecs::ResourceKind::Image;
-	}
-	return ecs::ResourceKind::Svg;
-}
-
-bool serializeResourceLibrary(entt::registry& reg, entt::entity e, ordered_json& j) {
-	if (!reg.all_of<ecs::CResourceLibrary>(e)) {
-		return false;
-	}
-	const auto& lib = reg.get<ecs::CResourceLibrary>(e);
-	ordered_json arr = ordered_json::array();
-	for (const entt::entity id : lib.items) {
-		if (!reg.valid(id) || !reg.all_of<ecs::CResource>(id)) {
-			continue;
-		}
-		const auto& entry = reg.get<ecs::CResource>(id);
-		arr.push_back({{"kind", resourceKindToString(entry.kind)},
-					   {"path", entry.path},
-					   {"name", entry.name}});
-	}
-	j["entries"] = std::move(arr);
-	return true;
-}
-
-bool deserializeResourceLibrary(entt::registry& reg, entt::entity e, const ordered_json& j) {
-	ecs::CResourceLibrary lib;
-	if (j.contains("entries") && j["entries"].is_array()) {
-		for (const auto& row : j["entries"]) {
-			if (!row.is_object()) {
-				continue;
-			}
-			if (row.value("kind", std::string{"svg"}) == "snippet") {
-				continue;
-			}
-			const entt::entity id = reg.create();
-			ecs::CResource entry;
-			entry.kind = resourceKindFromString(row.value("kind", std::string{"svg"}));
-			entry.path = row.value("path", std::string{});
-			entry.name = row.value("name", std::string{});
-			reg.emplace<ecs::CResource>(id, std::move(entry));
-			lib.items.push_back(id);
-		}
-	}
-	reg.emplace_or_replace<ecs::CResourceLibrary>(e, std::move(lib));
 	return true;
 }
 
@@ -1549,8 +1474,6 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 									  serializePaintLibrary, deserializePaintLibrary);
 	addSerializer<ecs::CFillLibrary>(registry, "FillLibrary", "x.rigkit.fill_library",
 									 serializeFillLibrary, deserializeFillLibrary);
-	addSerializer<ecs::CResourceLibrary>(registry, "ResourceLibrary", "x.rigkit.resource_library",
-										 serializeResourceLibrary, deserializeResourceLibrary);
 	addSerializer<ecs::CImportOptions>(registry, "ImportOptions", "x.rigkit.import_options",
 									   serializeImportOptions, deserializeImportOptions);
 	addSerializer<ecs::CPlotLayer>(registry, "PlotLayer", "x.rigkit.plot_layer", serializePlotLayer,

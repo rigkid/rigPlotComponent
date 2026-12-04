@@ -82,8 +82,16 @@ add_library(${PACK_NAME} STATIC
 	src/PlotFormatRegistry.h
 	src/PlotPipelineRegistry.cpp
 	src/PlotPipelineRegistry.h
+	src/StampRegistry.cpp
+	src/StampRegistry.h
 	src/PlotEmitRegistry.cpp
 	src/PlotEmitRegistry.h
+	src/PlotPathUtil.cpp
+	src/PlotPathUtil.h
+	src/PreparedBags.cpp
+	src/PreparedBags.h
+	src/DocRevision.cpp
+	src/DocRevision.h
 	src/EnttMingwForce.cpp
 )
 target_link_libraries(${PACK_NAME} PUBLIC rigkit)
