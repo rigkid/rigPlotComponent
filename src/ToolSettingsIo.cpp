@@ -1,4 +1,6 @@
 #include "ToolSettingsIo.h"
+
+#include "ToolStampPressure.h"
 #include "core/TypeJson.h"
 
 #include <algorithm>
@@ -144,10 +146,8 @@ void stampFromJson(const json& j, ecs::CStamp& s) {
 	}
 	// Full is signed (negative = plunge). Max offset is abs lift; ≥ Full.
 	s.pressureFullMm = j.value("pressureFullMm", s.pressureFullMm);
-	s.pressureLightMm = std::abs(j.value("pressureLightMm", s.pressureLightMm));
-	if (s.pressureLightMm < s.pressureFullMm) {
-		s.pressureLightMm = s.pressureFullMm;
-	}
+	s.pressureLightMm = j.value("pressureLightMm", s.pressureLightMm);
+	clampStampPressure(s);
 	if (j.contains("pressureMix") && j["pressureMix"].is_array()) {
 		s.pressureMix.clear();
 		for (const auto& v : j["pressureMix"]) {

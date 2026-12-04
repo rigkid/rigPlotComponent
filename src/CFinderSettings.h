@@ -250,7 +250,8 @@ enum class StampDither : int { None = 0, FloydSteinberg = 1, Bayer = 2 };
  * @details ExcessZone fills the excess workzone. Redistribute overstamps the
  * darkest artwork cells. Pattern walks a geometric order inside the excess
  * zone. SecondaryPlate ranks excess cells by the greyscale image assigned to
- * that excess workzone (`ImageItem.zoneId`) and matches burn opacity to tone.
+ * that excess workzone (`ImageItem.zoneId`) as a density field (dark cells
+ * first). Burn opacity stays whatever the pad schedule already is.
  */
 enum class StampLeftoverMode : int {
 	ExcessZone = 0,
@@ -340,8 +341,9 @@ struct StampProcessSettings {
 	float cellWMm = 10.f;
 	float cellHMm = 10.f;
 	float skipWhite = 0.92f; ///< brightness above this → no stamp
-	/// Bed workzone id for gap burns on the way to a lighter stamp.
-	/// Empty = skip those presses (unless redistributed onto the heaviest stamps).
+	/// Bed workzone id for production gap burns and calibration prefix burns
+	/// (overstamp / gradient sheets). Empty = skip those presses (unless
+	/// redistributed onto the heaviest stamps).
 	std::string excessZoneId = "stamp_excess";
 	/// Where gap burns land (`StampLeftoverMode`).
 	int leftoverMode = static_cast<int>(StampLeftoverMode::ExcessZone);

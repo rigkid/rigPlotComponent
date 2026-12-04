@@ -50,7 +50,16 @@ add_library(${PACK_NAME} STATIC
 	src/StampFootprint.cpp
 	src/StampFootprint.h
 	src/CKnife.h
+	src/ToolStampPressure.cpp
 	src/ToolStampPressure.h
+	src/ToolLeadMotion.cpp
+	src/ToolLeadMotion.h
+	src/ToolStrokeProfile.cpp
+	src/ToolStrokeProfile.h
+	src/ToolLagMotion.cpp
+	src/ToolLagMotion.h
+	src/ToolEmitFingerprint.cpp
+	src/ToolEmitFingerprint.h
 	src/ToolSettingsIo.cpp
 	src/ToolSettingsIo.h
 	src/ToolPresets.cpp

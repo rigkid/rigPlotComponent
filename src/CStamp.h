@@ -103,7 +103,7 @@ struct CStamp {
 				{1, "Width", EPT_FLOAT, &widthMm},
 				{2, "Height", EPT_FLOAT, &heightMm},
 				{3, "Pressure Full", EPT_FLOAT, &pressureFullMm},
-				{4, "Pressure Light", EPT_FLOAT, &pressureLightMm}};
+				{4, "Max offset", EPT_FLOAT, &pressureLightMm}};
 	}
 };
 

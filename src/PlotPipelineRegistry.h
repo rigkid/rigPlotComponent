@@ -8,7 +8,6 @@
  * rigPlotter never hard-links those leaves. Not an ECS Update/Draw system.
  */
 
-#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -50,7 +49,7 @@ struct LayerEffectZone {
 /**
  * @brief Excess burn grid in the same space as stamp preview path centres.
  * @details Host resolves the workzone rect and cell pitch. cols/rows 0
- * disables burns. bright is optional SecondaryPlate tone (0 = black, 1 =
+ * disables burns. bright is optional SecondaryPlate density (0 = black, 1 =
  * white); size must equal cols * rows when set.
  */
 struct StampExcessGrid {
@@ -73,24 +72,7 @@ struct StampExcessGrid {
  * @brief Sample @p raster into @p grid.bright (cell centres, 0 = black).
  * @details Outside the raster draw rect stays white (1). Cleared when empty.
  */
-inline void fillStampExcessBrightness(StampExcessGrid& grid, const ecs::CWorkingRaster& raster) {
-	const int cap = grid.capacity();
-	if (cap <= 0 || raster.empty()) {
-		grid.bright.clear();
-		return;
-	}
-	grid.bright.assign(static_cast<size_t>(cap), 1.f);
-	const float cellW = std::max(0.2f, grid.cellW);
-	const float cellH = std::max(0.2f, grid.cellH);
-	for (int i = 0; i < cap; ++i) {
-		const int cx = i % grid.cols;
-		const int cy = i / grid.cols;
-		const float x = grid.originX + (static_cast<float>(cx) + 0.5f) * cellW;
-		const float y = grid.originY + (static_cast<float>(cy) + 0.5f) * cellH;
-		grid.bright[static_cast<size_t>(i)] =
-			static_cast<float>(raster.sampleMm(x, y)) / 255.f;
-	}
-}
+void fillStampExcessBrightness(StampExcessGrid& grid, const ecs::CWorkingRaster& raster);
 
 /**
  * @brief Optional finder / processor / generator slots for one MEcs world.
@@ -133,10 +115,12 @@ struct PlotPipelineRegistry {
 									 const ecs::CStamp&)>
 		buildStampPreview;
 	std::function<int(const ecs::CStamp&, ecs::CPaths&, int, int)> emitPressureTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&)> emitOverstampTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&)> emitOverstampMixTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&)> emitOverstampStackTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&)> emitGradientTestGrid;
+	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)> emitOverstampTestGrid;
+	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)>
+		emitOverstampMixTestGrid;
+	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)>
+		emitOverstampStackTestGrid;
+	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)> emitGradientTestGrid;
 };
 
 /** @brief Pipeline registry for @p ecs (created on first use). */
