@@ -99,8 +99,7 @@ std::vector<glm::vec2> collapseCollinear(const std::vector<glm::vec2>& pts, bool
 		const glm::vec2& pCur = pts[static_cast<size_t>(i)];
 		const glm::vec2& pNext = pts[static_cast<size_t>(i % n == n - 1 ? 0 : i + 1)];
 		const float turn = std::abs(signedTurnRad(pPrev, pCur, pNext));
-		if (turn < kStraightRad && (i + 1 < n) &&
-			collinearSpan(pts, anchor, i + 1, strictTol)) {
+		if (turn < kStraightRad && (i + 1 < n) && collinearSpan(pts, anchor, i + 1, strictTol)) {
 			++i;
 			continue;
 		}
@@ -114,8 +113,7 @@ std::vector<glm::vec2> collapseCollinear(const std::vector<glm::vec2>& pts, bool
 	return out;
 }
 
-bool isCorner(const glm::vec2& prev, const glm::vec2& cur, const glm::vec2& next,
-			  float cornerCos) {
+bool isCorner(const glm::vec2& prev, const glm::vec2& cur, const glm::vec2& next, float cornerCos) {
 	const glm::vec2 a = safeNorm(cur - prev);
 	const glm::vec2 b = safeNorm(next - cur);
 	if (glm::length(a) < 0.5f || glm::length(b) < 0.5f) {
@@ -198,7 +196,8 @@ bool fitCircleCentered(const std::vector<glm::vec2>& pts, int first, int last, f
 	const double cx = mx + dcx;
 	const double cy = my + dcy;
 
-	const double allowErr = std::min(static_cast<double>(maxAbsErr), r * static_cast<double>(maxRelErr));
+	const double allowErr =
+		std::min(static_cast<double>(maxAbsErr), r * static_cast<double>(maxRelErr));
 	for (int i = first; i <= last; ++i) {
 		const double dx = static_cast<double>(pts[static_cast<size_t>(i)].x) - cx;
 		const double dy = static_cast<double>(pts[static_cast<size_t>(i)].y) - cy;
@@ -234,9 +233,9 @@ bool tryFitCircularArc(const std::vector<glm::vec2>& pts, int first, int last, f
 	constexpr float kReverseNoiseRad = 2.f * kDegToRad;
 	float sign = 0.f;
 	for (int i = first + 1; i < last; ++i) {
-		const float turn = signedTurnRad(pts[static_cast<size_t>(i - 1)],
-										 pts[static_cast<size_t>(i)],
-										 pts[static_cast<size_t>(i + 1)]);
+		const float turn =
+			signedTurnRad(pts[static_cast<size_t>(i - 1)], pts[static_cast<size_t>(i)],
+						  pts[static_cast<size_t>(i + 1)]);
 		if (std::abs(turn) > kMaxStepRad) {
 			return false;
 		}
@@ -323,7 +322,8 @@ std::vector<float> chordParams(const std::vector<glm::vec2>& pts, int first, int
 	}
 	if (total < kMinSeg) {
 		for (int i = 0; i < n; ++i) {
-			u[static_cast<size_t>(i)] = n == 1 ? 0.f : static_cast<float>(i) / static_cast<float>(n - 1);
+			u[static_cast<size_t>(i)] =
+				n == 1 ? 0.f : static_cast<float>(i) / static_cast<float>(n - 1);
 		}
 		return u;
 	}
@@ -352,9 +352,9 @@ void reparameterize(const std::vector<glm::vec2>& pts, int first, int last, std:
 	}
 }
 
-bool generateCubic(const std::vector<glm::vec2>& pts, int first, int last, const std::vector<float>& u,
-				   const glm::vec2& tHat1, const glm::vec2& tHat2, glm::vec2& outC1,
-				   glm::vec2& outC2) {
+bool generateCubic(const std::vector<glm::vec2>& pts, int first, int last,
+				   const std::vector<float>& u, const glm::vec2& tHat1, const glm::vec2& tHat2,
+				   glm::vec2& outC1, glm::vec2& outC2) {
 	const glm::vec2 p0 = pts[static_cast<size_t>(first)];
 	const glm::vec2 p3 = pts[static_cast<size_t>(last)];
 	const int n = last - first + 1;
@@ -371,7 +371,8 @@ bool generateCubic(const std::vector<glm::vec2>& pts, int first, int last, const
 		c11 += static_cast<double>(glm::dot(a1, a1));
 		c12 += static_cast<double>(glm::dot(a1, a2));
 		c22 += static_cast<double>(glm::dot(a2, a2));
-		const glm::vec2 tmp = pts[static_cast<size_t>(first + i)] - (p0 * (b0 + b1) + p3 * (b2 + b3));
+		const glm::vec2 tmp =
+			pts[static_cast<size_t>(first + i)] - (p0 * (b0 + b1) + p3 * (b2 + b3));
 		x1 += static_cast<double>(glm::dot(tmp, a1));
 		x2 += static_cast<double>(glm::dot(tmp, a2));
 	}
@@ -549,6 +550,67 @@ void appendPolylineFitted(ecs::CPath& path, const std::vector<glm::vec2>& raw, b
 		return;
 	}
 
+	// Whole faceted circle (e.g. 8..64-gon): promote directly to two exact 180-deg
+	// circular arcs before corner splitting (8-gons have 45-deg turns > cornerAngleDeg).
+	if (closed && opts.preferArcs && n >= 8) {
+		glm::vec2 center{};
+		float radius = 0.f;
+		if (fitCircleCentered(pts, 0, n - 1, std::max(tol, 1e-3f), 0.02f, center, radius)) {
+			float sumLen = 0.f;
+			for (int i = 0; i < n; ++i) {
+				sumLen += glm::distance(pts[static_cast<size_t>(i)],
+										pts[static_cast<size_t>((i + 1) % n)]);
+			}
+			const float meanLen = sumLen / static_cast<float>(n);
+			bool even = meanLen > 1e-4f;
+			for (int i = 0; even && i < n; ++i) {
+				const float d = glm::distance(pts[static_cast<size_t>(i)],
+											  pts[static_cast<size_t>((i + 1) % n)]);
+				if (std::abs(d - meanLen) / meanLen > 0.25f) {
+					even = false;
+				}
+			}
+			if (even) {
+				float totalSweep = 0.f;
+				float sign = 0.f;
+				float prevAngle = std::atan2(pts[0].y - center.y, pts[0].x - center.x) * kRadToDeg;
+				bool mono = true;
+				for (int i = 1; i <= n; ++i) {
+					const glm::vec2& p = pts[static_cast<size_t>(i % n)];
+					const float a = std::atan2(p.y - center.y, p.x - center.x) * kRadToDeg;
+					const float step = wrapDeg(a - prevAngle);
+					if (std::abs(step) < 1e-3f || std::abs(step) > 60.f) {
+						mono = false;
+						break;
+					}
+					if (sign == 0.f) {
+						sign = step > 0.f ? 1.f : -1.f;
+					} else if (step * sign <= 0.f) {
+						mono = false;
+						break;
+					}
+					totalSweep += step;
+					prevAngle = a;
+				}
+				if (mono && std::abs(totalSweep) >= 350.f && std::abs(totalSweep) <= 370.f) {
+					const glm::vec2 radial = safeNorm(pts[0] - center) * radius;
+					const glm::vec2 pStart = center + radial;
+					const glm::vec2 pOpp = center - radial;
+					const bool sweep = totalSweep > 0.f;
+					if (emitMove) {
+						path.commands.push_back({ecs::CPath::Cmd::MoveTo, pStart, {}, {}});
+					}
+					path.commands.push_back(
+						path::makeArcTo(pOpp, radius, radius, 0.f, false, sweep));
+					path.commands.push_back(
+						path::makeArcTo(pStart, radius, radius, 0.f, false, sweep));
+					path.commands.push_back({ecs::CPath::Cmd::Close, {}, {}, {}});
+					return;
+				}
+			}
+		}
+	}
+
 	// For closed rings, rotate so index 0 sits at a sharp corner or the longest edge
 	// - never in the middle of a smooth curve.
 	if (closed && n >= 3) {
@@ -564,8 +626,8 @@ void appendPolylineFitted(ecs::CPath& path, const std::vector<glm::vec2>& raw, b
 		if (startIdx < 0) {
 			float bestLen = -1.f;
 			for (int i = 0; i < n; ++i) {
-				const float d =
-					glm::length(pts[static_cast<size_t>((i + 1) % n)] - pts[static_cast<size_t>(i)]);
+				const float d = glm::length(pts[static_cast<size_t>((i + 1) % n)] -
+											pts[static_cast<size_t>(i)]);
 				if (d > bestLen) {
 					bestLen = d;
 					startIdx = i;
@@ -636,8 +698,10 @@ void appendPolylineFitted(ecs::CPath& path, const std::vector<glm::vec2>& raw, b
 		if (b <= a) {
 			continue;
 		}
-		const glm::vec2 t0 = safeNorm(pts[static_cast<size_t>(a + 1)] - pts[static_cast<size_t>(a)]);
-		const glm::vec2 t1 = safeNorm(pts[static_cast<size_t>(b - 1)] - pts[static_cast<size_t>(b)]);
+		const glm::vec2 t0 =
+			safeNorm(pts[static_cast<size_t>(a + 1)] - pts[static_cast<size_t>(a)]);
+		const glm::vec2 t1 =
+			safeNorm(pts[static_cast<size_t>(b - 1)] - pts[static_cast<size_t>(b)]);
 		appendSpan(path, pts, a, b, t0, t1, tol, opts.preferArcs, 0);
 	}
 	if (closed) {
