@@ -21,7 +21,6 @@
 #include "CFinderSettings.h"
 #include "CImportOptions.h"
 #include "CPaintLibrary.h"
-#include "CPathEditSelection.h"
 #include "CPaths.h"
 #include "CVectorDoc.h"
 #include "CPlotLayer.h"
@@ -82,7 +81,6 @@ void forcePlotEnttViewSymbols() {
 	forceViewSymbols<ecs::CCropmarkSettings>();
 	forceViewSymbols<ecs::CBorderSettings>();
 	forceViewSymbols<ecs::CToolpath3DPreview>();
-	forceViewSymbols<ecs::CPathEditSelection>();
 }
 
 } // namespace plot

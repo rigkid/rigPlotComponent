@@ -32,8 +32,6 @@ add_library(${PACK_NAME} STATIC
 	src/CPathGpuCache.h
 	src/PlotPathFlatten.cpp
 	src/PlotPathFlatten.h
-	src/PathFitOps.cpp
-	src/PathFitOps.h
 	src/PathImportMode.cpp
 	src/PlotPathBounds.cpp
 	src/PlotPathBounds.h

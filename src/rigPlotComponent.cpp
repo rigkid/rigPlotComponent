@@ -22,7 +22,6 @@
 #include "CImages.h"
 #include "CImportOptions.h"
 #include "CLayerEffects.h"
-#include "CPathEditSelection.h"
 #include "CPathGpuCache.h"
 #include "CPaths.h"
 #include "CVectorDoc.h"
@@ -93,7 +92,6 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CCropmarkSettings>("CropmarkSettings", true);
 	ecs->registerComponent<ecs::CBorderSettings>("BorderSettings", true);
 	ecs->registerComponent<ecs::CGridSettings>("GridSettings", true);
-	ecs->registerComponent<ecs::CPathEditSelection>("PathEditSelection", true);
 	ecs->registerComponent<ecs::CBedView>("BedView", true);
 
 	if (auto* packs = engine->getPackManager()) {

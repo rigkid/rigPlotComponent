@@ -16,7 +16,6 @@
 #include "CImages.h"
 #include "CImportOptions.h"
 #include "CLayerEffects.h"
-#include "CPathEditSelection.h"
 #include "CPaths.h"
 #include "CVectorDoc.h"
 #include "CPlotLayer.h"
@@ -1140,40 +1139,6 @@ bool deserializeGrid(entt::registry& reg, entt::entity e, const ordered_json& j)
 	return true;
 }
 
-bool serializePathEdit(entt::registry& reg, entt::entity e, ordered_json& j) {
-	if (!reg.all_of<ecs::CPathEditSelection>(e)) {
-		return false;
-	}
-	const auto& s = reg.get<ecs::CPathEditSelection>(e);
-	j["layerIndex"] = s.layerIndex;
-	j["pathIndex"] = s.pathIndex;
-	j["commandIndex"] = s.commandIndex;
-	j["pathIndices"] = s.pathIndices;
-	j["layerIndices"] = s.layerIndices;
-	j["textIndex"] = s.textIndex;
-	return true;
-}
-
-bool deserializePathEdit(entt::registry& reg, entt::entity e, const ordered_json& j) {
-	ecs::CPathEditSelection s;
-	s.layerIndex = j.value("layerIndex", s.layerIndex);
-	s.pathIndex = j.value("pathIndex", s.pathIndex);
-	s.commandIndex = j.value("commandIndex", s.commandIndex);
-	s.textIndex = j.value("textIndex", s.textIndex);
-	if (j.contains("pathIndices") && j["pathIndices"].is_array()) {
-		s.pathIndices = j["pathIndices"].get<std::vector<int>>();
-	} else if (s.pathIndex >= 0) {
-		s.pathIndices = {s.pathIndex};
-	}
-	if (j.contains("layerIndices") && j["layerIndices"].is_array()) {
-		s.layerIndices = j["layerIndices"].get<std::vector<int>>();
-	} else if (!s.pathIndices.empty()) {
-		s.layerIndices.assign(s.pathIndices.size(), s.layerIndex);
-	}
-	reg.emplace_or_replace<ecs::CPathEditSelection>(e, s);
-	return true;
-}
-
 bool serializeTexts(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CTexts>(e)) {
 		return false;
@@ -1564,9 +1529,6 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 										   deserializeToolpath3D);
 	addSerializer<ecs::CBedView>(registry, "BedView", "x.rigkit.bed_view", serializeBedView,
 								 deserializeBedView);
-	addSerializer<ecs::CPathEditSelection>(registry, "PathEditSelection",
-										   "x.rigkit.path_edit_selection", serializePathEdit,
-										   deserializePathEdit);
 }
 
 } // namespace plot
