@@ -3,14 +3,15 @@
 /**
  * @file
  * @brief Per-MEcs registry of finder / processor / generator pipeline ops.
- * @details Leaf packs (rigPlotFinders, rigPlotProcessors, rigPlotGenerators)
- * fill function slots in setup(). VectorDoc calls through this table so
- * rigPlotter never hard-links those leaves. Not an ECS Update/Draw system.
+ * @details Leaf packs (rigPlotFinders, rigPotrace, rigPainty, rigPlotProcessors,
+ * rigPlotGenerators) fill slots in setup(). VectorDoc calls through this table
+ * so rigPlotter never hard-links those leaves. Not an ECS Update/Draw system.
  */
 
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -47,10 +48,13 @@ struct LayerEffectZone {
 
 /**
  * @brief Optional finder / processor / generator slots for one MEcs world.
- * @details Unset slots mean the leaf pack was not registered. Callers log and
- * return cleanly - no fake stubs that pretend to work.
+ * @details Unset slots mean the leaf pack was not registered. Callers check
+ * availability and return cleanly - no fake stubs that pretend to work.
  */
 struct PlotPipelineRegistry {
+	using FinderFn = std::function<int(const ecs::CWorkingRaster&, const ecs::CFinderSettings&,
+									   ecs::CPaths&, const ecs::CStamp*)>;
+
 	// Processors
 	std::function<int(ecs::CPaths&, const ecs::CPlotPipeline&, const ecs::CToolSettings&, float)>
 		runPipeline;
@@ -66,12 +70,23 @@ struct PlotPipelineRegistry {
 		appendShapeFill;
 	std::function<int(ecs::CPaths&, const ecs::CPath&, bool, float, float, float)> clipPathsToShape;
 
-	// Finders / raster
+	// Raster loaders + per-finder dispatch table
 	std::function<bool(const std::string&, int&, int&)> probeImageSize;
 	std::function<bool(const std::string&, ecs::CWorkingRaster&, float, float)> loadGreyscaleFile;
-	std::function<int(const ecs::CWorkingRaster&, const ecs::CFinderSettings&, ecs::CPaths&,
-					  const ecs::CStamp*)>
-		runFinder;
+	std::unordered_map<int, FinderFn> finders;
+
+	/** @brief Register a finder leaf implementation for @p type. */
+	void registerFinder(ecs::PlotFinderType type, FinderFn fn);
+
+	/** @brief True when a pack registered an algorithm for @p type. */
+	bool hasFinder(ecs::PlotFinderType type) const;
+
+	/**
+	 * @brief Run the registered finder for `settings.plotFinderType` into @p out.
+	 * @details Clears @p out first. Returns 0 when no pack registered that type.
+	 */
+	int runFinder(const ecs::CWorkingRaster& raster, const ecs::CFinderSettings& settings,
+				  ecs::CPaths& out, const ecs::CStamp* stamp = nullptr) const;
 };
 
 /** @brief Pipeline registry for @p ecs (created on first use). */
