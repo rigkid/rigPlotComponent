@@ -56,6 +56,7 @@ json zoneToJson(const ecs::CArtboard& a, const ecs::CArtboardFixture& f) {
 						{"floor", f.margins.floor}, {"ceiling", f.margins.ceiling}};
 	j["showGrid"] = a.showGrid;
 	j["showMargins"] = a.showMargins;
+	j["visible"] = a.visible;
 	j["gridStepMm"] = a.gridStepMm;
 	j["color"] = json::array({a.color.r, a.color.g, a.color.b, a.color.a});
 	j["modelPath"] = f.modelPath;
@@ -114,6 +115,7 @@ WorkzoneSnap zoneFromJson(const json& j) {
 	}
 	a.showGrid = j.value("showGrid", a.showGrid);
 	a.showMargins = j.value("showMargins", a.showMargins);
+	a.visible = j.value("visible", a.visible);
 	a.gridStepMm = j.value("gridStepMm", a.gridStepMm);
 	if (j.contains("color")) {
 		a.color = colorFromJson(j["color"], a.color);
@@ -162,6 +164,9 @@ json snippetToJson(const ecs::CSnippet& s, const ecs::CCode* code) {
 	j["intervalFire"] = static_cast<int>(s.fire);
 	j["divideScheme"] = static_cast<int>(s.divideScheme);
 	j["loopCount"] = s.loopCount;
+	j["startAtZero"] = s.startAtZero;
+	j["onMmOverride"] = s.onMmOverride;
+	j["offMmOverride"] = s.offMmOverride;
 	// Match .rig Snippet codec: keep the live body even when a catalog path is set.
 	if (code) {
 		j["text"] = code->text;
@@ -204,6 +209,9 @@ ecs::CSnippet snippetFromJson(const json& j) {
 	s.divideScheme =
 		static_cast<ecs::DivideScheme>(j.value("divideScheme", static_cast<int>(s.divideScheme)));
 	s.loopCount = j.value("loopCount", s.loopCount);
+	s.startAtZero = j.value("startAtZero", s.startAtZero);
+	s.onMmOverride = j.value("onMmOverride", s.onMmOverride);
+	s.offMmOverride = j.value("offMmOverride", s.offMmOverride);
 	return s;
 }
 

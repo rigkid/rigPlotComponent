@@ -48,6 +48,8 @@ struct PlotEmitRegistry {
 	std::function<void(ecs::CPaths& bag, std::vector<std::string>& codes, const std::string& gcode,
 					   const glm::vec3& startMm)>
 		appendPreviewFromGcode;
+	/// Called when VectorDoc clears / loads / switches the active ECS world.
+	std::function<void(MEcs&)> onDocumentRebound;
 };
 
 /** @brief Emit registry for @p ecs (created on first use). */

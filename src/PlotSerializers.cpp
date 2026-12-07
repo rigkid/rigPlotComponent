@@ -3,6 +3,7 @@
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
+#include "CBedView.h"
 #include "CBorderSettings.h"
 #include "CBrush.h"
 #include "CCode.h"
@@ -40,6 +41,7 @@
 #include "core/TypeJson.h"
 #include "core/json.h"
 
+#include <algorithm>
 #include <functional>
 #include <string>
 
@@ -190,6 +192,7 @@ bool serializePaths(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["pathZOffsets"] = bag.pathZOffsets;
 	j["pathTravel"] = bag.pathTravel;
 	j["pathLiteral"] = bag.pathLiteral;
+	j["pathNoFlip"] = bag.pathNoFlip;
 	j["pathStampStep"] = bag.pathStampStep;
 	j["pathFillRule"] = bag.pathFillRule;
 	j["pathDash"] = bag.pathDash;
@@ -245,6 +248,9 @@ bool deserializePaths(entt::registry& reg, entt::entity e, const ordered_json& j
 	}
 	if (j.contains("pathLiteral") && j["pathLiteral"].is_array()) {
 		bag.pathLiteral = j["pathLiteral"].get<std::vector<uint8_t>>();
+	}
+	if (j.contains("pathNoFlip") && j["pathNoFlip"].is_array()) {
+		bag.pathNoFlip = j["pathNoFlip"].get<std::vector<uint8_t>>();
 	}
 	if (j.contains("pathStampStep") && j["pathStampStep"].is_array()) {
 		bag.pathStampStep = j["pathStampStep"].get<std::vector<int8_t>>();
@@ -337,6 +343,15 @@ bool serializeImportOptions(entt::registry& reg, entt::entity e, ordered_json& j
 	j["dxfImportText"] = o.dxfImportText;
 	j["dxfImportDimensions"] = o.dxfImportDimensions;
 	j["dxfDimensionsOwnLayer"] = o.dxfDimensionsOwnLayer;
+	j["dxfExportVersion"] = o.dxfExportVersion;
+	j["dxfExportSplinesAsSplines"] = o.dxfExportSplinesAsSplines;
+	j["dxfExportCurvesAsPolylines"] = o.dxfExportCurvesAsPolylines;
+	j["dxfExportMergeEndpoints"] = o.dxfExportMergeEndpoints;
+	j["dxfExportMergeTolMm"] = o.dxfExportMergeTolMm;
+	j["dxfExportHiddenLayers"] = o.dxfExportHiddenLayers;
+	j["dxfExportScale"] = o.dxfExportScale;
+	j["dxfExportPromoteCircles"] = o.dxfExportPromoteCircles;
+	j["dxfExportPromoteArcs"] = o.dxfExportPromoteArcs;
 	return true;
 }
 
@@ -356,6 +371,18 @@ bool deserializeImportOptions(entt::registry& reg, entt::entity e, const ordered
 	o.dxfImportText = j.value("dxfImportText", o.dxfImportText);
 	o.dxfImportDimensions = j.value("dxfImportDimensions", o.dxfImportDimensions);
 	o.dxfDimensionsOwnLayer = j.value("dxfDimensionsOwnLayer", o.dxfDimensionsOwnLayer);
+	o.dxfExportVersion = std::clamp(j.value("dxfExportVersion", o.dxfExportVersion), 0,
+									ecs::kDxfExportVersionCount - 1);
+	o.dxfExportSplinesAsSplines =
+		j.value("dxfExportSplinesAsSplines", o.dxfExportSplinesAsSplines);
+	o.dxfExportCurvesAsPolylines =
+		j.value("dxfExportCurvesAsPolylines", o.dxfExportCurvesAsPolylines);
+	o.dxfExportMergeEndpoints = j.value("dxfExportMergeEndpoints", o.dxfExportMergeEndpoints);
+	o.dxfExportMergeTolMm = j.value("dxfExportMergeTolMm", o.dxfExportMergeTolMm);
+	o.dxfExportHiddenLayers = j.value("dxfExportHiddenLayers", o.dxfExportHiddenLayers);
+	o.dxfExportScale = j.value("dxfExportScale", o.dxfExportScale);
+	o.dxfExportPromoteCircles = j.value("dxfExportPromoteCircles", o.dxfExportPromoteCircles);
+	o.dxfExportPromoteArcs = j.value("dxfExportPromoteArcs", o.dxfExportPromoteArcs);
 	reg.emplace_or_replace<ecs::CImportOptions>(e, o);
 	return true;
 }
@@ -1166,6 +1193,28 @@ bool serializeTexts(entt::registry& reg, entt::entity e, ordered_json& j) {
 			o["pathHref"] = t.pathHref;
 		}
 		o["startOffset"] = t.startOffset;
+		if (t.startOffsetMode == ecs::TextItem::OffsetMode::Ratio) {
+			o["startOffsetMode"] = "ratio";
+		}
+		if (t.method == ecs::TextItem::Method::Stretch) {
+			o["method"] = "stretch";
+		}
+		if (t.spacing == ecs::TextItem::Spacing::Auto) {
+			o["spacing"] = "auto";
+		}
+		if (t.side == ecs::TextItem::Side::Right) {
+			o["side"] = "right";
+		}
+		if (t.anchor == ecs::TextItem::Anchor::Middle) {
+			o["anchor"] = "middle";
+		} else if (t.anchor == ecs::TextItem::Anchor::End) {
+			o["anchor"] = "end";
+		}
+		if (t.writingMode == ecs::TextItem::WritingMode::VerticalRl) {
+			o["writingMode"] = "vertical-rl";
+		} else if (t.writingMode == ecs::TextItem::WritingMode::VerticalLr) {
+			o["writingMode"] = "vertical-lr";
+		}
 		o["tracking"] = t.tracking;
 		if (!t.clipId.empty()) {
 			o["clipId"] = t.clipId;
@@ -1199,6 +1248,34 @@ bool deserializeTexts(entt::registry& reg, entt::entity e, const ordered_json& j
 			t.pathIndex = o.value("pathIndex", t.pathIndex);
 			t.pathHref = o.value("pathHref", t.pathHref);
 			t.startOffset = o.value("startOffset", t.startOffset);
+			const std::string om = o.value("startOffsetMode", std::string{});
+			if (om == "ratio") {
+				t.startOffsetMode = ecs::TextItem::OffsetMode::Ratio;
+			}
+			const std::string meth = o.value("method", std::string{});
+			if (meth == "stretch") {
+				t.method = ecs::TextItem::Method::Stretch;
+			}
+			const std::string sp = o.value("spacing", std::string{});
+			if (sp == "auto") {
+				t.spacing = ecs::TextItem::Spacing::Auto;
+			}
+			const std::string sd = o.value("side", std::string{});
+			if (sd == "right") {
+				t.side = ecs::TextItem::Side::Right;
+			}
+			const std::string anc = o.value("anchor", std::string{});
+			if (anc == "middle") {
+				t.anchor = ecs::TextItem::Anchor::Middle;
+			} else if (anc == "end") {
+				t.anchor = ecs::TextItem::Anchor::End;
+			}
+			const std::string wm = o.value("writingMode", std::string{});
+			if (wm == "vertical-rl") {
+				t.writingMode = ecs::TextItem::WritingMode::VerticalRl;
+			} else if (wm == "vertical-lr") {
+				t.writingMode = ecs::TextItem::WritingMode::VerticalLr;
+			}
 			t.tracking = o.value("tracking", t.tracking);
 			t.clipId = o.value("clipId", t.clipId);
 			bag.items.push_back(std::move(t));
@@ -1342,6 +1419,84 @@ bool deserializeToolpath3D(entt::registry& reg, entt::entity e, const ordered_js
 	return true;
 }
 
+const char* coordSpaceToId(ecs::CBedView::CoordSpace cs) {
+	switch (cs) {
+	case ecs::CBedView::CoordSpace::Document:
+		return "document";
+	case ecs::CBedView::CoordSpace::Workzone:
+		return "workzone";
+	case ecs::CBedView::CoordSpace::Machine:
+	default:
+		return "machine";
+	}
+}
+
+ecs::CBedView::CoordSpace coordSpaceFromId(const std::string& id) {
+	if (id == "document") {
+		return ecs::CBedView::CoordSpace::Document;
+	}
+	if (id == "workzone") {
+		return ecs::CBedView::CoordSpace::Workzone;
+	}
+	return ecs::CBedView::CoordSpace::Machine;
+}
+
+bool serializeBedView(entt::registry& reg, entt::entity e, ordered_json& j) {
+	if (!reg.all_of<ecs::CBedView>(e)) {
+		return false;
+	}
+	const auto& v = reg.get<ecs::CBedView>(e);
+	j["scalePxPerMm"] = v.scalePxPerMm;
+	j["originPx"] = vec2ToJson(v.originPx);
+	j["fitted"] = v.fitted;
+	j["showImages"] = v.showImages;
+	j["showFinders"] = v.showFinders;
+	j["showStamps"] = v.showStamps;
+	j["showTravels"] = v.showTravels;
+	j["showToolpath"] = v.showToolpath;
+	j["showPaint"] = v.showPaint;
+	j["showMargins"] = v.showMargins;
+	j["showBleed"] = v.showBleed;
+	j["showSlug"] = v.showSlug;
+	j["showRulers"] = v.showRulers;
+	j["showGuides"] = v.showGuides;
+	j["coordSpace"] = coordSpaceToId(v.coordSpace);
+	if (!v.rulerWorkzoneId.empty()) {
+		j["rulerWorkzoneId"] = v.rulerWorkzoneId;
+	}
+	return true;
+}
+
+bool deserializeBedView(entt::registry& reg, entt::entity e, const ordered_json& j) {
+	ecs::CBedView v;
+	v.scalePxPerMm = j.value("scalePxPerMm", v.scalePxPerMm);
+	if (j.contains("originPx")) {
+		v.originPx = vec2FromJson(j["originPx"], v.originPx);
+	}
+	if (j.contains("fitted")) {
+		v.fitted = j.value("fitted", false);
+	} else if (j.contains("scalePxPerMm") && v.scalePxPerMm > 0.f) {
+		v.fitted = true;
+	}
+	v.showImages = j.value("showImages", v.showImages);
+	v.showFinders = j.value("showFinders", v.showFinders);
+	v.showStamps = j.value("showStamps", v.showStamps);
+	v.showTravels = j.value("showTravels", v.showTravels);
+	v.showToolpath = j.value("showToolpath", v.showToolpath);
+	v.showPaint = j.value("showPaint", v.showPaint);
+	v.showMargins = j.value("showMargins", v.showMargins);
+	v.showBleed = j.value("showBleed", v.showBleed);
+	v.showSlug = j.value("showSlug", v.showSlug);
+	v.showRulers = j.value("showRulers", v.showRulers);
+	v.showGuides = j.value("showGuides", v.showGuides);
+	if (j.contains("coordSpace") && j["coordSpace"].is_string()) {
+		v.coordSpace = coordSpaceFromId(j["coordSpace"].get<std::string>());
+	}
+	v.rulerWorkzoneId = j.value("rulerWorkzoneId", v.rulerWorkzoneId);
+	reg.emplace_or_replace<ecs::CBedView>(e, std::move(v));
+	return true;
+}
+
 } // namespace
 
 void registerProjectSerializers(project::ComponentSerializerRegistry& registry) {
@@ -1407,6 +1562,8 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 	addSerializer<ecs::CToolpath3DPreview>(registry, "Toolpath3DPreview",
 										   "x.rigkit.toolpath3d_preview", serializeToolpath3D,
 										   deserializeToolpath3D);
+	addSerializer<ecs::CBedView>(registry, "BedView", "x.rigkit.bed_view", serializeBedView,
+								 deserializeBedView);
 	addSerializer<ecs::CPathEditSelection>(registry, "PathEditSelection",
 										   "x.rigkit.path_edit_selection", serializePathEdit,
 										   deserializePathEdit);

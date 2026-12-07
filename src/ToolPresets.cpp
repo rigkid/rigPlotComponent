@@ -114,8 +114,10 @@ bool ToolPresets::loadPreset(ecs::CToolSettings& tool, const std::string& preset
 		spdlog::error("[ToolPresets] parse '{}': {}", path, ex.what());
 		return false;
 	}
-	toolSettingsFromJson(root, tool);
-	tool.presetName = stem;
+	ecs::CToolSettings loaded;
+	toolSettingsFromJson(root, loaded);
+	loaded.presetName = stem;
+	tool = std::move(loaded);
 	spdlog::info("[ToolPresets] loaded '{}'", path);
 	return true;
 }
