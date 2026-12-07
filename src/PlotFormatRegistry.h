@@ -17,6 +17,7 @@
 #include <glm/glm.hpp>
 
 #include "CImportOptions.h"
+#include "CSpatialFrame.h"
 #include "ParsedPathDoc.h"
 
 namespace rigkit {
@@ -39,6 +40,7 @@ struct FormatImportContext {
 	const ecs::CImportOptions& options;
 	float flattenTolMm = 0.05f;
 	glm::vec2 pageSize{0.f, 0.f};
+	ecs::CSpatialFrame spatialFrame = ecs::CSpatialFrame::pdf2D("mm");
 };
 
 /**
@@ -55,6 +57,7 @@ struct FormatExportContext {
 	const ecs::CImportOptions& options;
 	glm::vec2 pageSize{0.f, 0.f};
 	FormatExportOptions exportOptions;
+	ecs::CSpatialFrame spatialFrame = ecs::CSpatialFrame::pdf2D("mm");
 };
 
 /**

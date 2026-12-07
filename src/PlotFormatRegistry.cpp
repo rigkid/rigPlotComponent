@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
 
 namespace rigkit {
 namespace plot {
@@ -19,8 +18,13 @@ std::string lowerAscii(std::string s) {
 } // namespace
 
 std::string formatExtensionOf(const std::string& path) {
-	std::string ext = std::filesystem::path(path).extension().string();
-	return lowerAscii(ext);
+	const size_t slash = path.find_last_of("/\\");
+	const size_t base = slash == std::string::npos ? 0 : slash + 1;
+	const size_t dot = path.find_last_of('.');
+	if (dot == std::string::npos || dot <= base) {
+		return {};
+	}
+	return lowerAscii(path.substr(dot));
 }
 
 std::string PlotFormatRegistry::normalizeExt(const std::string& ext) const {

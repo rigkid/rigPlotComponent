@@ -39,15 +39,10 @@ struct CImportOptions {
 	int gcodePlaceMode = static_cast<int>(ImportPlaceMode::Replace);
 	/// SVG only - how groups / colours become plot layers (@ref plot::PathImportMode).
 	int svgLayerMode = static_cast<int>(plot::PathImportMode::AllLayers);
-	/// Convert SVG / Corel Y-down onto the Y-up host bed at import (and back on export).
-	/// svgEditor leaves this false and draws the page Y-down instead.
-	bool svgFlipY = true;
 	/// Recover a regular n-gon as a circle after DXF load. Off keeps the polyline.
 	bool dxfPromoteFacetedCircles = false;
 	/// Recover an open circular polyline as an arc after DXF load. Off keeps the polyline.
 	bool dxfPromoteFacetedArcs = false;
-	/// DXF is Y-up. Set when the host page is Y-down (svgEditor).
-	bool dxfFlipY = false;
 	/// Shift the drawing so the bbox min sits at the page origin.
 	bool dxfOriginToPage = true;
 	/// Stitch exploded LINE entities that share endpoints into polylines.
@@ -99,10 +94,8 @@ struct CImportOptions {
 				 kImportPlaceModeCount},
 				{3, "G-code Place Mode", EPT_ENUM, &gcodePlaceMode, kImportPlaceModeNames,
 				 kImportPlaceModeCount},
-				{4, "SVG Flip Y", EPT_BOOL, &svgFlipY},
 				{5, "DXF Promote Circles", EPT_BOOL, &dxfPromoteFacetedCircles},
 				{6, "DXF Promote Arcs", EPT_BOOL, &dxfPromoteFacetedArcs},
-				{7, "DXF Flip Y", EPT_BOOL, &dxfFlipY},
 				{8, "DXF Origin to Page", EPT_BOOL, &dxfOriginToPage},
 				{9, "DXF Join Connected", EPT_BOOL, &dxfJoinConnected},
 				{10, "DXF Import Text", EPT_BOOL, &dxfImportText},

@@ -36,8 +36,6 @@
 #include "CToolSettings.h"
 #include "CStampPreview.h"
 #include "CWorkingRaster.h"
-#include "PlotSerializers.h"
-#include "rigProject.h"
 
 #include <spdlog/spdlog.h>
 
@@ -93,15 +91,6 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CBorderSettings>("BorderSettings", true);
 	ecs->registerComponent<ecs::CGridSettings>("GridSettings", true);
 	ecs->registerComponent<ecs::CBedView>("BedView", true);
-
-	if (auto* packs = engine->getPackManager()) {
-		if (auto doc = std::dynamic_pointer_cast<rigProject>(packs->getPack("rigProject"))) {
-			plot::registerProjectSerializers(doc->serializer().registry());
-			spdlog::info("[rigPlotComponent] registered plot codecs on rigProject");
-		} else {
-			spdlog::warn("[rigPlotComponent] rigProject not loaded - plot .rig codecs skipped");
-		}
-	}
 
 	spdlog::info("[rigPlotComponent] registered {} component types", ecs->componentTypes().size());
 }
