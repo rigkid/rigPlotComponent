@@ -1,12 +1,12 @@
 #include "BedPresets.h"
 
+#include "CAnchor.h"
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
 #include "CCode.h"
 #include "CSnippet.h"
 #include "MachineAxesIo.h"
-#include "OriginAnchor.h"
 #include "Workzone.h"
 #include "core/TypeJson.h"
 #include "core/json.h"
@@ -48,8 +48,8 @@ json zoneToJson(const ecs::CArtboard& a, const ecs::CArtboardFixture& f) {
 	j["h"] = a.size.y;
 	j["zMin"] = f.zMin;
 	j["height"] = f.height;
-	j["originAnchor"] = originAnchorToId(a.originAnchor);
-	j["originHeight"] = originAnchorHeightToId(f.originHeight);
+	j["originAnchor"] = ecs::CAnchor::pointToId(a.originAnchor);
+	j["originHeight"] = ecs::CAnchor::heightToId(f.originHeight);
 	j["machineMm"] = true;
 	j["margins"] = json{{"left", f.margins.left},	{"right", f.margins.right},
 						{"top", f.margins.top},		{"bottom", f.margins.bottom},
@@ -96,10 +96,10 @@ WorkzoneSnap zoneFromJson(const json& j) {
 	f.zMin = j.value("zMin", f.zMin);
 	f.height = j.value("height", f.height);
 	if (j.contains("originAnchor") && j["originAnchor"].is_string()) {
-		a.originAnchor = originAnchorFromId(j["originAnchor"].get<std::string>());
+		a.originAnchor = ecs::CAnchor::pointFromId(j["originAnchor"].get<std::string>());
 	}
 	if (j.contains("originHeight") && j["originHeight"].is_string()) {
-		f.originHeight = originAnchorHeightFromId(j["originHeight"].get<std::string>());
+		f.originHeight = ecs::CAnchor::heightFromId(j["originHeight"].get<std::string>());
 	}
 	if (j.contains("margins") && j["margins"].is_object()) {
 		const auto& m = j["margins"];

@@ -3,8 +3,8 @@
 #include <string>
 #include <vector>
 
-#include "DocEdgeInsets.h"
-#include "OriginAnchor.h"
+#include "CAnchor.h"
+#include "FaceInsets.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
@@ -64,8 +64,8 @@ struct CArtboardFixture {
 	/// RigWorks `rig.spatial.anchor.height` cell over [zMin, zMin+height] - the
 	/// Z the tool arrives at on a snippet detour. Max (fixture top) by default;
 	/// height 0 keeps the travel Z (no arrival move).
-	int originHeight = plot::kAnchorHeightMax;
-	BoxInsets margins{5.f, 5.f, 5.f, 5.f, 0.f, 0.f};
+	int originHeight = CAnchor::kHeightMax;
+	project::FaceInsets margins{5.f, 5.f, 5.f, 5.f, 0.f, 0.f};
 	std::vector<ZonePosition> positions;
 	/// On-visit tool mutation for stamp pads / cleaning dishes.
 	int toolAction = static_cast<int>(ZoneToolAction::None);
@@ -73,7 +73,7 @@ struct CArtboardFixture {
 	std::string toolPreset;
 
 	/** @brief Z of local 0 (machine mm) - the anchor height cell over [zMin, zMin+height]. */
-	float originZ() const { return plot::anchorOffsetZ(originHeight, zMin, zMin + height); }
+	float originZ() const { return CAnchor::heightOffsetMm(originHeight, zMin, zMin + height); }
 
 	/**
 	 * @brief Move the volume so local 0 sits at @p z (keeps Height).
@@ -84,7 +84,7 @@ struct CArtboardFixture {
 			zMin = z;
 			return;
 		}
-		zMin = z - plot::anchorOffsetZ(originHeight, 0.f, height);
+		zMin = z - CAnchor::heightOffsetMm(originHeight, 0.f, height);
 	}
 
 	std::string modelPath;
@@ -101,8 +101,8 @@ struct CArtboardFixture {
 	std::vector<sProp> GetProperties() {
 		return {{0, "Min Z", EPT_FLOAT, &zMin},
 				{1, "Height (Z)", EPT_FLOAT, &height},
-				{2, "Origin Height", EPT_ENUM, &originHeight, plot::kOriginAnchorHeightLabels,
-				 plot::kOriginAnchorHeightCount},
+				{2, "Origin Height", EPT_ENUM, &originHeight, CAnchor::kHeightLabels,
+				 CAnchor::kHeightCount},
 				{3, "Model Path", EPT_STRING, &modelPath},
 				{4, "Model Visible", EPT_BOOL, &modelVisible},
 				{5, "Model Scale", EPT_FLOAT, &modelScale},

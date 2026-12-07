@@ -749,7 +749,7 @@ ecs::CPath fitPathToCurves(const ecs::CPath& src, const CurveFitOptions& opts) {
 				subClosed = false;
 				return;
 			}
-			const auto contours = plot::flattenPathContours(sub, flatTol);
+			const auto contours = path::flattenPathContours(sub, flatTol);
 			for (const auto& c : contours) {
 				appendPolylineFitted(out, c, subClosed, opts, true);
 			}

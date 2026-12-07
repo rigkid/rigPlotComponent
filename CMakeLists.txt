@@ -30,14 +30,13 @@ add_library(${PACK_NAME} STATIC
 	src/CCompositePass.h
 	src/PathGpuCache.cpp
 	src/CPathGpuCache.h
-	src/PathFlatten.cpp
+	src/PlotPathFlatten.cpp
+	src/PlotPathFlatten.h
 	src/PathFitOps.cpp
 	src/PathFitOps.h
 	src/PathImportMode.cpp
-	src/PathArcs.cpp
-	src/PathArcs.h
-	src/PathBounds.cpp
-	src/PathBounds.h
+	src/PlotPathBounds.cpp
+	src/PlotPathBounds.h
 	src/Envelope.h
 	src/BedPresets.cpp
 	src/BedPresets.h

@@ -206,7 +206,7 @@ namespace {
  * @brief Copy path @p i into @p dst, one path per contour.
  * @details Toolpath prep treats a path as one continuous stroke: the order
  * reverse, the interval split, and the emitter all flatten with
- * plot::flattenPath, which concatenates subpaths - so a compound path (many
+ * path::flattenPath, which concatenates subpaths - so a compound path (many
  * MoveTo, e.g. one SVG path element holding every stroke of a colour) comes
  * back with each pen-up gap redrawn pen-down. Exploding here, before the
  * pipeline runs, keeps every downstream stage per-stroke. Travels, literal

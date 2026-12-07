@@ -1,4 +1,4 @@
-#include "PathBounds.h"
+#include "PlotPathBounds.h"
 
 #include "PathFlatten.h"
 #include "ToolLeadMotion.h"
@@ -13,7 +13,7 @@ namespace rigkit {
 namespace plot {
 namespace {
 
-/** @brief Running min/max that yields a PathBounds once anything was added. */
+/** @brief Running min/max that yields a path::PathBounds once anything was added. */
 struct BoundsAccum {
 	float minX = std::numeric_limits<float>::max();
 	float minY = std::numeric_limits<float>::max();
@@ -29,8 +29,8 @@ struct BoundsAccum {
 		any = true;
 	}
 
-	PathBounds result() const {
-		PathBounds b;
+	path::PathBounds result() const {
+		path::PathBounds b;
 		if (!any) {
 			return b;
 		}
@@ -45,41 +45,15 @@ struct BoundsAccum {
 
 } // namespace
 
-PathBounds boundsOfPath(const ecs::CPath& path, float flattenTolMm) {
-	PathBounds b;
+path::PathBounds boundsOfPaths(const ecs::CPaths& paths, float flattenTolMm) {
+	path::PathBounds b;
 	float minX = std::numeric_limits<float>::max();
 	float minY = std::numeric_limits<float>::max();
 	float maxX = -std::numeric_limits<float>::max();
 	float maxY = -std::numeric_limits<float>::max();
 	bool any = false;
-	const auto poly = flattenPath(path, flattenTolMm);
-	for (const auto& p : poly) {
-		minX = std::min(minX, p.x);
-		minY = std::min(minY, p.y);
-		maxX = std::max(maxX, p.x);
-		maxY = std::max(maxY, p.y);
-		any = true;
-	}
-	if (!any) {
-		return b;
-	}
-	b.minX = minX;
-	b.minY = minY;
-	b.maxX = maxX;
-	b.maxY = maxY;
-	b.empty = false;
-	return b;
-}
-
-PathBounds boundsOfPaths(const ecs::CPaths& paths, float flattenTolMm) {
-	PathBounds b;
-	float minX = std::numeric_limits<float>::max();
-	float minY = std::numeric_limits<float>::max();
-	float maxX = -std::numeric_limits<float>::max();
-	float maxY = -std::numeric_limits<float>::max();
-	bool any = false;
-	for (const auto& path : paths.paths) {
-		const PathBounds pb = boundsOfPath(path, flattenTolMm);
+	for (const auto& p : paths.paths) {
+		const path::PathBounds pb = path::boundsOfPath(p, flattenTolMm);
 		if (pb.empty) {
 			continue;
 		}
@@ -100,13 +74,13 @@ PathBounds boundsOfPaths(const ecs::CPaths& paths, float flattenTolMm) {
 	return b;
 }
 
-PathBounds boundsWithLeads(const ecs::CPaths& paths, const ecs::CToolSettings& tool,
-						   float flattenTolMm) {
+path::PathBounds boundsWithLeads(const ecs::CPaths& paths, const ecs::CToolSettings& tool,
+								 float flattenTolMm) {
 	const bool leads = leadInEnabled(tool) || leadOutEnabled(tool);
 	BoundsAccum acc;
 
 	for (size_t i = 0; i < paths.paths.size(); ++i) {
-		auto poly = flattenPath(paths.paths[i], flattenTolMm);
+		auto poly = path::flattenPath(paths.paths[i], flattenTolMm);
 		if (!paths.isTravel(i)) {
 			extendStrokeForLeads(poly, tool);
 		}
@@ -117,8 +91,6 @@ PathBounds boundsWithLeads(const ecs::CPaths& paths, const ecs::CToolSettings& t
 			continue;
 		}
 
-		// Only the stretch of each lead that falls outside the stroke adds to
-		// the footprint; lead overlap pulls the rest back onto the path.
 		const float strokeLen = polylineLength(poly);
 		const float outsideIn = leadInOutsideMm(tool, strokeLen);
 		const float outsideOut = leadOutOutsideMm(tool, strokeLen);
@@ -132,7 +104,7 @@ PathBounds boundsWithLeads(const ecs::CPaths& paths, const ecs::CToolSettings& t
 	return acc.result();
 }
 
-std::string docEnvelopeWarning(const PathBounds& b, const glm::vec2& sizeMM) {
+std::string docEnvelopeWarning(const path::PathBounds& b, const glm::vec2& sizeMM) {
 	if (b.empty) {
 		return {};
 	}
@@ -143,12 +115,12 @@ std::string docEnvelopeWarning(const PathBounds& b, const glm::vec2& sizeMM) {
 		return {};
 	}
 	std::ostringstream ss;
-	ss << "Paths outside paper " << w << "x" << h << " mm (bounds "
-	   << b.minX << "," << b.minY << " .. " << b.maxX << "," << b.maxY << ")";
+	ss << "Paths outside paper " << w << "x" << h << " mm (bounds " << b.minX << "," << b.minY
+	   << " .. " << b.maxX << "," << b.maxY << ")";
 	return ss.str();
 }
 
-std::string machineEnvelopeWarning(const PathBounds& docBounds, const Envelope& env,
+std::string machineEnvelopeWarning(const path::PathBounds& docBounds, const Envelope& env,
 								   glm::vec2 origin) {
 	if (docBounds.empty) {
 		return {};
@@ -182,9 +154,8 @@ std::string toolZEnvelopeWarning(const ecs::CToolSettings& tool, const Envelope&
 		return {};
 	}
 	std::ostringstream ss;
-	ss << "Tool Z outside machine envelope " << env.minZ << " .. " << env.maxZ
-	   << " mm (tool span " << zLo << " .. " << zHi << " - Tool Down " << tool.toolDownZ
-	   << ", Tool Up " << tool.toolUpZ;
+	ss << "Tool Z outside machine envelope " << env.minZ << " .. " << env.maxZ << " mm (tool span "
+	   << zLo << " .. " << zHi << " - Tool Down " << tool.toolDownZ << ", Tool Up " << tool.toolUpZ;
 	if (originZ != 0.f) {
 		ss << " + artboard Z " << originZ;
 	}

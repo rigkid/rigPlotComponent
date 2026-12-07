@@ -15,7 +15,6 @@
 #include "CImages.h"
 #include "CImportOptions.h"
 #include "CLayerEffects.h"
-#include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
 #include "CPaths.h"
 #include "CVectorDoc.h"
@@ -31,12 +30,12 @@
 #include "CToolpathStats.h"
 #include "CWorkingRaster.h"
 #include "ComponentSerializerRegistry.h"
+#include "CAnchor.h"
 #include "FaceInsets.h"
 #include "FillStyleIo.h"
 #include "FinderSettingsIo.h"
 #include "LengthUnit.h"
 #include "MachineAxesIo.h"
-#include "OriginAnchor.h"
 #include "ToolSettingsIo.h"
 #include "core/TypeJson.h"
 #include "core/json.h"
@@ -278,55 +277,6 @@ bool deserializePaths(entt::registry& reg, entt::entity e, const ordered_json& j
 	return true;
 }
 
-ordered_json gradientToJson(const ecs::CGradient& g) {
-	ordered_json j;
-	j["name"] = g.name;
-	j["kind"] = g.kind == ecs::CGradient::Kind::Radial ? "radial" : "linear";
-	j["interp"] = static_cast<int>(g.interp);
-	j["spread"] = static_cast<int>(g.spread);
-	j["angle"] = g.angle;
-	j["center"] = vec2ToJson(g.center);
-	j["innerRadius"] = g.innerRadius;
-	j["outerRadius"] = g.outerRadius;
-	ordered_json stops = ordered_json::array();
-	for (const auto& s : g.stops) {
-		stops.push_back({{"t", s.t}, {"rgba", vec4ToJson(s.rgba)}, {"intensity", s.intensity}});
-	}
-	j["stops"] = std::move(stops);
-	return j;
-}
-
-ecs::CGradient gradientFromJson(const ordered_json& j) {
-	ecs::CGradient g;
-	g.name = j.value("name", g.name);
-	if (j.contains("kind") && j["kind"].is_string()) {
-		g.kind = j["kind"].get<std::string>() == "radial" ? ecs::CGradient::Kind::Radial
-														  : ecs::CGradient::Kind::Linear;
-	}
-	g.interp = static_cast<ecs::CGradient::Interp>(j.value("interp", static_cast<int>(g.interp)));
-	g.spread = static_cast<ecs::CGradient::Spread>(j.value("spread", static_cast<int>(g.spread)));
-	g.angle = j.value("angle", g.angle);
-	if (j.contains("center")) {
-		g.center = vec2FromJson(j["center"], g.center);
-	}
-	g.innerRadius = j.value("innerRadius", g.innerRadius);
-	g.outerRadius = j.value("outerRadius", g.outerRadius);
-	if (j.contains("stops") && j["stops"].is_array()) {
-		for (const auto& s : j["stops"]) {
-			ecs::CGradientStop stop;
-			stop.t = s.value("t", s.value("position", 0.f));
-			if (s.contains("rgba")) {
-				stop.rgba = vec4FromJson(s["rgba"]);
-			} else if (s.contains("color")) {
-				stop.rgba = vec4FromJson(s["color"]);
-			}
-			stop.intensity = s.value("intensity", 1.f);
-			g.stops.push_back(stop);
-		}
-	}
-	return g;
-}
-
 bool serializeFillLibrary(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CFillLibrary>(e)) {
 		return false;
@@ -352,30 +302,6 @@ bool deserializeFillLibrary(entt::registry& reg, entt::entity e, const ordered_j
 		}
 	}
 	reg.emplace_or_replace<ecs::CFillLibrary>(e, std::move(lib));
-	return true;
-}
-
-bool serializePaintLibrary(entt::registry& reg, entt::entity e, ordered_json& j) {
-	if (!reg.all_of<ecs::CPaintLibrary>(e)) {
-		return false;
-	}
-	const auto& lib = reg.get<ecs::CPaintLibrary>(e);
-	ordered_json grads = ordered_json::array();
-	for (const auto& g : lib.gradients) {
-		grads.push_back(gradientToJson(g));
-	}
-	j["gradients"] = std::move(grads);
-	return true;
-}
-
-bool deserializePaintLibrary(entt::registry& reg, entt::entity e, const ordered_json& j) {
-	ecs::CPaintLibrary lib;
-	if (j.contains("gradients") && j["gradients"].is_array()) {
-		for (const auto& g : j["gradients"]) {
-			lib.gradients.push_back(gradientFromJson(g));
-		}
-	}
-	reg.emplace_or_replace<ecs::CPaintLibrary>(e, std::move(lib));
 	return true;
 }
 
@@ -556,47 +482,7 @@ bool deserializeLayerEffects(entt::registry& reg, entt::entity e, const ordered_
 	return true;
 }
 
-const char* lengthUnitToString(ecs::LengthUnit u) {
-	switch (u) {
-	case ecs::LengthUnit::Centimetre:
-		return "cm";
-	case ecs::LengthUnit::Inch:
-		return "in";
-	case ecs::LengthUnit::Point:
-		return "pt";
-	case ecs::LengthUnit::Millimetre:
-	default:
-		return "mm";
-	}
-}
-
-ecs::LengthUnit lengthUnitFromString(const std::string& s, ecs::LengthUnit fallback) {
-	if (s == "cm") {
-		return ecs::LengthUnit::Centimetre;
-	}
-	if (s == "in" || s == "inch") {
-		return ecs::LengthUnit::Inch;
-	}
-	if (s == "pt" || s == "point") {
-		return ecs::LengthUnit::Point;
-	}
-	if (s == "mm") {
-		return ecs::LengthUnit::Millimetre;
-	}
-	return fallback;
-}
-
-void readInsets(const ordered_json& src, ecs::DocEdgeInsets& dst) {
-	if (!src.is_object()) {
-		return;
-	}
-	dst.top = src.value("top", dst.top);
-	dst.right = src.value("right", dst.right);
-	dst.bottom = src.value("bottom", dst.bottom);
-	dst.left = src.value("left", dst.left);
-}
-
-void readBoxInsets(const ordered_json& src, ecs::BoxInsets& dst) {
+void readFaceInsets(const ordered_json& src, project::FaceInsets& dst) {
 	if (src.is_object()) {
 		dst.top = src.value("top", dst.top);
 		dst.right = src.value("right", dst.right);
@@ -607,13 +493,10 @@ void readBoxInsets(const ordered_json& src, ecs::BoxInsets& dst) {
 		return;
 	}
 	// Contract-style number / array on the fixture block.
-	project::FaceInsets face;
-	if (project::expandFaceInsets(src, face)) {
-		dst = {face.top, face.right, face.bottom, face.left, face.floor, face.ceiling};
-	}
+	project::expandFaceInsets(src, dst);
 }
 
-ordered_json boxInsetsToJson(const ecs::BoxInsets& m) {
+ordered_json faceInsetsToJson(const project::FaceInsets& m) {
 	ordered_json j{{"top", m.top}, {"right", m.right}, {"bottom", m.bottom}, {"left", m.left}};
 	if (m.floor != 0.f || m.ceiling != 0.f) {
 		j["floor"] = m.floor;
@@ -624,7 +507,7 @@ ordered_json boxInsetsToJson(const ecs::BoxInsets& m) {
 
 /// Legacy: margins used to ride the artboard JSON; stash until the fixture codec runs.
 struct PendingBoardMargins {
-	ecs::BoxInsets margins;
+	project::FaceInsets margins;
 };
 
 /// Board rect, origin, and chrome. Page boards nest this under `artboard`;
@@ -638,7 +521,7 @@ void artboardToJson(const ecs::CArtboard& a, ordered_json& j) {
 	j["sortOrder"] = a.sortOrder;
 	j["pos"] = vec2ToJson(a.pos);
 	j["size"] = vec2ToJson(a.size);
-	j["originAnchor"] = plot::originAnchorToId(a.originAnchor);
+	j["originAnchor"] = ecs::CAnchor::pointToId(a.originAnchor);
 	j["color"] = vec4ToJson(a.color);
 	j["visible"] = a.visible;
 	j["showGrid"] = a.showGrid;
@@ -659,23 +542,11 @@ void artboardFromJson(entt::registry& reg, entt::entity e, const ordered_json& j
 		a.size = vec2FromJson(j["size"], a.size);
 	}
 	if (j.contains("originAnchor") && j["originAnchor"].is_string()) {
-		a.originAnchor = plot::originAnchorFromId(j["originAnchor"].get<std::string>());
+		a.originAnchor = ecs::CAnchor::pointFromId(j["originAnchor"].get<std::string>());
 	}
 	if (j.contains("margins")) {
-		ecs::BoxInsets pending;
-		ecs::DocEdgeInsets xy;
-		if (j["margins"].is_object()) {
-			readInsets(j["margins"], xy);
-			pending = ecs::BoxInsets::fromXy(xy);
-			if (j["margins"].contains("floor") || j["margins"].contains("min")) {
-				pending.floor = j["margins"].value("floor", j["margins"].value("min", 0.f));
-			}
-			if (j["margins"].contains("ceiling") || j["margins"].contains("max")) {
-				pending.ceiling = j["margins"].value("ceiling", j["margins"].value("max", 0.f));
-			}
-		} else {
-			readBoxInsets(j["margins"], pending);
-		}
+		project::FaceInsets pending;
+		readFaceInsets(j["margins"], pending);
 		if (reg.all_of<ecs::CArtboardFixture>(e)) {
 			reg.get<ecs::CArtboardFixture>(e).margins = pending;
 		} else {
@@ -697,7 +568,7 @@ bool serializeVectorDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
 	}
 	auto& d = reg.get<ecs::CVectorDoc>(e);
 	j["name"] = d.name;
-	j["displayUnit"] = lengthUnitToString(d.displayUnit);
+	j["displayUnit"] = ecs::lengthUnitSuffix(d.displayUnit);
 	j["sourcePath"] = d.sourcePath;
 	j["workingSvgPath"] = d.workingSvgPath;
 	j["docId"] = d.docId;
@@ -706,7 +577,7 @@ bool serializeVectorDoc(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["offsetX"] = d.offsetX;
 	j["offsetY"] = d.offsetY;
 	j["offsetZ"] = d.offsetZ;
-	j["originHeight"] = plot::originAnchorHeightToId(d.originHeight);
+	j["originHeight"] = ecs::CAnchor::heightToId(d.originHeight);
 	j["flattenTolMm"] = d.flattenTolMm;
 	return true;
 }
@@ -715,7 +586,8 @@ bool deserializeVectorDoc(entt::registry& reg, entt::entity e, const ordered_jso
 	ecs::CVectorDoc d;
 	d.name = j.value("name", d.name);
 	if (j.contains("displayUnit") && j["displayUnit"].is_string()) {
-		d.displayUnit = lengthUnitFromString(j["displayUnit"].get<std::string>(), d.displayUnit);
+		d.displayUnit =
+			ecs::lengthUnitFromString(j["displayUnit"].get<std::string>(), d.displayUnit);
 	}
 	d.sourcePath = j.value("sourcePath", d.sourcePath);
 	d.workingSvgPath = j.value("workingSvgPath", d.workingSvgPath);
@@ -726,7 +598,7 @@ bool deserializeVectorDoc(entt::registry& reg, entt::entity e, const ordered_jso
 	d.offsetY = j.value("offsetY", d.offsetY);
 	d.offsetZ = j.value("offsetZ", d.offsetZ);
 	if (j.contains("originHeight") && j["originHeight"].is_string()) {
-		d.originHeight = plot::originAnchorHeightFromId(j["originHeight"].get<std::string>());
+		d.originHeight = ecs::CAnchor::heightFromId(j["originHeight"].get<std::string>());
 	}
 	d.flattenTolMm = j.value("flattenTolMm", d.flattenTolMm);
 	reg.emplace_or_replace<ecs::CVectorDoc>(e, d);
@@ -809,8 +681,8 @@ bool serializeFixture(entt::registry& reg, entt::entity e, ordered_json& j) {
 	const auto& f = reg.get<ecs::CArtboardFixture>(e);
 	j["zMin"] = f.zMin;
 	j["height"] = f.height;
-	j["originHeight"] = plot::originAnchorHeightToId(f.originHeight);
-	j["margins"] = boxInsetsToJson(f.margins);
+	j["originHeight"] = ecs::CAnchor::heightToId(f.originHeight);
+	j["margins"] = faceInsetsToJson(f.margins);
 	j["modelPath"] = f.modelPath;
 	j["modelVisible"] = f.modelVisible;
 	j["modelFitToZone"] = f.modelFitToZone;
@@ -839,10 +711,10 @@ bool deserializeFixture(entt::registry& reg, entt::entity e, const ordered_json&
 	f.zMin = j.value("zMin", f.zMin);
 	f.height = j.value("height", f.height);
 	if (j.contains("originHeight") && j["originHeight"].is_string()) {
-		f.originHeight = plot::originAnchorHeightFromId(j["originHeight"].get<std::string>());
+		f.originHeight = ecs::CAnchor::heightFromId(j["originHeight"].get<std::string>());
 	}
 	if (j.contains("margins")) {
-		readBoxInsets(j["margins"], f.margins);
+		readFaceInsets(j["margins"], f.margins);
 	} else if (reg.all_of<PendingBoardMargins>(e)) {
 		f.margins = reg.get<PendingBoardMargins>(e).margins;
 		reg.remove<PendingBoardMargins>(e);
@@ -1486,8 +1358,6 @@ void registerProjectSerializers(project::ComponentSerializerRegistry& registry) 
 								deserializeImages);
 	addSerializer<ecs::CToolPaint>(registry, "ToolPaint", "x.rigkit.tool_paint", serializeToolPaint,
 								   deserializeToolPaint);
-	addSerializer<ecs::CPaintLibrary>(registry, "PaintLibrary", "x.rigkit.paint_library",
-									  serializePaintLibrary, deserializePaintLibrary);
 	addSerializer<ecs::CFillLibrary>(registry, "FillLibrary", "x.rigkit.fill_library",
 									 serializeFillLibrary, deserializeFillLibrary);
 	addSerializer<ecs::CImportOptions>(registry, "ImportOptions", "x.rigkit.import_options",

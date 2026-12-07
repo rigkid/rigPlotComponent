@@ -22,7 +22,6 @@
 #include "CImages.h"
 #include "CImportOptions.h"
 #include "CLayerEffects.h"
-#include "CPaintLibrary.h"
 #include "CPathEditSelection.h"
 #include "CPathGpuCache.h"
 #include "CPaths.h"
@@ -66,7 +65,6 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CTexts>("Texts", true);
 	ecs->registerComponent<ecs::CImages>("Images", true);
 	ecs->registerComponent<ecs::CToolPaint>("ToolPaint", true);
-	ecs->registerComponent<ecs::CPaintLibrary>("PaintLibrary", true);
 	ecs->registerComponent<ecs::CFillLibrary>("FillLibrary", true);
 	ecs->registerComponent<ecs::CFillCache>("FillCache", true);
 	ecs->registerComponent<ecs::CImportOptions>("ImportOptions", true);

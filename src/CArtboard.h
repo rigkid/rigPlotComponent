@@ -5,8 +5,8 @@
 #include <vector>
 
 #include "ecs/PropertyReflection.h"
-#include "DocEdgeInsets.h"
-#include "OriginAnchor.h"
+#include "CAnchor.h"
+#include "FaceInsets.h"
 
 namespace rigkit {
 namespace ecs {
@@ -38,7 +38,7 @@ struct CArtboard {
 	int sortOrder = 0;
 	glm::vec2 pos{0.f, 0.f};	  ///< mm (document or machine space per role)
 	glm::vec2 size{210.f, 297.f}; ///< mm W/H
-	int originAnchor = 0;		  ///< 3×3 face cell - see OriginAnchor.h
+	int originAnchor = 0;		  ///< 3×3 face cell - see CAnchor.h
 	glm::vec4 color{1.f, 1.f, 1.f, 0.35f};
 	bool visible = true;
 	bool showGrid = false;
@@ -47,12 +47,12 @@ struct CArtboard {
 
 	/** @brief Origin cell in host Space (+Y up). */
 	glm::vec2 originMm() const {
-		return pos + plot::anchorOffsetMm(originAnchor, size);
+		return pos + CAnchor::faceOffsetMm(originAnchor, size);
 	}
 
 	/** @brief Move the box so the Origin cell sits at @p origin (min-corner storage). */
 	void setOriginMm(const glm::vec2& origin) {
-		pos = origin - plot::anchorOffsetMm(originAnchor, size);
+		pos = origin - CAnchor::faceOffsetMm(originAnchor, size);
 	}
 
 	/** @brief Outer AABB. `pos` is the min corner (bottom-left when +Y is up). */
@@ -62,9 +62,9 @@ struct CArtboard {
 
 	/**
 	 * @brief Inner AABB after LRTB face insets.
-	 * @details Top insets from max Y, bottom from min Y - same as OriginAnchor.
+	 * @details Top insets from max Y, bottom from min Y - same as CAnchor.
 	 */
-	BoardBoxMm marginBounds(const BoxInsets& insets) const {
+	BoardBoxMm marginBounds(const project::FaceInsets& insets) const {
 		return {pos.x + insets.left, pos.y + insets.bottom, pos.x + size.x - insets.right,
 				pos.y + size.y - insets.top};
 	}
@@ -87,8 +87,8 @@ struct CArtboard {
 				{4, "Y (mm)", EPT_FLOAT, &pos.y},
 				{5, "W (mm)", EPT_FLOAT, &size.x},
 				{6, "H (mm)", EPT_FLOAT, &size.y},
-				{7, "Origin", EPT_ENUM, &originAnchor, plot::kOriginAnchorLabels,
-				 plot::kOriginAnchorCount},
+				{7, "Origin", EPT_ENUM, &originAnchor, CAnchor::kPointLabels,
+				 CAnchor::kPointCount},
 				{8, "Visible", EPT_BOOL, &visible},
 				{9, "Color", EPT_COLOR, &color},
 				{10, "Show Grid", EPT_BOOL, &showGrid},

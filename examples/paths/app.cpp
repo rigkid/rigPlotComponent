@@ -470,7 +470,7 @@ void flattenBag(std::vector<StrokeRun>& out, const CPaths& bag, const glm::vec4&
 			color = bag.pathColors[i];
 		}
 		const float widthMm = bag.strokeWidth(i, 0.5f);
-		const auto contours = rigkit::plot::flattenPathContours(bag.paths[i], kFlatten);
+		const auto contours = rigkit::path::flattenPathContours(bag.paths[i], kFlatten);
 		auto pushPoly = [&](const std::vector<glm::vec2>& mm) {
 			if (mm.size() < 2) {
 				return;
@@ -491,9 +491,9 @@ void flattenBag(std::vector<StrokeRun>& out, const CPaths& bag, const glm::vec4&
 				total += glm::length(contour[p] - contour[p - 1]);
 			}
 			for (const auto& span :
-				 rigkit::plot::dashOnSpans(total, bag.pathDash[i], bag.dashOffset(i))) {
+				 rigkit::path::dashOnSpans(total, bag.pathDash[i], bag.dashOffset(i))) {
 				const auto piece =
-					rigkit::plot::extractPolylineSpan(contour, {}, span.first, span.second);
+					rigkit::path::extractPolylineSpan(contour, {}, span.first, span.second);
 				pushPoly(piece.pts);
 			}
 		}
@@ -906,7 +906,7 @@ void PathsApp::setup() {
 	board.id = "card";
 	board.name = "The Star";
 	board.size = {kCardW, kCardH};
-	board.originAnchor = rigkit::plot::kAnchorBottomLeft;
+	board.originAnchor = rigkit::ecs::CAnchor::kPointBottomLeft;
 	board.color = kStockFront;
 	board.visible = true;
 
@@ -943,7 +943,7 @@ void PathsApp::setup() {
 
 	flattenBag(g_frontRuns, front, kGold);
 	flattenBag(g_backRuns, back, kGold);
-	g_cardOutline = rigkit::plot::flattenPath(roundedRect({0.f, 0.f}, {kCardW, kCardH}, kCorner),
+	g_cardOutline = rigkit::path::flattenPath(roundedRect({0.f, 0.f}, {kCardW, kCardH}, kCorner),
 											  kFlatten);
 
 	g_cam = rig::makeOrbitCamera(*ecs, {0.f, 0.f, 0.f}, 320.f, 0.18f, true, "orbit");

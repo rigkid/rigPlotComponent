@@ -1,10 +1,10 @@
 #include "Workzone.h"
 
+#include "CAnchor.h"
 #include "CDocToMachine.h"
 #include "CImages.h"
 #include "CStampPreview.h"
 #include "CWorkingRaster.h"
-#include "OriginAnchor.h"
 
 #include <algorithm>
 #include <cmath>
@@ -172,10 +172,10 @@ void defaultRootWorkzone(ecs::CArtboard& board, ecs::CArtboardFixture& fixture,
 	board.parentId.clear();
 	board.name = "Machine";
 	board.sortOrder = 0;
-	board.originAnchor = kAnchorBottomLeft;
+	board.originAnchor = ecs::CAnchor::kPointBottomLeft;
 	fixture.margins.setUniformXy(5.f);
 	board.color = {0.31f, 0.71f, 0.86f, 0.18f};
-	fixture.originHeight = kAnchorHeightMin;
+	fixture.originHeight = ecs::CAnchor::kHeightMin;
 	applyEnvelopeToZone(board, fixture, env);
 	if (board.size.x < 1.f || board.size.y < 1.f) {
 		applyEnvelopeToZone(board, fixture, Envelope{});
@@ -229,9 +229,9 @@ entt::entity syncCanvasWorkzone(MEcs& ecs, uint32_t docId, float pageWMm, float 
 		board.id = kCanvasZoneId;
 		board.name = "Canvas";
 		board.sortOrder = 1;
-		board.originAnchor = kAnchorBottomLeft;
+		board.originAnchor = ecs::CAnchor::kPointBottomLeft;
 		board.color = {0.96f, 0.95f, 0.93f, 0.35f};
-		fixture.originHeight = kAnchorHeightMin;
+		fixture.originHeight = ecs::CAnchor::kHeightMin;
 		fixture.margins = {};
 		fixture.height = 0.f;
 	}
@@ -240,10 +240,10 @@ entt::entity syncCanvasWorkzone(MEcs& ecs, uint32_t docId, float pageWMm, float 
 	board.parentId = parentId;
 	// Sheet corner, not the page's top cell. A top-left doc anchor used to
 	// keep the top fixed, so a shorter page climbed off machine 0.
-	board.originAnchor = kAnchorBottomLeft;
+	board.originAnchor = ecs::CAnchor::kPointBottomLeft;
 	board.size = {w, h};
 	board.setOriginMm({xform.originX, xform.originY});
-	fixture.originHeight = kAnchorHeightMin;
+	fixture.originHeight = ecs::CAnchor::kHeightMin;
 	fixture.height = 0.f;
 	// Flat sheet: local 0 is the document plane. Tool up / down add to this.
 	fixture.setOriginZ(xform.originZ);
@@ -372,19 +372,19 @@ int alignedFaceInParent(const ecs::CArtboard& child, const ecs::CArtboard& paren
 	} else if (std::abs(child.pos.y - (parent.pos.y + parent.size.y - child.size.y)) <= eps) {
 		ay = 1;
 	}
-	return originAnchorFromAxes(ax, ay);
+	return ecs::CAnchor::pointFromAxes(ax, ay);
 }
 
 int alignedHeightInParent(const ecs::CArtboardFixture& child, const ecs::CArtboardFixture& parent,
 						  float eps) {
 	if (std::abs(child.zMin - parent.zMin) <= eps) {
-		return kAnchorHeightMin;
+		return ecs::CAnchor::kHeightMin;
 	}
 	if (std::abs(child.zMin - (parent.zMin + (parent.height - child.height) * 0.5f)) <= eps) {
-		return kAnchorHeightCenter;
+		return ecs::CAnchor::kHeightCenter;
 	}
 	if (std::abs(child.zMin - (parent.zMin + parent.height - child.height)) <= eps) {
-		return kAnchorHeightMax;
+		return ecs::CAnchor::kHeightMax;
 	}
 	return -1;
 }

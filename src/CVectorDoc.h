@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "CAnchor.h"
 #include "LengthUnit.h"
-#include "OriginAnchor.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
@@ -42,7 +42,7 @@ struct CVectorDoc {
 	float offsetX = 0.f;
 	float offsetY = 0.f;
 	float offsetZ = 0.f;
-	int originHeight = plot::kAnchorHeightMin;
+	int originHeight = CAnchor::kHeightMin;
 	/// Chord error (mm) when approximating curves with line segments.
 	/// Smaller is smoother. Present, Pathfinder, G-code, the pipeline, and fill insets read this.
 	float flattenTolMm = 0.05f;
@@ -56,8 +56,8 @@ struct CVectorDoc {
 				{5, "Place X (mm)", EPT_FLOAT, &offsetX},
 				{6, "Place Y (mm)", EPT_FLOAT, &offsetY},
 				{7, "Place Z (mm)", EPT_FLOAT, &offsetZ},
-				{8, "Origin Height", EPT_ENUM, &originHeight, plot::kOriginAnchorHeightLabels,
-				 plot::kOriginAnchorHeightCount},
+				{8, "Origin Height", EPT_ENUM, &originHeight, CAnchor::kHeightLabels,
+				 CAnchor::kHeightCount},
 				{9, "Flatten Tol (mm)", EPT_FLOAT, &flattenTolMm}};
 	}
 };

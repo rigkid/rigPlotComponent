@@ -13,8 +13,8 @@
 #include "Envelope.h"
 #include "FillPresets.h"
 #include "FillStyleIo.h"
-#include "OriginAnchor.h"
-#include "PathBounds.h"
+#include "CAnchor.h"
+#include "PlotPathBounds.h"
 #include "PathFlatten.h"
 #include "ToolLagMotion.h"
 #include "ToolLeadMotion.h"
@@ -69,7 +69,7 @@ int main() {
 	path.commands.push_back({Cmd::MoveTo, {0.f, 0.f}, {}, {}});
 	path.commands.push_back({Cmd::LineTo, {10.f, 0.f}, {}, {}});
 	path.commands.push_back({Cmd::CubicTo, {100.f, 0.f}, {30.f, 80.f}, {70.f, -80.f}});
-	const auto poly = rigkit::plot::flattenPath(path, 0.25f);
+	const auto poly = rigkit::path::flattenPath(path, 0.25f);
 
 	// Lead overshoot must widen the job footprint, or the envelope check will
 	// clear a job that drives the head past a machine limit.
@@ -131,8 +131,8 @@ int main() {
 	depthPath.commands.push_back({Cmd::LineTo, {10.f, 0.f}, {}, {}});
 	depthPath.commands.push_back({Cmd::LineTo, {20.f, 0.f}, {}, {}});
 	const std::vector<float> anchors{0.f, 1.f, 2.f};
-	const auto xy = rigkit::plot::flattenPath(depthPath, 0.25f);
-	const auto zz = rigkit::plot::flattenPathWithDepth(depthPath, anchors, 0.25f);
+	const auto xy = rigkit::path::flattenPath(depthPath, 0.25f);
+	const auto zz = rigkit::path::flattenPathWithDepth(depthPath, anchors, 0.25f);
 	const bool depthParallel = xy.size() == zz.size() && zz.size() >= 3 &&
 							   nearEq(zz.front(), 0.f) && nearEq(zz.back(), 2.f);
 
@@ -279,22 +279,24 @@ int main() {
 	// Center anchor sits mid-rect; offsets only - axes stay +X +Y.
 	const glm::vec2 boardSize{100.f, 40.f};
 	const glm::vec2 centerOff =
-		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorCenter, boardSize);
-	const glm::vec2 tlOff = rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorTopLeft, boardSize);
+		rigkit::ecs::CAnchor::faceOffsetMm(rigkit::ecs::CAnchor::kPointCenter, boardSize);
+	const glm::vec2 tlOff =
+		rigkit::ecs::CAnchor::faceOffsetMm(rigkit::ecs::CAnchor::kPointTopLeft, boardSize);
 	const glm::vec2 blOff =
-		rigkit::plot::anchorOffsetMm(rigkit::plot::kAnchorBottomLeft, boardSize);
+		rigkit::ecs::CAnchor::faceOffsetMm(rigkit::ecs::CAnchor::kPointBottomLeft, boardSize);
 	const bool anchorsOk =
 		nearEq(centerOff.x, 50.f) && nearEq(centerOff.y, 20.f) && nearEq(tlOff.x, 0.f) &&
 		nearEq(tlOff.y, 40.f) && nearEq(blOff.x, 0.f) && nearEq(blOff.y, 0.f) &&
-		std::string(rigkit::plot::originAnchorToId(rigkit::plot::kAnchorCenter)) == "center" &&
-		rigkit::plot::originAnchorFromId("bottom-left") == rigkit::plot::kAnchorBottomLeft;
+		std::string(rigkit::ecs::CAnchor::pointToId(rigkit::ecs::CAnchor::kPointCenter)) ==
+			"center" &&
+		rigkit::ecs::CAnchor::pointFromId("bottom-left") == rigkit::ecs::CAnchor::kPointBottomLeft;
 
 	const std::vector<glm::vec2> dashLine{{0.f, 0.f}, {20.f, 0.f}};
-	const auto cuts = rigkit::plot::splitPolylineAtDistances(dashLine, {}, {5.f, 8.f, 13.f});
+	const auto cuts = rigkit::path::splitPolylineAtDistances(dashLine, {}, {5.f, 8.f, 13.f});
 	const bool splitOk = cuts.size() == 4 && nearEq(cuts[0].endMm, 5.f) &&
 						 nearEq(cuts[1].startMm, 5.f) && cuts[0].pts.size() >= 2 &&
 						 nearEq(cuts[0].pts.back().x, 5.f);
-	const auto spans = rigkit::plot::dashOnSpans(20.f, {5.f, 3.f}, 0.f);
+	const auto spans = rigkit::path::dashOnSpans(20.f, {5.f, 3.f}, 0.f);
 	const bool dashOk = spans.size() == 3 && nearEq(spans[0].first, 0.f) &&
 						nearEq(spans[0].second, 5.f) && nearEq(spans[1].first, 8.f) &&
 						nearEq(spans[1].second, 13.f) && nearEq(spans[2].first, 16.f) &&
@@ -408,7 +410,7 @@ int main() {
 		if (pageStays) {
 			const auto& board = ecs.getComponent<rigkit::ecs::CArtboard>(zone);
 			const auto& fixture = ecs.getComponent<rigkit::ecs::CArtboardFixture>(zone);
-			pageStays = board.originAnchor == rigkit::plot::kAnchorBottomLeft &&
+			pageStays = board.originAnchor == rigkit::ecs::CAnchor::kPointBottomLeft &&
 						nearEq(board.pos.y, 0.f) && nearEq(board.size.y, 80.f) &&
 						nearEq(fixture.height, 0.f);
 		}
