@@ -1391,6 +1391,15 @@ bool serializeToolPaint(entt::registry& reg, entt::entity e, ordered_json& j) {
 	j["filled"] = t.filled;
 	j["stroked"] = t.stroked;
 	j["strokeWidthMm"] = t.strokeWidthMm;
+	j["strokeCap"] = t.strokeCap;
+	j["strokeJoin"] = t.strokeJoin;
+	j["miterLimit"] = t.miterLimit;
+	if (!t.dashPattern.empty()) {
+		j["dashPattern"] = t.dashPattern;
+	}
+	if (t.dashOffsetMm != 0.f) {
+		j["dashOffsetMm"] = t.dashOffsetMm;
+	}
 	return true;
 }
 
@@ -1406,6 +1415,13 @@ bool deserializeToolPaint(entt::registry& reg, entt::entity e, const ordered_jso
 	t.filled = j.value("filled", t.filled);
 	t.stroked = j.value("stroked", t.stroked);
 	t.strokeWidthMm = j.value("strokeWidthMm", t.strokeWidthMm);
+	t.strokeCap = j.value("strokeCap", t.strokeCap);
+	t.strokeJoin = j.value("strokeJoin", t.strokeJoin);
+	t.miterLimit = j.value("miterLimit", t.miterLimit);
+	if (j.contains("dashPattern") && j["dashPattern"].is_array()) {
+		t.dashPattern = j["dashPattern"].get<std::vector<float>>();
+	}
+	t.dashOffsetMm = j.value("dashOffsetMm", t.dashOffsetMm);
 	reg.emplace_or_replace<ecs::CToolPaint>(e, t);
 	return true;
 }

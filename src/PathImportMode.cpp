@@ -57,6 +57,9 @@ void appendPathSlot(ecs::CPaths& dst, const ecs::CPaths& src, size_t i) {
 	growByte(dst.pathLiteral, src.pathLiteral, 0);
 	growByte(dst.pathFillRule, src.pathFillRule, 0);
 	growFloat(dst.pathDashOffset, src.pathDashOffset, 0.f);
+	growByte(dst.pathStrokeCap, src.pathStrokeCap, 0);
+	growByte(dst.pathStrokeJoin, src.pathStrokeJoin, 0);
+	growFloat(dst.pathMiterLimit, src.pathMiterLimit, 4.f);
 	growFloat(dst.pathFilletOutMm, src.pathFilletOutMm, -1.f);
 	growFloat(dst.pathFilletInMm, src.pathFilletInMm, -1.f);
 
@@ -73,6 +76,14 @@ void appendPathSlot(ecs::CPaths& dst, const ecs::CPaths& src, size_t i) {
 		dst.pathDash.emplace_back();
 	}
 	dst.pathDash.push_back(i < src.pathDash.size() ? src.pathDash[i] : std::vector<float>{});
+	while (dst.pathClipId.size() < di) {
+		dst.pathClipId.emplace_back();
+	}
+	dst.pathClipId.push_back(i < src.pathClipId.size() ? src.pathClipId[i] : std::string{});
+	while (dst.pathId.size() < di) {
+		dst.pathId.emplace_back();
+	}
+	dst.pathId.push_back(i < src.pathId.size() ? src.pathId[i] : std::string{});
 }
 
 glm::vec4 pathSortColor(const ecs::CPaths& bag, size_t i, const glm::vec4& layerColor) {

@@ -125,6 +125,14 @@ struct CPaths {
 		return false;
 	}
 	float dashOffset(size_t i) const { return i < pathDashOffset.size() ? pathDashOffset[i] : 0.f; }
+	/** @brief Stroke cap: 0 = butt, 1 = square, 2 = round (default butt). */
+	uint8_t strokeCap(size_t i) const { return i < pathStrokeCap.size() ? pathStrokeCap[i] : 0; }
+	/** @brief Stroke join: 0 = miter, 1 = bevel, 2 = round (default miter). */
+	uint8_t strokeJoin(size_t i) const { return i < pathStrokeJoin.size() ? pathStrokeJoin[i] : 0; }
+	/** @brief Stroke miter limit (default 4). */
+	float miterLimit(size_t i) const {
+		return (i < pathMiterLimit.size() && pathMiterLimit[i] > 0.f) ? pathMiterLimit[i] : 4.f;
+	}
 	/** @brief Climb fillet into travel @p i; @p fallback when the slot is unset. */
 	float hopFilletOutMm(size_t i, float fallback) const {
 		if (i >= pathFilletOutMm.size() || pathFilletOutMm[i] < 0.f) {
