@@ -75,7 +75,8 @@ struct StampRegistry {
 		separateImageToWorkingRaster;
 	std::function<glm::vec3(const ecs::StampProcessSettings&)> stampSeparationPreviewRgb;
 	std::function<int(const ecs::CWorkingRaster&, const ecs::StampProcessSettings&,
-					  const ecs::CStamp&, ecs::CPaths&, ecs::CStampPreview&, const StampExcessGrid&)>
+					  const ecs::CStamp&, ecs::CPaths&, ecs::CStampPreview&,
+					  const StampExcessGrid&)>
 		runStampGrid;
 	std::function<uint64_t(const ecs::CWorkingRaster&, const ecs::StampProcessSettings&,
 						   const ecs::CStamp&)>
@@ -86,12 +87,14 @@ struct StampRegistry {
 	std::function<int(ecs::CPaths&, const ecs::CStamp&, const std::vector<glm::vec4>&)>
 		appendStampCorners;
 	std::function<int(const ecs::CStamp&, ecs::CPaths&, int, int)> emitPressureTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)> emitOverstampTestGrid;
+	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)>
+		emitOverstampTestGrid;
 	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)>
 		emitOverstampMixTestGrid;
 	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)>
 		emitOverstampStackTestGrid;
-	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)> emitGradientTestGrid;
+	std::function<int(const ecs::CStamp&, ecs::CPaths&, const StampExcessGrid&)>
+		emitGradientTestGrid;
 
 	bool available() const { return runStampGrid && buildStampPreview; }
 };

@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
 #include <glm/vec2.hpp>
+#include <cstdint>
 #include <string>
 #include <vector>
 #include "ecs/PropertyReflection.h"

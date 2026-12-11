@@ -1,40 +1,40 @@
 #include "app.h"
 
-#include "core/pack/MPack.h"
+#include "CCamera.h"
+#include "COrbitDrive.h"
+#include "CTransform.h"
+#include "OrbitNav.h"
 #include "core/RigKitEngine.h"
+#include "core/pack/MPack.h"
 #include "ecs/SystemRegistry.h"
-#include "rendering/IRenderer.h"
 #include "packs/rigComponent/src/PathEllipticArc.h"
 #include "packs/rigComponent/src/rig.h"
 #include "packs/rigComponent/src/rigComponent.h"
 #include "packs/rigPlotComponent/src/CArtboard.h"
 #include "packs/rigPlotComponent/src/CPaths.h"
-#include "packs/rigPlotComponent/src/CVectorDoc.h"
 #include "packs/rigPlotComponent/src/CPlotLayer.h"
+#include "packs/rigPlotComponent/src/CVectorDoc.h"
 #include "packs/rigPlotComponent/src/PathFlatten.h"
 #include "packs/rigPlotComponent/src/rigPlotComponent.h"
 #include "packs/rigSystems/src/rigSystems.h"
-#include "CCamera.h"
-#include "COrbitDrive.h"
-#include "CTransform.h"
-#include "OrbitNav.h"
+#include "rendering/IRenderer.h"
 
+#include <glm/gtc/quaternion.hpp>
+#include <GLFW/glfw3.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <GLFW/glfw3.h>
-#include <glm/gtc/quaternion.hpp>
 #include <string>
 #include <vector>
 
 namespace {
 
 using Cmd = rigkit::ecs::CPath::Cmd;
-using rigkit::ecs::CPath;
-using rigkit::ecs::CPaths;
 using rigkit::IRenderer;
 using rigkit::Paint;
+using rigkit::ecs::CPath;
+using rigkit::ecs::CPaths;
 
 constexpr float kPi = 3.14159265f;
 constexpr float kCardW = 148.f;
@@ -175,7 +175,8 @@ CPath glyphPath(char c, glm::vec2 o, float w, float h) {
 		break;
 	case 'S':
 		stroke({p(0.80f, 0.82f), p(0.68f, 0.92f), p(0.28f, 0.92f), p(0.16f, 0.80f), p(0.22f, 0.64f),
-				p(0.78f, 0.40f), p(0.84f, 0.24f), p(0.70f, 0.08f), p(0.28f, 0.08f), p(0.16f, 0.18f)});
+				p(0.78f, 0.40f), p(0.84f, 0.24f), p(0.70f, 0.08f), p(0.28f, 0.08f),
+				p(0.16f, 0.18f)});
 		break;
 	case 'T':
 		stroke({p(0.10f, 0.92f), p(0.90f, 0.92f)});
@@ -270,15 +271,15 @@ std::vector<std::pair<int, int>> nearestEdges(const std::vector<glm::vec3>& vert
 	float minD = 1e9f;
 	for (int i = 0; i < n; ++i) {
 		for (int j = i + 1; j < n; ++j) {
-			minD = std::min(minD, glm::length(verts[static_cast<size_t>(i)] -
-											  verts[static_cast<size_t>(j)]));
+			minD = std::min(
+				minD, glm::length(verts[static_cast<size_t>(i)] - verts[static_cast<size_t>(j)]));
 		}
 	}
 	std::vector<std::pair<int, int>> edges;
 	for (int i = 0; i < n; ++i) {
 		for (int j = i + 1; j < n; ++j) {
-			const float d = glm::length(verts[static_cast<size_t>(i)] -
-										verts[static_cast<size_t>(j)]);
+			const float d =
+				glm::length(verts[static_cast<size_t>(i)] - verts[static_cast<size_t>(j)]);
 			if (d <= minD * 1.06f) {
 				edges.push_back({i, j});
 			}
@@ -299,8 +300,9 @@ std::vector<EdgeSeg> projectEdges(const std::vector<glm::vec3>& local,
 	for (const auto& e : edges) {
 		const glm::vec3& a = world[static_cast<size_t>(e.first)];
 		const glm::vec3& b = world[static_cast<size_t>(e.second)];
-		segs.push_back({center + glm::vec2{a.x, a.y} * radius, center + glm::vec2{b.x, b.y} * radius,
-						0.5f * (a.z + b.z), shade(ink, 0.5f * (a.z + b.z))});
+		segs.push_back({center + glm::vec2{a.x, a.y} * radius,
+						center + glm::vec2{b.x, b.y} * radius, 0.5f * (a.z + b.z),
+						shade(ink, 0.5f * (a.z + b.z))});
 	}
 	std::sort(segs.begin(), segs.end(),
 			  [](const EdgeSeg& l, const EdgeSeg& r) { return l.z < r.z; });
@@ -332,9 +334,9 @@ const SolidTopo& icosaTopo() {
 		const float phi = (1.f + std::sqrt(5.f)) * 0.5f;
 		SolidTopo s;
 		s.verts = {
-			{0.f, 1.f, phi}, {0.f, 1.f, -phi},	{0.f, -1.f, phi},  {0.f, -1.f, -phi},
-			{1.f, phi, 0.f}, {1.f, -phi, 0.f},	{-1.f, phi, 0.f},  {-1.f, -phi, 0.f},
-			{phi, 0.f, 1.f}, {phi, 0.f, -1.f},	{-phi, 0.f, 1.f},  {-phi, 0.f, -1.f},
+			{0.f, 1.f, phi}, {0.f, 1.f, -phi}, {0.f, -1.f, phi}, {0.f, -1.f, -phi},
+			{1.f, phi, 0.f}, {1.f, -phi, 0.f}, {-1.f, phi, 0.f}, {-1.f, -phi, 0.f},
+			{phi, 0.f, 1.f}, {phi, 0.f, -1.f}, {-phi, 0.f, 1.f}, {-phi, 0.f, -1.f},
 		};
 		for (auto& p : s.verts) {
 			p = glm::normalize(p);
@@ -383,15 +385,13 @@ CPaths buildFront() {
 	const glm::vec2 c{kCardW * 0.5f, kCardH * 0.5f + 6.f};
 	pushPath(bag, roundedRect({5.f, 5.f}, {kCardW - 10.f, kCardH - 10.f}, kCorner - 1.f), 1.15f, {},
 			 kGold);
-	pushPath(bag, roundedRect({10.f, 10.f}, {kCardW - 20.f, kCardH - 20.f}, kCorner - 3.f), 0.45f, {},
-			 kPale);
-	pushPath(bag, roundedRect({14.5f, 14.5f}, {kCardW - 29.f, kCardH - 29.f}, 5.f), 0.28f, {2.2f, 1.4f},
-			 kGold);
+	pushPath(bag, roundedRect({10.f, 10.f}, {kCardW - 20.f, kCardH - 20.f}, kCorner - 3.f), 0.45f,
+			 {}, kPale);
+	pushPath(bag, roundedRect({14.5f, 14.5f}, {kCardW - 29.f, kCardH - 29.f}, 5.f), 0.28f,
+			 {2.2f, 1.4f}, kGold);
 
-	const glm::vec2 corners[] = {{18.f, 18.f},
-								 {kCardW - 18.f, 18.f},
-								 {18.f, kCardH - 18.f},
-								 {kCardW - 18.f, kCardH - 18.f}};
+	const glm::vec2 corners[] = {
+		{18.f, 18.f}, {kCardW - 18.f, 18.f}, {18.f, kCardH - 18.f}, {kCardW - 18.f, kCardH - 18.f}};
 	const glm::vec2 inward[] = {{1.f, 1.f}, {-1.f, 1.f}, {1.f, -1.f}, {-1.f, -1.f}};
 	for (int i = 0; i < 4; ++i) {
 		for (int k = 0; k < 3; ++k) {
@@ -623,7 +623,7 @@ glm::vec3 cardToWorld(glm::vec2 mm, float z, bool mirrorX) {
 bool projectCard(const rigkit::ecs::CCamera& cam, const rigkit::ecs::CTransform& xf, glm::vec2 mm,
 				 float z, float viewW, float viewH, bool mirrorX, glm::vec2& outPx) {
 	return rigkit::ecs::CCamera::projectToViewport(cam, xf, cardToWorld(mm, z, mirrorX), viewW,
-												  viewH, outPx);
+												   viewH, outPx);
 }
 
 void emitProjected(const std::vector<StrokeRun>& runs, const rigkit::ecs::CCamera& cam,
@@ -738,8 +738,13 @@ const Glyph* fpsGlyph(char c) {
 							  {0.86f, 0.50f}}};
 	static const Glyph gf = {{{0.22f, 0.90f}, {0.22f, 0.18f}, {0.32f, 0.10f}, {0.86f, 0.10f}},
 							 {{0.22f, 0.48f}, {0.70f, 0.48f}}};
-	static const Glyph gp = {{{0.20f, 0.90f}, {0.20f, 0.10f}, {0.70f, 0.10f}, {0.86f, 0.22f},
-							  {0.86f, 0.40f}, {0.70f, 0.52f}, {0.20f, 0.52f}}};
+	static const Glyph gp = {{{0.20f, 0.90f},
+							  {0.20f, 0.10f},
+							  {0.70f, 0.10f},
+							  {0.86f, 0.22f},
+							  {0.86f, 0.40f},
+							  {0.70f, 0.52f},
+							  {0.20f, 0.52f}}};
 	static const Glyph gs = {{{0.80f, 0.16f},
 							  {0.70f, 0.10f},
 							  {0.28f, 0.10f},
@@ -943,8 +948,8 @@ void PathsApp::setup() {
 
 	flattenBag(g_frontRuns, front, kGold);
 	flattenBag(g_backRuns, back, kGold);
-	g_cardOutline = rigkit::path::flattenPath(roundedRect({0.f, 0.f}, {kCardW, kCardH}, kCorner),
-											  kFlatten);
+	g_cardOutline =
+		rigkit::path::flattenPath(roundedRect({0.f, 0.f}, {kCardW, kCardH}, kCorner), kFlatten);
 
 	g_cam = rig::makeOrbitCamera(*ecs, {0.f, 0.f, 0.f}, 320.f, 0.18f, true, "orbit");
 	auto& orbit = ecs->getComponent<rigkit::ecs::COrbitDrive>(g_cam);
@@ -964,8 +969,7 @@ void PathsApp::setup() {
 	auto* engine = m_engine;
 	ecs->registerSystem("SExamplePresent", rigkit::SystemPhase::Draw, [engine](rigkit::MEcs& e) {
 		auto* r = e.getPresentRenderer();
-		if (!r || !engine || g_cam == entt::null ||
-			!e.hasComponent<rigkit::ecs::CCamera>(g_cam) ||
+		if (!r || !engine || g_cam == entt::null || !e.hasComponent<rigkit::ecs::CCamera>(g_cam) ||
 			!e.hasComponent<rigkit::ecs::CTransform>(g_cam)) {
 			return;
 		}
@@ -1074,9 +1078,8 @@ void PathsApp::update(float dt) {
 	const auto& icosa = icosaTopo();
 	const glm::vec2 starC{kCardW * 0.5f, kCardH * 0.5f + 6.f};
 	const glm::vec2 solidC{kCardW * 0.5f, kCardH * 0.5f};
-	auto starSegs =
-		projectEdges(star.verts, star.edges, starC, 30.f, m_turn * 0.55f, 0.4f + m_turn * 0.31f,
-					 kCopper);
+	auto starSegs = projectEdges(star.verts, star.edges, starC, 30.f, m_turn * 0.55f,
+								 0.4f + m_turn * 0.31f, kCopper);
 	auto solidSegs = projectEdges(icosa.verts, icosa.edges, solidC, 18.f, m_turn * 0.38f,
 								  0.55f + m_turn * 0.22f, kMoon);
 	flattenEdges(g_starRuns, starSegs, 0.95f);

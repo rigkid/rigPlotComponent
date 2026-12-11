@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "ecs/PropertyReflection.h"
 #include "CAnchor.h"
 #include "FaceInsets.h"
+#include "ecs/PropertyReflection.h"
 
 namespace rigkit {
 namespace ecs {
@@ -46,9 +46,7 @@ struct CArtboard {
 	float gridStepMm = 10.f; ///< mm spacing when showGrid is on
 
 	/** @brief Origin cell in host Space (+Y up). */
-	glm::vec2 originMm() const {
-		return pos + CAnchor::faceOffsetMm(originAnchor, size);
-	}
+	glm::vec2 originMm() const { return pos + CAnchor::faceOffsetMm(originAnchor, size); }
 
 	/** @brief Move the box so the Origin cell sits at @p origin (min-corner storage). */
 	void setOriginMm(const glm::vec2& origin) {
@@ -56,9 +54,7 @@ struct CArtboard {
 	}
 
 	/** @brief Outer AABB. `pos` is the min corner (bottom-left when +Y is up). */
-	BoardBoxMm bounds() const {
-		return {pos.x, pos.y, pos.x + size.x, pos.y + size.y};
-	}
+	BoardBoxMm bounds() const { return {pos.x, pos.y, pos.x + size.x, pos.y + size.y}; }
 
 	/**
 	 * @brief Inner AABB after LRTB face insets.
@@ -70,14 +66,10 @@ struct CArtboard {
 	}
 
 	/** @brief World/machine mm to board-local mm (axes stay +X +Y). */
-	glm::vec2 toLocal(const glm::vec2& worldMm) const {
-		return worldMm - originMm();
-	}
+	glm::vec2 toLocal(const glm::vec2& worldMm) const { return worldMm - originMm(); }
 
 	/** @brief Board-local mm to world/machine mm. */
-	glm::vec2 fromLocal(const glm::vec2& localMm) const {
-		return originMm() + localMm;
-	}
+	glm::vec2 fromLocal(const glm::vec2& localMm) const { return originMm() + localMm; }
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Name", EPT_STRING, &name},
@@ -87,8 +79,7 @@ struct CArtboard {
 				{4, "Y (mm)", EPT_FLOAT, &pos.y},
 				{5, "W (mm)", EPT_FLOAT, &size.x},
 				{6, "H (mm)", EPT_FLOAT, &size.y},
-				{7, "Origin", EPT_ENUM, &originAnchor, CAnchor::kPointLabels,
-				 CAnchor::kPointCount},
+				{7, "Origin", EPT_ENUM, &originAnchor, CAnchor::kPointLabels, CAnchor::kPointCount},
 				{8, "Visible", EPT_BOOL, &visible},
 				{9, "Color", EPT_COLOR, &color},
 				{10, "Show Grid", EPT_BOOL, &showGrid},

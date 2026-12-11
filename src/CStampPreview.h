@@ -40,10 +40,10 @@ struct CStampPreview {
 	}
 
 	std::vector<sProp> GetProperties() {
-		return {{0, "Cols", EPT_INT, &cols},		 {1, "Rows", EPT_INT, &rows},
-				{2, "Cell W", EPT_FLOAT, &cellW},	 {3, "Cell H", EPT_FLOAT, &cellH},
-				{4, "Draw X", EPT_FLOAT, &drawX},	 {5, "Draw Y", EPT_FLOAT, &drawY},
-				{6, "Draw W", EPT_FLOAT, &drawW},	 {7, "Draw H", EPT_FLOAT, &drawH}};
+		return {{0, "Cols", EPT_INT, &cols},	  {1, "Rows", EPT_INT, &rows},
+				{2, "Cell W", EPT_FLOAT, &cellW}, {3, "Cell H", EPT_FLOAT, &cellH},
+				{4, "Draw X", EPT_FLOAT, &drawX}, {5, "Draw Y", EPT_FLOAT, &drawY},
+				{6, "Draw W", EPT_FLOAT, &drawW}, {7, "Draw H", EPT_FLOAT, &drawH}};
 	}
 };
 

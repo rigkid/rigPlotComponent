@@ -260,8 +260,8 @@ enum class StampLeftoverMode : int {
 	SecondaryPlate = 3
 };
 
-inline constexpr const char* kStampLeftoverModeNames[] = {
-	"Excess zone", "Redistribute", "Pattern", "Secondary plate"};
+inline constexpr const char* kStampLeftoverModeNames[] = {"Excess zone", "Redistribute", "Pattern",
+														  "Secondary plate"};
 inline constexpr int kStampLeftoverModeCount = 4;
 
 /**
@@ -269,15 +269,10 @@ inline constexpr int kStampLeftoverModeCount = 4;
  * @details Nearest keeps tip-aware unused-cell picks (legacy Excess zone).
  * Spiral / Phyllotaxis / Hilbert precompute a unique cell order, then wrap.
  */
-enum class StampExcessPattern : int {
-	Nearest = 0,
-	Spiral = 1,
-	Phyllotaxis = 2,
-	Hilbert = 3
-};
+enum class StampExcessPattern : int { Nearest = 0, Spiral = 1, Phyllotaxis = 2, Hilbert = 3 };
 
-inline constexpr const char* kStampExcessPatternNames[] = {
-	"Nearest", "Spiral", "Phyllotaxis", "Hilbert"};
+inline constexpr const char* kStampExcessPatternNames[] = {"Nearest", "Spiral", "Phyllotaxis",
+														   "Hilbert"};
 inline constexpr int kStampExcessPatternCount = 4;
 
 /**

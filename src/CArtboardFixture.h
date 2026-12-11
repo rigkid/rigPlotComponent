@@ -25,10 +25,10 @@ struct ZonePosition {
  * behaviour code.
  */
 enum class ZoneToolAction : int {
-	None = 0,	  ///< Geometry only.
-	LoadTool = 1, ///< Load `toolPreset` and reset stamp load step to 0.
+	None = 0,	   ///< Geometry only.
+	LoadTool = 1,  ///< Load `toolPreset` and reset stamp load step to 0.
 	ResetLoad = 2, ///< Keep tool / colour; reset stamp load step to 0.
-	Clean = 3,	  ///< Clear the load (empty ink) without changing colour.
+	Clean = 3,	   ///< Clear the load (empty ink) without changing colour.
 };
 
 inline constexpr const char* kZoneToolActionNames[] = {"None", "Load Tool", "Reset Load", "Clean"};
@@ -99,16 +99,16 @@ struct CArtboardFixture {
 	float modelRotZ = 0.f;
 
 	std::vector<sProp> GetProperties() {
-		return {{0, "Min Z", EPT_FLOAT, &zMin},
-				{1, "Height (Z)", EPT_FLOAT, &height},
-				{2, "Origin Height", EPT_ENUM, &originHeight, CAnchor::kHeightLabels,
-				 CAnchor::kHeightCount},
-				{3, "Model Path", EPT_STRING, &modelPath},
-				{4, "Model Visible", EPT_BOOL, &modelVisible},
-				{5, "Model Scale", EPT_FLOAT, &modelScale},
-				{6, "Tool Action", EPT_ENUM, &toolAction, kZoneToolActionNames,
-				 kZoneToolActionCount},
-				{7, "Tool Preset", EPT_STRING, &toolPreset}};
+		return {
+			{0, "Min Z", EPT_FLOAT, &zMin},
+			{1, "Height (Z)", EPT_FLOAT, &height},
+			{2, "Origin Height", EPT_ENUM, &originHeight, CAnchor::kHeightLabels,
+			 CAnchor::kHeightCount},
+			{3, "Model Path", EPT_STRING, &modelPath},
+			{4, "Model Visible", EPT_BOOL, &modelVisible},
+			{5, "Model Scale", EPT_FLOAT, &modelScale},
+			{6, "Tool Action", EPT_ENUM, &toolAction, kZoneToolActionNames, kZoneToolActionCount},
+			{7, "Tool Preset", EPT_STRING, &toolPreset}};
 	}
 };
 

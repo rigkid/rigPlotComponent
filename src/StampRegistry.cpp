@@ -22,8 +22,7 @@ void fillStampExcessBrightness(StampExcessGrid& grid, const ecs::CWorkingRaster&
 		const int cy = i / grid.cols;
 		const float x = grid.originX + (static_cast<float>(cx) + 0.5f) * cellW;
 		const float y = grid.originY + (static_cast<float>(cy) + 0.5f) * cellH;
-		grid.bright[static_cast<size_t>(i)] =
-			static_cast<float>(raster.sampleMm(x, y)) / 255.f;
+		grid.bright[static_cast<size_t>(i)] = static_cast<float>(raster.sampleMm(x, y)) / 255.f;
 	}
 }
 
