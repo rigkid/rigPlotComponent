@@ -9,6 +9,7 @@
  */
 
 #include <cstdint>
+#include <entt/entt.hpp>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -21,9 +22,7 @@
 #include "CFillLibrary.h"
 #include "CFinderSettings.h"
 #include "CGridSettings.h"
-#include "CLayerEffects.h"
 #include "CPaths.h"
-#include "CPlotPipeline.h"
 #include "CStamp.h"
 #include "CToolSettings.h"
 #include "CWorkingRaster.h"
@@ -55,12 +54,15 @@ struct PlotPipelineRegistry {
 	using FinderFn = std::function<int(const ecs::CWorkingRaster&, const ecs::CFinderSettings&,
 									   ecs::CPaths&, const ecs::CStamp*)>;
 
-	// Processors
-	std::function<int(ecs::CPaths&, const ecs::CPlotPipeline&, const ecs::CToolSettings&, float)>
+	// Processors (read child CPlotStep + CStep* entities on ownerEntity / layerEntity)
+	std::function<int(const MEcs&, entt::entity, ecs::CPaths&, const ecs::CToolSettings&, float)>
 		runPipeline;
-	std::function<int(ecs::CPaths&, const ecs::CLayerEffects&, const std::vector<LayerEffectZone>&,
+	std::function<int(const MEcs&, entt::entity, ecs::CPaths&, const std::vector<LayerEffectZone>&,
 					  std::vector<std::string>*, float)>
 		runLayerEffects;
+	std::function<int(const std::vector<ecs::FillStep>&, ecs::CPaths&, const ecs::CToolSettings&,
+					  float)>
+		runFillSteps;
 
 	// Generators
 	std::function<int(ecs::CPaths&, float, float, const ecs::CCropmarkSettings&)> appendCropmarks;

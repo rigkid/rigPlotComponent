@@ -1,17 +1,11 @@
 #include "rigPlotComponent.h"
 
-#include "core/pack/MPack.h"
-#include "core/pack/PackRegistry.h"
-#include "core/RigKitEngine.h"
-#include "ecs/MEcs.h"
 #include "CArtboard.h"
 #include "CArtboardFixture.h"
 #include "CBed.h"
-#include "CBrush.h"
-#include "CKnife.h"
-#include "CStamp.h"
 #include "CBedView.h"
 #include "CBorderSettings.h"
+#include "CBrush.h"
 #include "CCompositePass.h"
 #include "CCropmarkSettings.h"
 #include "CDocToMachine.h"
@@ -21,21 +15,28 @@
 #include "CGridSettings.h"
 #include "CImages.h"
 #include "CImportOptions.h"
-#include "CLayerEffects.h"
+#include "CKnife.h"
 #include "CPathGpuCache.h"
 #include "CPaths.h"
-#include "CVectorDoc.h"
 #include "CPlotLayer.h"
-#include "CPlotPipeline.h"
+#include "CPlotStep.h"
 #include "CSnippet.h"
 #include "CSourcePlacement.h"
+#include "CStamp.h"
+#include "CStampPreview.h"
 #include "CTexts.h"
 #include "CToolPaint.h"
+#include "CToolSettings.h"
 #include "CToolpath3DPreview.h"
 #include "CToolpathStats.h"
-#include "CToolSettings.h"
-#include "CStampPreview.h"
+#include "CVectorDoc.h"
 #include "CWorkingRaster.h"
+#include "PlotStepComponents.h"
+#include "PlotStepRegistry.h"
+#include "core/RigKitEngine.h"
+#include "core/pack/MPack.h"
+#include "core/pack/PackRegistry.h"
+#include "ecs/MEcs.h"
 
 #include <spdlog/spdlog.h>
 
@@ -66,7 +67,6 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CFillCache>("FillCache", true);
 	ecs->registerComponent<ecs::CImportOptions>("ImportOptions", true);
 	ecs->registerComponent<ecs::CPlotLayer>("PlotLayer", true);
-	ecs->registerComponent<ecs::CLayerEffects>("LayerEffects", true);
 	ecs->registerComponent<ecs::CCompositePass>("CompositePass", true);
 	ecs->registerComponent<ecs::CPathGpuCache>("PathGpuCache", true);
 	ecs->registerComponent<ecs::CVectorDoc>("VectorDoc", true);
@@ -86,11 +86,36 @@ void rigPlotComponent::setup() {
 	ecs->registerComponent<ecs::CFinderSettings>("FinderSettings", true);
 	ecs->registerComponent<ecs::CWorkingRaster>("WorkingRaster", true);
 	ecs->registerComponent<ecs::CStampPreview>("StampPreview", true);
-	ecs->registerComponent<ecs::CPlotPipeline>("PlotPipeline", true);
+	ecs->registerComponent<ecs::CPlotStep>("PlotStep", true);
+	ecs->registerComponent<ecs::CStepLineMerge>("StepLineMerge", true);
+	ecs->registerComponent<ecs::CStepLineSort>("StepLineSort", true);
+	ecs->registerComponent<ecs::CStepSimplify>("StepSimplify", true);
+	ecs->registerComponent<ecs::CStepStrokeDepth>("StepStrokeDepth", true);
+	ecs->registerComponent<ecs::CStepZWave>("StepZWave", true);
+	ecs->registerComponent<ecs::CStepWave>("StepWave", true);
+	ecs->registerComponent<ecs::CStepDash>("StepDash", true);
+	ecs->registerComponent<ecs::CStepTick>("StepTick", true);
+	ecs->registerComponent<ecs::CStepTouchUp>("StepTouchUp", true);
+	ecs->registerComponent<ecs::CStepStrokeLift>("StepStrokeLift", true);
+	ecs->registerComponent<ecs::CStepDedupe>("StepDedupe", true);
+	ecs->registerComponent<ecs::CStepFilter>("StepFilter", true);
+	ecs->registerComponent<ecs::CStepReverse>("StepReverse", true);
+	ecs->registerComponent<ecs::CStepSplitAll>("StepSplitAll", true);
+	ecs->registerComponent<ecs::CStepMultipass>("StepMultipass", true);
+	ecs->registerComponent<ecs::CStepSnap>("StepSnap", true);
+	ecs->registerComponent<ecs::CStepLineShuffle>("StepLineShuffle", true);
+	ecs->registerComponent<ecs::CStepTranslate>("StepTranslate", true);
+	ecs->registerComponent<ecs::CStepScale>("StepScale", true);
+	ecs->registerComponent<ecs::CStepScaleTo>("StepScaleTo", true);
+	ecs->registerComponent<ecs::CStepRotate>("StepRotate", true);
+	ecs->registerComponent<ecs::CStepSkew>("StepSkew", true);
+	ecs->registerComponent<ecs::CStepPageRotate>("StepPageRotate", true);
 	ecs->registerComponent<ecs::CCropmarkSettings>("CropmarkSettings", true);
 	ecs->registerComponent<ecs::CBorderSettings>("BorderSettings", true);
 	ecs->registerComponent<ecs::CGridSettings>("GridSettings", true);
 	ecs->registerComponent<ecs::CBedView>("BedView", true);
+
+	plot::registerBuiltinPlotStepTypes(plot::stepRegistry(*ecs));
 
 	spdlog::info("[rigPlotComponent] registered {} component types", ecs->componentTypes().size());
 }

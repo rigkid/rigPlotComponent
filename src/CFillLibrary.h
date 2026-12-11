@@ -5,12 +5,13 @@
  * @brief Doc-owned fill-style library that path fill-style indices point into.
  */
 
-#include <cstdint>
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <string>
+#include <variant>
 #include <vector>
 
-#include "CPlotPipeline.h"
+#include "PlotStepComponents.h"
 #include "ecs/PropertyReflection.h"
 
 namespace rigkit {
@@ -36,6 +37,99 @@ enum class FillSeam : int {
 
 inline constexpr const char* kFillSeamNames[] = {"Source", "Offset", "Random"};
 inline constexpr int kFillSeamCount = 3;
+
+/** @brief Typed parameter set for one per-fill-style modifier step. */
+using FillStepParams = std::variant<CStepWave, CStepDash, CStepTick, CStepTouchUp, CStepZWave,
+									CStepSimplify, CStepReverse>;
+
+/** @brief One typed step attached to a `FillStyle` preset recipe. */
+struct FillStep {
+	FillStepParams params;
+	bool enabled = true;
+
+	bool operator==(const FillStep&) const = default;
+};
+
+/** @brief Step id (`"wave"`, `"dash"`, ...) for @p params. */
+inline const char* fillStepId(const FillStepParams& params) {
+	return std::visit(
+		[](const auto& s) -> const char* {
+			using T = std::decay_t<decltype(s)>;
+			if constexpr (std::is_same_v<T, CStepWave>) {
+				return "wave";
+			} else if constexpr (std::is_same_v<T, CStepDash>) {
+				return "dash";
+			} else if constexpr (std::is_same_v<T, CStepTick>) {
+				return "tick";
+			} else if constexpr (std::is_same_v<T, CStepTouchUp>) {
+				return "touch_up";
+			} else if constexpr (std::is_same_v<T, CStepZWave>) {
+				return "z_wave";
+			} else if constexpr (std::is_same_v<T, CStepSimplify>) {
+				return "simplify";
+			} else {
+				return "reverse";
+			}
+		},
+		params);
+}
+
+/** @brief Display label (`"Wave"`, `"Dash"`, ...) for @p params. */
+inline const char* fillStepDisplayName(const FillStepParams& params) {
+	return std::visit(
+		[](const auto& s) -> const char* {
+			using T = std::decay_t<decltype(s)>;
+			if constexpr (std::is_same_v<T, CStepWave>) {
+				return "Wave";
+			} else if constexpr (std::is_same_v<T, CStepDash>) {
+				return "Dash";
+			} else if constexpr (std::is_same_v<T, CStepTick>) {
+				return "Tick";
+			} else if constexpr (std::is_same_v<T, CStepTouchUp>) {
+				return "Touch-up ends";
+			} else if constexpr (std::is_same_v<T, CStepZWave>) {
+				return "Z Wave";
+			} else if constexpr (std::is_same_v<T, CStepSimplify>) {
+				return "Simplify";
+			} else {
+				return "Reverse all";
+			}
+		},
+		params);
+}
+
+/** @brief Build a default-initialized `FillStepParams` from @p id; false if unsupported. */
+inline bool makeFillStepParams(const std::string& id, FillStepParams& out) {
+	if (id == "wave") {
+		out = CStepWave{};
+		return true;
+	}
+	if (id == "dash") {
+		out = CStepDash{};
+		return true;
+	}
+	if (id == "tick") {
+		out = CStepTick{};
+		return true;
+	}
+	if (id == "touch_up") {
+		out = CStepTouchUp{};
+		return true;
+	}
+	if (id == "z_wave") {
+		out = CStepZWave{};
+		return true;
+	}
+	if (id == "simplify") {
+		out = CStepSimplify{};
+		return true;
+	}
+	if (id == "reverse") {
+		out = CStepReverse{};
+		return true;
+	}
+	return false;
+}
 
 /**
  * @brief One named fill recipe - nested type of `CFillLibrary`.
@@ -87,7 +181,7 @@ struct FillStyle {
 	float flowFalloff = 2.f;
 	float flowMaxLenMm = 0.f;
 	float flowStepMm = 1.f;
-	std::vector<CPipelineStep> steps;
+	std::vector<FillStep> steps;
 
 	std::vector<sProp> GetProperties() {
 		return {{0, "Name", EPT_STRING, &name},

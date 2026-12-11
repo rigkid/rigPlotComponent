@@ -29,6 +29,12 @@ add_library(${PACK_NAME} STATIC
 	src/PlotFormatRegistry.h
 	src/PlotPipelineRegistry.cpp
 	src/PlotPipelineRegistry.h
+	src/PlotStepRegistry.cpp
+	src/PlotStepRegistry.h
+	src/PlotStepOps.cpp
+	src/PlotStepOps.h
+	src/CPlotStep.h
+	src/PlotStepComponents.h
 	src/StampRegistry.cpp
 	src/StampRegistry.h
 	src/PlotEmitRegistry.cpp
