@@ -29,17 +29,11 @@ session around it. **rigPlotter** orchestrates; **rigSvg** / **rigGCode** /
 
 ```bash
 cmake -S examples/paths -B examples/paths/build
-cmake --build examples/paths/build --target paths
-./examples/paths/build/bin/paths/paths
+cmake --build examples/paths/build --target example-paths
+./examples/paths/build/bin/example-paths
 ```
 
 From a RigKit checkout the same tree is `packs/rigPlotComponent/examples/paths`.
-
-## Smoke
-
-```bash
-cmake --build examples/paths/build --target paths_smoke
-```
 
 ## License
 
