@@ -28,6 +28,10 @@ struct CToolpath3DPreview {
 	/// size or zoom. The present adds one pixel so a hairline still covers a
 	/// pixel center.
 	float lineWidth = 1.f;
+	/// Canvas MSAA for the preview: 0 off, else the sample count. Lines smooth
+	/// themselves in the shader, so this only softens imported model silhouettes
+	/// and costs framebuffer memory (Pi). Off by default.
+	int msaaSamples = 0;
 	/// Colour segments by programmed feed instead of the draw / travel role colours.
 	bool speedHeatmap = false;
 	/// Colour touching segments by mark width from the brush taper profile, so a
@@ -62,7 +66,8 @@ struct CToolpath3DPreview {
 				{5, "Speed Heatmap", EPT_BOOL, &speedHeatmap},
 				{6, "Brush Touch", EPT_BOOL, &brushTouch},
 				{7, "Show Stamp Marks", EPT_BOOL, &showStampMarks},
-				{8, "Show Workzones", EPT_BOOL, &showZones}};
+				{8, "Show Workzones", EPT_BOOL, &showZones},
+				{9, "MSAA Samples", EPT_INT, &msaaSamples}};
 	}
 };
 
